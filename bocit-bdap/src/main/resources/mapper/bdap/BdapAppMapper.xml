@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.bdap.mapper.BdapAppMapper">
+    
+    <resultMap type="BdapApp" id="BdapAppResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="bizId"    column="biz_id"    />
+        <result property="workflowId"    column="workflow_id"    />
+        <result property="executionId"    column="execution_id"    />
+        <result property="refNo"    column="ref_no"    />
+        <result property="assigneeId"    column="assignee_id"    />
+        <result property="status"    column="status"    />
+        <result property="submittedTime"    column="submitted_time"    />
+        <result property="submittedDep"    column="submitted_dep"    />
+        <result property="finishedTime"    column="finished_time"    />
+        <result property="finishedDep"    column="finished_dep"    />
+        <result property="appCreatedBy"    column="app_created_by"    />
+        <result property="appCreatedTime"    column="app_created_time"    />
+        <result property="appUpdatedBy"    column="app_updated_by"    />
+        <result property="appUpdatedTime"    column="app_updated_time"    />
+        <result property="assignee"    column="assignee"    />
+        <result property="assignGroup"    column="assign_group"    />
+        <result property="owner"    column="owner"    />
+        <result property="task"    column="task"    />
+        <result property="contactedWith"    column="contacted_with"    />
+        <result property="params.bizName"    column="biz_name"    />
+        <result property="params.applicant"    column="applicant"    />
+        <result property="params.deptName"		column="dept_name"    />
+        <result property="params.assigneeDept"		column="assignee_dept"    />
+        <result property="params.formId"		column="form_id"    />
+        <result property="params.wfModelId"		column="wf_model_id"    />
+        <result property="params.checker"		column="checker"    />
+        <result property="params.createdTime"		column="comment_created_time"    />
+        <result property="params.actionType"		column="action_type"    />
+        <result property="params.checkerDept"		column="checker_dept"    />
+    </resultMap>
+	
+	<sql id="selectBdapAppVo">
+        select a.id, a.version, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
+        a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task,
+        a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
+        b.biz_name as biz_name, b.form_id, b.wf_model_id, 
+        u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
+        from bdap_app a
+        	left join bdap_business b on a.biz_id = b.id
+        	left join sys_user u on u.user_id = a.app_created_by
+        	left join sys_user s on s.user_id = a.assignee_id
+        	left join sys_dept d on d.dept_id = u.dept_id
+        	left join sys_dept f on f.dept_id = s.dept_id
+
+    </sql>
+
+    <sql id="selectBdapAppVo3">
+        select a.id, a.version, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
+        a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep,a.task,
+        a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
+        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.created_time as comment_created_time, m.created_by as checker, m.action_type as action_type,
+        m.assign_group as checker_dept,
+        u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
+        from bdap_app a
+        	left join bdap_business b on a.biz_id = b.id
+        	left join sys_user u on u.user_id = a.app_created_by
+        	left join sys_user s on s.user_id = a.assignee_id
+        	left join sys_dept d on d.dept_id = u.dept_id
+        	left join sys_dept f on f.dept_id = s.dept_id
+            left join bdap_comment m on a.id=m.app_id
+    </sql>
+    <select id="selectBdapAppList" parameterType="BdapApp" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        <where>  
+            <if test="id != null "> and a.id = #{id}</if>
+             <if test="version != null "> and a.version = #{version}</if>
+             <if test="bizId != null "> and a.biz_id = #{bizId}</if>
+             <if test="workflowId != null "> and a.workflow_id = #{workflowId}</if>
+             <if test="executionId != null "> and a.execution_id = #{executionId}</if>
+             	<if test="refNo != null  and refNo != '' "> 
+             		<bind name="pattern" value="'%' + refNo + '%'" />
+             		and a.ref_no LIKE #{pattern}
+             	</if>
+             <if test="assigneeId != null "> and a.assignee_id = #{assigneeId}</if>
+             <if test="status != null  and status != '' "> and a.status = #{status}</if>
+             <if test="submittedTime != null "> and a.submitted_time = #{submittedTime}</if>
+             <if test="submittedDep != null  and submittedDep != '' "> and submitted_dep = #{submittedDep}</if>
+             <if test="appCreatedBy != null "> and a.app_created_by = #{appCreatedBy}</if>
+             <if test="appCreatedTime != null "> and a.app_created_time = #{appCreatedTime}</if>
+             <if test="appUpdatedBy != null "> and a.app_updated_by = #{appUpdatedBy}</if>
+             <if test="appUpdatedTime != null "> and a.app_updated_time = #{appUpdatedTime}</if>
+             <if test="params.bizName != null "> and b.biz_name = #{bizName}</if>
+         </where>
+         order by a.app_created_time desc
+    </select>
+    
+    <select id="selectBdapAppById" parameterType="Integer" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        where a.id = #{id}
+    </select>
+
+    <select id="selectBdapAppByInstanceId" parameterType="String" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        where a.execution_id = #{id}
+    </select>
+
+    <select id="selectBdapAppByBizId" parameterType="Integer" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        where a.biz_id = #{bizId}
+    </select>
+
+    <insert id="insertBdapApp" parameterType="BdapApp" keyProperty="id" useGeneratedKeys="true">
+        insert into bdap_app
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="id != null  ">id,</if>
+            <if test="version != null  ">version,</if>
+            <if test="bizId != null  ">biz_id,</if>
+            <if test="workflowId != null  ">workflow_id,</if>
+            <if test="executionId != null  ">execution_id,</if>
+            <if test="refNo != null  and refNo != ''  ">ref_no,</if>
+            <if test="assigneeId != null  ">assignee_id,</if>
+            <if test="status != null  and status != ''  ">status,</if>
+            <if test="submittedTime != null  ">submitted_time,</if>
+            <if test="submittedDep != null  and submittedDep != ''  ">submitted_dep,</if>
+            <if test="finishedTime != null  ">finished_time,</if>
+            <if test="finishedDep != null  and finishedDep != ''  ">finished_dep,</if>
+            <if test="appCreatedBy != null  ">app_created_by,</if>
+            <if test="appCreatedTime != null  ">app_created_time,</if>
+            <if test="appUpdatedBy != null  ">app_updated_by,</if>
+            <if test="appUpdatedTime != null  ">app_updated_time,</if>
+            <if test="contactedWith != null  ">contacted_with,</if>
+            assignee,
+            assign_group,
+            task,
+            owner
+
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="id != null  ">#{id},</if>
+            <if test="version != null  ">#{version},</if>
+            <if test="bizId != null  ">#{bizId},</if>
+            <if test="workflowId != null  ">#{workflowId},</if>
+            <if test="executionId != null  ">#{executionId},</if>
+            <if test="refNo != null  and refNo != ''  ">#{refNo},</if>
+            <if test="assigneeId != null  ">#{assigneeId},</if>
+            <if test="status != null  and status != ''  ">#{status},</if>
+            <if test="submittedTime != null  ">#{submittedTime},</if>
+            <if test="submittedDep != null  and submittedDep != ''  ">#{submittedDep},</if>
+            <if test="finishedTime != null  ">#{finishedTime},</if>
+            <if test="finishedDep != null  and finishedDep != ''  ">#{finishedDep},</if>
+            <if test="appCreatedBy != null  ">#{appCreatedBy},</if>
+            <if test="appCreatedTime != null  ">#{appCreatedTime},</if>
+            <if test="appUpdatedBy != null  ">#{appUpdatedBy},</if>
+            <if test="appUpdatedTime != null  ">#{appUpdatedTime},</if>
+            <if test="contactedWith != null  ">#{contactedWith},</if>
+            #{assignee},
+            #{assignGroup},
+            #{task},
+            #{owner}
+        </trim>
+    </insert>
+
+    <update id="updateBdapApp" parameterType="BdapApp">
+        update bdap_app
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="bizId != null  ">biz_id = #{bizId},</if>
+            <if test="workflowId != null  ">workflow_id = #{workflowId},</if>
+            <if test="executionId != null  ">execution_id = #{executionId},</if>
+            <if test="refNo != null  and refNo != ''  ">ref_no = #{refNo},</if>
+            <if test="assigneeId != null  ">assignee_id = #{assigneeId},</if>
+            <if test="status != null  and status != ''  ">status = #{status},</if>
+            <if test="submittedTime != null  ">submitted_time = #{submittedTime},</if>
+            <if test="submittedDep != null  and submittedDep != ''  ">submitted_dep = #{submittedDep},</if>
+            <if test="finishedTime != null  ">finished_time = #{finishedTime},</if>
+            <if test="finishedDep != null  and finishedDep != ''  ">finished_dep = #{finishedDep},</if>
+            <if test="appCreatedBy != null  ">app_created_by = #{appCreatedBy},</if>
+            <if test="appCreatedTime != null  ">app_created_time = #{appCreatedTime},</if>
+            <if test="appUpdatedBy != null  ">app_updated_by = #{appUpdatedBy},</if>
+            <if test="appUpdatedTime != null  ">app_updated_time = #{appUpdatedTime},</if>
+            <if test="contactedWith != null  ">contacted_with = #{contactedWith},</if>
+            assignee = #{assignee},
+            assign_group = #{assignGroup},
+            task = #{task},
+            owner = #{owner}
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteBdapAppById" parameterType="Integer">
+        delete from bdap_app where id = #{id}
+    </delete>
+	
+    <delete id="deleteBdapAppByIds" parameterType="String">
+        delete from bdap_app where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="listApplicationByUserDeptId" parameterType = "Long" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        where user_dept_id = #{userDeptId} 
+    </select>
+
+
+    <select id="listProcessedApp" parameterType = "String" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo3"/>
+         where m.assign_group=#{assignGroup} and m.action_event='check' and m.assignee in
+            <foreach item="role" collection="roles" open="(" separator="," close=")">
+                #{role}
+            </foreach>
+    </select>
+
+
+    <select id="listAppByAssignee" parameterType = "BdapApp" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        where a.assign_group=#{assignGroup} and a.owner is null and a.assignee in
+        <foreach item="role" collection="roles" open="(" separator="," close=")">
+            #{role}
+        </foreach>
+    </select>
+
+
+    <select id="listAppByOwner" parameterType = "BdapApp" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        where a.assign_group=#{assignGroup} and a.owner is not null and a.assignee in
+        <foreach item="role" collection="roles" open="(" separator="," close=")">
+            #{role}
+        </foreach>
+    </select>
+
+
+    <select id="listAppsByUserIdAppStatus" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        where a.created_by = #{id} and status= #{status}
+    </select>
+    
+    <sql id="selectAppsByDept">
+         where submitted_dep = #{submittedDep}
+    </sql>
+    <select id="countAppByDeptStatus" resultType="int">
+        select count(*) from bdap_app <include refid="selectAppsByDept" />
+        and status = #{status}
+    </select>
+
+    <select id="generateRefNo" parameterType="java.util.HashMap" statementType="CALLABLE">
+    	{CALL generateRefNo(
+		    #{refNo, jdbcType=VARCHAR, javaType=java.lang.String, mode=OUT})
+		}
+    </select>
+    
+</mapper>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.bdap.mapper.BdapAttachmentMapper">
+    
+    <resultMap type="BdapAttachment" id="BdapAttachmentResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="formQnAnsId"    column="form_qn_ans_id"    />
+        <result property="appId"    column="app_id"    />
+        <result property="fileName"    column="file_name"    />
+        <result property="filePath"    column="file_path"    />
+        <result property="fileSize"    column="file_size"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+    </resultMap>
+	
+	<sql id="selectBdapAttachmentVo">
+        select id, version, form_qn_ans_id, app_id, file_name, file_path, file_size, created_by, created_time, updated_by, updated_time from bdap_attachment
+    </sql>
+	
+    <select id="selectBdapAttachmentList" parameterType="BdapAttachment" resultMap="BdapAttachmentResult">
+        <include refid="selectBdapAttachmentVo"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="formQnAnsId != null "> and form_qn_ans_id = #{formQnAnsId}</if>
+             <if test="appId != null "> and app_id = #{appId}</if>
+             <if test="fileName != null  and fileName != '' "> and file_name = #{fileName}</if>
+             <if test="filePath != null  and filePath != '' "> and file_path = #{filePath}</if>
+             <if test="fileSize != null  and fileSize != '' "> and file_size = #{fileSize}</if>
+             <if test="createdBy != null "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null "> and created_time = #{createdTime}</if>
+             <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+         </where>
+    </select>
+    
+    <select id="selectBdapAttachmentById" parameterType="Long" resultMap="BdapAttachmentResult">
+        <include refid="selectBdapAttachmentVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertBdapAttachment" parameterType="BdapAttachment">
+        insert into bdap_attachment
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="formQnAnsId != null  ">form_qn_ans_id,</if>
+			<if test="appId != null  ">app_id,</if>
+			<if test="fileName != null  and fileName != ''  ">file_name,</if>
+			<if test="filePath != null  and filePath != ''  ">file_path,</if>
+			<if test="fileSize != null  and fileSize != ''  ">file_size,</if>
+			<if test="createdBy != null  ">created_by,</if>
+			<if test="createdTime != null  ">created_time,</if>
+			<if test="updatedBy != null  ">updated_by,</if>
+			<if test="updatedTime != null  ">updated_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="formQnAnsId != null  ">#{formQnAnsId},</if>
+			<if test="appId != null  ">#{appId},</if>
+			<if test="fileName != null  and fileName != ''  ">#{fileName},</if>
+			<if test="filePath != null  and filePath != ''  ">#{filePath},</if>
+			<if test="fileSize != null  and fileSize != ''  ">#{fileSize},</if>
+			<if test="createdBy != null  ">#{createdBy},</if>
+			<if test="createdTime != null  ">#{createdTime},</if>
+			<if test="updatedBy != null  ">#{updatedBy},</if>
+			<if test="updatedTime != null  ">#{updatedTime},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateBdapAttachment" parameterType="BdapAttachment">
+        update bdap_attachment
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="formQnAnsId != null  ">form_qn_ans_id = #{formQnAnsId},</if>
+            <if test="appId != null  ">app_id = #{appId},</if>
+            <if test="fileName != null  and fileName != ''  ">file_name = #{fileName},</if>
+            <if test="filePath != null  and filePath != ''  ">file_path = #{filePath},</if>
+            <if test="fileSize != null  and fileSize != ''  ">file_size = #{fileSize},</if>
+            <if test="createdBy != null  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  ">created_time = #{createdTime},</if>
+            <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteBdapAttachmentById" parameterType="Long">
+        delete from bdap_attachment where id = #{id}
+    </delete>
+	
+    <delete id="deleteBdapAttachmentByIds" parameterType="String">
+        delete from bdap_attachment where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+</mapper>

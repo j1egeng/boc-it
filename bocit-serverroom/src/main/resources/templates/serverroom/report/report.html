@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
+<head>
+		<th:block th:include="include :: select2-css" />
+	<th:block th:include="include :: header('Report')" />
+</head>
+<body class="gray-bg">
+     <div class="container-div">
+		<div class="row">
+			<div class="col-sm-12 search-collapse">
+				<form id="formId">
+					<div>
+						<ul class="select-list">
+							<li class="select-time">
+								<label><span style="margin-top: 0px" th:text="#{report.intended.actual}"></span>： </label>
+								<input type="text" class="time-input" id="startTime" th:placeholder="#{from.date}" name="params[actualIn]"/>
+								<span>-</span>
+								<input type="text" class="time-input" id="endTime" th:placeholder="#{to.date}" name="params[actualOut]"/>
+							</li>
+							<li>
+								<label><span th:text="#{appoint.location}"></span>： </label>
+								<select name="location" th:with="type=${@dict.getType('srac_appoint_location')}">
+									<option value="">All</option>
+									<option th:each="dict : ${type}" th:text="${dict.dictLabel}" th:value="${dict.dictValue}"></option>
+								</select>
+							</li>
+							<li>
+								<label><span th:text="#{appoint.visitor.type}"></span>： </label>
+								<select name="type"  th:with="type=${@dict.getType('srac_visitor_type')}">
+									<option value="">All</option>
+									<option th:each="dict : ${type}" th:text="${dict.dictLabel}" th:value="${dict.dictValue}"></option>
+								</select>
+							</li>
+						</ul>
+						<ul style="clear: both;">
+							<li> 
+								<input type="hidden" id="phases" name="phases" value=""/>
+								<span th:each="dict : ${@dict.getType('srac_visitor_status')}">
+									<input type="checkbox" name="phaseValue" th:value="${dict.dictValue}"/>&nbsp;
+            						<label th:text="${dict.dictLabel}"></label>&nbsp;&nbsp;
+								</span>
+							</li>
+							<li>
+								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;<span th:text="#{system.search.button}"></span></a>
+								<a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;<span th:text="#{system.reset.button}"></span></a>
+							</li>
+						</ul>
+					</div>
+				</form>
+			</div>
+
+			<div class="col-sm-12 select-table table-striped">
+				<table id="bootstrap-table" data-mobile-responsive="true"></table>
+			</div>
+		</div>
+	</div>
+    <div th:include="include :: footer"></div>
+    <th:block th:include="include :: select2-js" />
+    <script th:inline="javascript">
+    var visitorStatus = [[${@dict.getType('srac_visitor_status')}]];
+    var visitorType = [[${@dict.getType('srac_visitor_type')}]];
+    var priorityStatus = [[${@dict.getType('sys_priority_status')}]];
+    var locations = [[${@dict.getType('srac_appoint_location')}]];
+    var prefix = ctx + "serverroom/report";
+
+    $(function() {
+        var options = {
+            url: prefix + "/list",
+            modalName: "",
+	        showExport: true,
+            sortName: 'actualIn',          
+            sortOrder: 'desc',   
+            id: "bootstrap-table",
+            columns: [
+	           	{
+	           		title : i18n('report.row.id'),
+      				formatter: function(value, row, index) {
+					    return index + 1;
+					}
+	      		},
+	           	{
+	   				field : 'appointmentId', 
+	   				title : i18n('report.appointment.id')
+	   			},
+	   			{
+	   				field : 'urgent', 
+	   				title : i18n('appoint.urgent'),
+					formatter: function(value, row, index) {
+					    return $.table.selectDictLabel(priorityStatus, value);
+					}
+	   			},
+	   			{
+					field : 'location', 
+					title : i18n('appoint.location'),
+					formatter: function(value, row, index) {
+					    return $.table.selectDictLabel(locations, value);
+					}
+				},
+				{
+					field : 'type', 
+					title : i18n('appoint.visitor.type'),
+					sortable: true,
+					formatter: function(value, row, index) {
+					    return $.table.selectDictLabel(visitorType, value);
+					}
+				},
+				{
+					field : 'guestName', 
+					title : i18n('appoint.visitor.name'),
+					formatter: function(value, row, index) {
+	                	return $.table.tooltip(value, 50);
+	                }
+				},
+				{
+					field : 'guestOrg', 
+					title : i18n('appoint.guest.from'),
+					sortable: true,
+					formatter: function(value, row, index) {
+                    	return $.table.tooltip(value, 30);
+                    }
+				},
+				{
+					field : 'phase',
+					title : i18n('appoint.visitor.status'),
+					sortable: true,
+					formatter: function(value, row, index) {
+					    return $.table.selectDictLabel(visitorStatus, value);
+					}
+				},
+				{
+					field : 'officerName',
+					title : i18n('appoint.officer.name'),
+				},
+				{
+					field : 'intendedIn',
+					title : i18n('report.intended.in'),
+					sortable: true
+				},
+				{
+					field : 'intendedOut',
+					title : i18n('report.intended.out'),
+					sortable: true,
+				},
+				{
+					field : 'actualIn',
+					title : i18n('report.actual.in'),
+					sortable: true
+				},
+				{
+					field : 'actualOut',
+					title : i18n('report.actual.out'),
+					sortable: true,
+				},
+				{
+					field : 'params.applicant',
+					title : i18n('report.applicant'),
+					sortable: true,
+				},
+				{
+					field : 'params.purpose',
+					title : i18n('appoint.purpose'),
+					sortable: true,
+				},
+				{
+					field : 'information', 
+					title : i18n('appoint.visitor.info')
+				}
+			]
+        };
+        $.table.init(options);
+        
+        $("input[type='checkbox'][name='phaseValue']").change(function() {
+            var values = $.form.selectCheckeds("phaseValue");
+            $("#phases").val(values);
+        });
+    });
+    </script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.opwt.mapper.OpwtAppMapper">
+    
+    <resultMap type="OpwtApp" id="OpwtAppResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="status"    column="status"    />
+        <result property="refNo"    column="ref_no"    />
+        <result property="taskDate"    column="task_date"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+        <result property="taskTypeId"    column="task_type_id"    />
+        <result property="params.applicant"    column="applicant"    />
+        <result property="params.deptName"		column="dept_name"    />
+        <result property="params.assigneeDept"		column="assignee_dept"    />
+        <result property="params.taskTitle"		column="task_title"    />
+    </resultMap>
+	
+	<sql id="selectOpwtAppVo">
+        select id, version, status, ref_no, task_date, created_by, created_time, updated_by, updated_time, task_type_id from opwt_app
+    </sql>
+    <sql id="selectOpwtAppVo2">
+        select o.id, o.version, o.status, o.ref_no, o.task_date, o.created_by,
+         o.created_time, o.updated_by, o.updated_time, o.task_type_id,
+          u.user_name as applicant, t.title as task_title
+          from opwt_app o
+        left join sys_user u on u.user_id = o.created_by
+        left join opwt_task_type t on t.id = o.task_type_id 
+
+    </sql>
+    <select id="selectOpwtAppList" parameterType="OpwtApp" resultMap="OpwtAppResult">
+        <include refid="selectOpwtAppVo2"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="status != null  and status != '' "> and status = #{status}</if>
+             <if test="refNo != null  and refNo != '' "> and ref_no = #{refNo}</if>
+             <if test="taskDate != null "> and task_date = #{taskDate}</if>
+             <if test="createdBy != null "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null "> and created_time = #{createdTime}</if>
+             <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+             <if test="taskTypeId != null "> and task_type_id = #{taskTypeId}</if>
+         </where>
+    </select>
+    
+    <select id="selectOpwtAppById" parameterType="Integer" resultMap="OpwtAppResult">
+        <include refid="selectOpwtAppVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertOpwtApp" parameterType="OpwtApp" keyProperty="id" useGeneratedKeys="true">
+        insert into opwt_app
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="status != null  and status != ''  ">status,</if>
+			<if test="refNo != null  and refNo != ''  ">ref_no,</if>
+			<if test="taskDate != null  ">task_date,</if>
+			<if test="createdBy != null  ">created_by,</if>
+			<if test="createdTime != null  ">created_time,</if>
+			<if test="updatedBy != null  ">updated_by,</if>
+			<if test="updatedTime != null  ">updated_time,</if>
+			<if test="taskTypeId != null  ">task_type_id,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="status != null  and status != ''  ">#{status},</if>
+			<if test="refNo != null  and refNo != ''  ">#{refNo},</if>
+			<if test="taskDate != null  ">#{taskDate},</if>
+			<if test="createdBy != null  ">#{createdBy},</if>
+			<if test="createdTime != null  ">#{createdTime},</if>
+			<if test="updatedBy != null  ">#{updatedBy},</if>
+			<if test="updatedTime != null  ">#{updatedTime},</if>
+			<if test="taskTypeId != null  ">#{taskTypeId},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateOpwtApp" parameterType="OpwtApp">
+        update opwt_app
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="status != null  and status != ''  ">status = #{status},</if>
+            <if test="refNo != null  and refNo != ''  ">ref_no = #{refNo},</if>
+            <if test="taskDate != null  ">task_date = #{taskDate},</if>
+            <if test="createdBy != null  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  ">created_time = #{createdTime},</if>
+            <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+            <if test="taskTypeId != null  ">task_type_id = #{taskTypeId},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteOpwtAppById" parameterType="Integer">
+        delete from opwt_app where id = #{id}
+    </delete>
+	
+    <delete id="deleteOpwtAppByIds" parameterType="String">
+        delete from opwt_app where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+
+    <select id="selectOpwtAppByDate" resultMap="OpwtAppResult">
+        <include refid="selectOpwtAppVo"/>
+        where task_date = #{date} and task_type_id=#{type}
+    </select>
+
+    <select id="generateRefNoForOpwt" parameterType="java.util.HashMap" statementType="CALLABLE">
+    	{CALL generateRefNoForOpwt(
+		    #{refNo, jdbcType=VARCHAR, javaType=java.lang.String, mode=OUT})
+		}
+    </select>
+
+
+    <select id="selectOpwtAppListByDate" parameterType="Date" resultMap="OpwtAppResult">
+        <include refid="selectOpwtAppVo"/>
+        where task_date between #{startDate} and #{endDate};
+    </select>
+</mapper>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: header('修改')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+
+    </div>
+    <img src="" width="800"/>
+    <div th:include="include::footer"></div>
+
+<script type="text/javascript">
+		var prefix = ctx + "bdap/manage/workflow";
+    var workflowId = [[${ workflowId }]];
+
+    $(function(){
+      $("img").attr("src", prefix + "/workflow-diagram/" + workflowId);
+    });
+
+</script>
+</body>
+</html>

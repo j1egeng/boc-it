@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.serverroom.mapper.AppointMapper">
+    
+    <resultMap type="Appoint" id="AppointResult">
+        <result property="id"    			column="id"    />
+        <result property="applicantId"      column="applicant_id"    />
+        <result property="intendedIn"       column="intended_in"    />
+        <result property="intendedOut"      column="intended_out"    />
+        <result property="purpose"          column="purpose"    />
+        <result property="guestNo"    	    column="guest_no"    />
+        <result property="guestOrg"    		column="guest_org"    />
+        <result property="urgent"    		column="urgent"    />
+	    <result property="actionOfficer"    column="action_officer"    />
+	    <result property="appStatus"   		column="app_status"    />
+        <result property="confDeclaration"  column="conf_declaration"    />
+        <result property="createBy"    		column="create_by"    />
+        <result property="createTime"    	column="create_time"    />
+        <result property="updateBy"    		column="update_by"    />
+        <result property="updateTime"    	column="update_time"    />
+        <result property="applicantName"    column="applicant_name"    />
+        <result property="officerName"      column="officer_name"    />
+        <result property="location"     	column="location"    />
+    </resultMap>
+	
+	<sql id="selectAppointVo">
+        select s.id, s.applicant_id, s.intended_in, s.intended_out, s.purpose, s.guest_no, s.guest_org, s.urgent, 
+        s.action_officer, s.status as app_status, s.create_by, s.create_time, s.update_by, s.update_time, 
+        u.user_name as applicant_name, o.user_name as officer_name, s.location
+        from srac_appoint s
+    	     left join sys_user u on u.user_id = s.applicant_id
+    	     left join sys_user o on o.user_id = s.action_officer
+    </sql>
+	
+    <select id="selectAppointList" parameterType="Appoint" resultMap="AppointResult">
+        <include refid="selectAppointVo"/>
+        <where>  
+             <if test="id != null and id != 0"> and id = #{id}</if>
+             <if test="intendedIn != null"> and s.intended_in = #{intendedIn}</if>
+             <if test="intendedOut != null"> and s.intended_out = #{intendedOut}</if>
+             <if test="appStatus != null and appStatus != ''"> and s.status = #{appStatus}</if>
+             <if test="purpose != null and purpose != ''"> and s.purpose = #{purpose}</if>
+             <if test="guestNo != null and guestNo != ''"> and s.guest_no = #{guestNo}</if>
+             <if test="guestOrg != null and guestOrg != ''"> and s.guest_org = #{guestOrg}</if>
+             <if test="urgent != null and urgent != ''"> and s.urgent = #{urgent}</if>
+             <if test="actionOfficer != null and actionOfficer != 0"> and s.action_officer = #{actionOfficer}</if>
+             <if test="createBy != null and createBy != ''"> and s.create_by = #{createBy}</if>
+             <if test="createTime != null and createTime != ''"> and s.create_time = #{createTime}</if>
+             <if test="updateBy != null and updateBy != ''"> and s.updateBy = #{updateBy}</if>
+			 <if test="updateTime != null and updateTime != ''"> and s.updateTime = #{updateTime}</if>
+			 <if test="location != null and location != ''"> and s.location = #{location}</if>
+			 <if test="params.startTime != null and params.startTime != ''">
+			    AND format(s.intended_in,'yyyy-MM-dd') &gt;= convert(varchar, #{params.startTime}, 23)
+			 </if>
+			 <if test="params.endTime != null and params.endTime != ''">
+			    AND format(s.intended_in,'yyyy-MM-dd') &lt;= convert(varchar, #{params.endTime}, 23)
+			 </if>
+			 <choose>
+			 <when test="actionRel != null and actionRel != '' and actionRel != '0'.toString()">
+			 	<choose>
+				   <when test="actionRel == '1'.toString()">
+				   	  AND s.id in (select appointment_id from srac_oper_log where operate_by = #{applicantId})
+				    </when>
+				    <when test="actionRel == '2'.toString()">
+				      AND s.action_officer = #{applicantId}
+				    </when>
+				    <otherwise>
+				      AND s.id in (select appointment_id from srac_visitor where user_id = #{applicantId})
+				    </otherwise>
+				</choose>
+			 </when>
+			 <otherwise>
+			 	<if test="applicantId != null and applicantId != 0"> and applicant_id = #{applicantId}</if>
+			 </otherwise>
+			 </choose>
+         </where>
+    </select>
+    
+    <select id="selectAppointById" parameterType="Integer" resultMap="AppointResult">
+        <include refid="selectAppointVo"/>
+        where s.id = #{id}
+    </select>
+        
+    <insert id="insertAppoint" parameterType="Appoint" useGeneratedKeys="true" keyProperty="id">
+        insert into srac_appoint
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null and id != 0">id,</if>
+			<if test="applicantId != null and applicantId != 0">applicant_id,</if>
+			<if test="intendedIn != null">intended_in,</if>
+			<if test="intendedOut != null">intended_out,</if>
+			<if test="purpose != null and purpose != ''">purpose,</if>
+			<if test="guestNo != null ">guest_no,</if>
+			<if test="guestOrg != null and guestOrg != ''">guest_org,</if>
+			<if test="urgent != null and urgent != ''">urgent,</if>
+			<if test="actionOfficer != null and actionOfficer != 0">action_officer,</if>
+			<if test="appStatus != null and appStatus != ''">status,</if>
+			<if test="confDeclaration != null and confDeclaration != ''">confDeclaration,</if>
+			<if test="location != null and location != ''">location,</if>
+			<if test="createBy != null and createBy != ''">create_by,</if>
+			create_time
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="applicantId != null and applicantId != 0">#{applicantId},</if>
+			<if test="intendedIn != null">#{intendedIn},</if>
+			<if test="intendedOut != null">#{intendedOut},</if>
+			<if test="purpose != null and purpose != ''">#{purpose},</if>
+			<if test="guestNo != null ">#{guestNo},</if>
+			<if test="guestOrg != null and guestOrg != ''">#{guestOrg},</if>
+			<if test="urgent != null and urgent != ''">#{urgent},</if>
+			<if test="actionOfficer != null and actionOfficer != 0">#{actionOfficer},</if>
+			<if test="appStatus != null and appStatus != ''">#{appStatus},</if>
+			<if test="confDeclaration != null and confDeclaration != ''">#{confDeclaration},</if>
+			<if test="location != null and location != ''">#{location},</if>
+			<if test="createBy != null and createBy != ''">#{createBy},</if>
+			GETDATE()
+         </trim>
+    </insert>
+	 
+    <update id="updateAppoint" parameterType="Appoint">
+        update srac_appoint
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="applicantId != null and applicantId != 0">applicant_id = #{applicantId},</if>
+            <if test="intendedIn != null">intended_in = #{intendedIn},</if>
+            <if test="intendedOut != null">intended_out = #{intendedOut},</if>
+            <if test="purpose != null and purpose != ''">purpose = #{purpose},</if>
+            <if test="guestNo != null and guestNo != ''">guest_no = #{guestNo},</if>
+            <if test="guestOrg != null and guestOrg != ''">guest_org = #{guestOrg},</if>
+            <if test="urgent != null and urgent != ''">urgent = #{urgent},</if>
+            <if test="actionOfficer != null and actionOfficer != 0">#{actionOfficer},</if>
+            <if test="appStatus != null and appStatus != ''">status = #{appStatus},</if>
+            <if test="confDeclaration != null and confDeclaration != ''">#{confDeclaration},</if>
+            <if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
+            <if test="location != null and location != ''">location = #{location}</if>
+            update_time = GETDATE()
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteAppointById" parameterType="Integer">
+        update srac_appoint set status = 'Cancelled' where id = #{id}
+    </delete>
+	
+    <delete id="deleteAppointByIds" parameterType="String">
+        update srac_appoint set status = 'Cancelled', update_by = #{updateBy}, update_time = GETDATE() where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+    <delete id="processAppointByIds" parameterType="Appoint">
+        update srac_appoint set status = #{appStatus}, update_by = #{updateBy},
+        	 update_time = GETDATE(), action_officer = #{actionOfficer} where id in 
+        <foreach item="appointId" collection="params.appointIds" open="(" separator="," close=")">
+            #{appointId}
+        </foreach>
+	      AND status = 0
+    </delete>
+    
+</mapper>

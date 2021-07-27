@@ -1,0 +1,9 @@
+# 数据源配置
+spring:
+    datasource:
+        druid:
+            # 主库数据源
+            master:
+                url: jdbc:sqlserver://21.235.2.228:61433;DatabaseName=boc-it
+                username: boc-it
+                password: ENC(Q5dNACf0w83fj/XvNf4n98C+mCH6Ec5X)

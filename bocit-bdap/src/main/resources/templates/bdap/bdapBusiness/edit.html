@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: header('修改')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+        <form class="form-horizontal m" id="form-bdapBusiness-edit" th:object="${bdapBusiness}">
+            <input id="id" name="id" th:field="*{id}"  type="hidden">
+
+			<div class="form-group">
+				<label class="col-sm-3 control-label" th:text="#{bdap.bizName}+':'">${column.columnComment}：</label>
+				<div class="col-sm-8">
+					<input id="bizName" name="bizName" class="form-control" type="text" th:field="*{bizName}">
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" th:text="#{bdap.createdBy}+':'">${column.columnComment}：</label>
+				<div class="col-sm-8">
+          <input class="form-control" type="text" th:value="${user.userName}" readonly>
+          <input id="createdBy" name="createdBy" class="form-control" type="hidden" th:value="${user.userId}">
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" th:text="#{bdap.selectWorkflow}+':'">${column.columnComment}：</label>
+				<div class="col-sm-8">
+					<select name="wfModelId" class="form-control select2-hidden-accessible" required>
+						<option >所有</option>
+						<option th:each="workflow : ${workflows}" th:text="${workflow.workflowName}" th:value="${workflow.deployId}" th:field="*{wfModelId}"></option>
+					</select>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" th:text="#{bdap.selectForm}+':'">${column.columnComment}：</label>
+				<div class="col-sm-8">
+					<select name="formId" class="form-control select2-hidden-accessible" required>
+						<option value="">所有</option>
+						<option th:each="form : ${forms}" th:text="${form.name}" th:value="${form.id}" th:field="*{formId}"></option>
+					</select>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" th:text="#{bdap.detail}+':'">${column.columnComment}：</label>
+				<div class="col-sm-8">
+					<textarea id="description" name="description" class="form-control" th:field="*{description}">
+					</textarea>
+				</div>
+			</div>
+		</form>
+    </div>
+    <div th:include="include::footer"></div>
+    <script type="text/javascript">
+		var prefix = ctx + "bdap/bdapBusiness";
+		$("#form-bdapBusiness-edit").validate({
+			rules:{
+				xxxx:{
+					required:true,
+				},
+			},
+			focusCleanup: true
+		});
+		
+		function submitHandler() {
+	        if ($.validate.form()) {
+	            $.operate.save(prefix + "/edit", $('#form-bdapBusiness-edit').serialize());
+	        }
+	    }
+	</script>
+</body>
+</html>

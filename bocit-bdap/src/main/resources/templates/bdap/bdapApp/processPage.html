@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <th:block th:include="include :: header('选择申请业务种类')" />
+</head>
+
+<body class="white-bg">
+  <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    <h2>审核意见</h2>
+    <form class="form-horizontal m" id="form-bdapApp-selectBiz">
+      <div class="form-group">
+        <label class="col-sm-3 control-label"><span class="text-danger">*</span>审核意见说明：</label>
+        <div class="col-sm-7">
+          <input id="comment" name="comment" class="form-control" type="text">
+        </div>
+      </div>
+      <br />
+
+    </form>
+    	<div class="row">
+        <div class="col-sm-offset-5 col-sm-10">
+            <!-- <button type="button" class="btn btn-sm btn-primary" onclick="submitHandler()"><i class="fa fa-check"></i>Proceed</button>&nbsp; -->
+            <a type="button" class="btn btn-sm btn-primary" id="proceed" disabled><i class="fa fa-check"></i>通过并提交</a>&nbsp;
+            <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>拒绝并退回</button>
+        </div>
+    </div>
+  </div>
+  <div th:include="include::footer"></div>
+  <script type="text/javascript">
+    var prefix = ctx + "/bdap/bdapApp";
+    $("#form-bdapApp-selectBiz").validate({
+      rules: {
+        xxxx: {
+          required: true,
+        },
+      },
+      focusCleanup: true,
+    });
+
+    function submitHandler() {
+      if ($.validate.form()) {
+        $.modal.openTab("新建申请", prefix + "/decl/" + $("#bizId").val());
+      }
+    }
+
+    $(function () {
+      $("#bizId").change(function () {
+        $("#proceed").attr("href", prefix + "/decl/" + $("#bizId").val());
+        $.getJSON(prefix + "/show-biz/" + $(this).val(), function (data) {
+          console.log(data.description);
+          $("#description").text(data.description);
+          
+          if($.validate.form()){
+            $("#proceed").attr("disabled", false);
+          }
+        });
+      });
+
+    });
+  </script>
+</body>
+
+</html>

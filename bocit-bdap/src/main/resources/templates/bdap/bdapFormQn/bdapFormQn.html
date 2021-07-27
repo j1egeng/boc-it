@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
+
+<head>
+  <th:block th:include="include :: header('列表')" />
+</head>
+
+<body class="gray-bg">
+  <div class="container-div">
+    <div class="row">
+      <div class="col-sm-12 search-collapse">
+        <form id="formId">
+          <div class="select-list">
+            <ul>
+              <li>
+                所属表单：
+                <select name="formId" id="selectFormId" readonly="true">
+                  <option th:each="form: ${formList}" th:text="${form['name']}" th:value="${form['id']}"
+                    th:field="*{form.id}"></option>
+                </select>
+              </li>
+
+              <li>
+                所属表段：
+                <select name="formSecId" id="formSecId">
+                  <option th:each="formsec: ${formSecList}" th:text="${formsec['title']}" th:value="${formsec['id']}"
+                    th:field="*{formSec.id}"></option>
+                </select>
+              </li>
+
+              <li>
+                问题状态：
+                <select name="status" th:with="type=${@dict.getType('sys_normal_disable')}">
+                  <option value="">所有</option>
+                  <option th:each="dict : ${type}" th:text="${dict.dictLabel}" th:value="${dict.dictValue}"></option>
+                </select>
+              </li>
+              <li>
+                <a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i
+                    class="fa fa-search"></i>&nbsp;搜索</a>
+                <a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i
+                    class="fa fa-refresh"></i>&nbsp;重置</a>
+              </li>
+            </ul>
+          </div>
+        </form>
+      </div>
+
+      <div class="btn-group-sm" id="toolbar" role="group">
+        <a class="btn btn-success" onclick="$.fn.addChildQn()" shiro:hasPermission="bdap:bdapFormQn:add" id="addQn">
+          <i class="fa fa-plus"></i> 添加
+        </a>
+        <!-- <a class="btn btn-primary btn-edit disabled" onclick="$.operate.edit()" shiro:hasPermission="bdap:bdapFormQn:edit">
+					<i class="fa fa-edit"></i> 修改
+				</a> -->
+        <a class="btn btn-danger btn-del btn-del disabled" onclick="$.operate.removeAll()"
+          shiro:hasPermission="bdap:bdapFormQn:remove">
+          <i class="fa fa-remove"></i> 停用
+        </a>
+      </div>
+      <div class="col-sm-12 select-table table-striped">
+        <table id="bootstrap-table" data-mobile-responsive="true"></table>
+      </div>
+    </div>
+  </div>
+  <div th:include="include :: footer"></div>
+  <script th:inline="javascript">
+    var editFlag = [[${@permission.hasPermi('bdap:bdapFormQn:edit') }]];
+    var removeFlag = [[${@permission.hasPermi('bdap:bdapFormQn:remove') }]];
+    var statusDict = [[${@dict.getType('sys_normal_disable') }]];
+    var qnTypeDict = [[${@dict.getType('bdap_form_qn_type') }]];
+    var yesNoDict = [[${@dict.getType('sys_yes_no') }]];
+    var prefix = ctx + "bdap/bdapFormQn";
+
+    $(function () {
+      var options = {
+        url: prefix + "/list",
+        createUrl: prefix + "/add",
+        updateUrl: prefix + "/edit/{id}",
+        removeUrl: prefix + "/remove",
+        exportUrl: prefix + "/export",
+        queryParams: queryParams,
+        modalName: "FormQuestion",
+        showExport: true,
+        columns: [{
+          checkbox: true
+        },
+        {
+          field: 'title',
+          title: i18n('bdap.formqn.title'),
+          sortable: true
+        },
+        {
+          field: 'type',
+          title: i18n('bdap.formqn.type'),
+          sortable: true,
+          formatter: function (value, row, index) {
+            return $.table.selectDictLabel(qnTypeDict, value);
+          }
+        },
+        {
+          field: 'sequence',
+          title: i18n('bdap.formqn.sequence'),
+          sortable: true
+        },
+        {
+          field: 'isRequired',
+          title: i18n('bdap.formqn.isrequired'),
+          sortable: true,
+          formatter: function (value, row, index) {
+            return $.table.selectDictLabel(yesNoDict, value);
+          }
+        },
+        {
+          field: 'status',
+          title: i18n('bdap.formqn.status'),
+          sortable: true,
+          formatter: function (value, row, index) {
+            return $.table.selectDictLabel(statusDict, value);
+          }
+        },
+        {
+          field: 'params.createdByUsername',
+          title: i18n('bdap.formqn.createdBy'),
+          sortable: true
+        },
+        {
+          field: 'createdTime',
+          title: i18n('bdap.formqn.createdTime'),
+          sortable: true
+        },
+        {
+          title: '操作',
+          align: 'center',
+          formatter: function (value, row, index) {
+            var actions = [];
+            actions.push('<a class="btn btn-primary btn-xs ' + editFlag + '" href="javascript:void(0)" onclick="$.operate.edit(\'' + row.id + '\')"><i class="fa fa-edit"></i>编辑</a> ');
+            actions.push('<a class="btn btn-danger btn-xs ' + removeFlag + '" href="javascript:void(0)" onclick="$.operate.remove(\'' + row.id + '\')"><i class="fa fa-remove"></i>停用</a>');
+            return actions.join('');
+          }
+        }]
+      };
+      $.table.init(options);
+
+      // if($("#formSecId").val() !== null){
+      //     $("#addQn").attr("disabled", false).click(function(){
+      //         var formSecId = $("#formSecId").val();
+      //         console.log("formSecId:" + formSecId);
+      //         $.modal.open("Add Form Question", ctx + "bdap/bdapFormQn/add/"+formSecId);
+      //     });
+      // }else{
+      //     $("#addQn").attr("disabled", true);
+      // }
+
+
+      $('#selectFormId').change(
+        function () {
+          $.getJSON(prefix + "/listFormSec/" + $(this).val(), function (data) {
+            var html = '<option value="">---请选择所属表段---</option>';
+            var len = data.length;
+            for (var i = 0; i < len; i++) {
+              html += '<option value="' + data[i].id + '">'
+                + data[i].title + '</option>';
+            }
+            $('#formSecId').html(html);
+          });
+        });
+    });
+
+    function queryParams(params) {
+      var search = $.table.queryParams(params);
+      search.formId = $("#selectFormId").val();
+      search.formSecId = $("#formSecId").val();
+      return search;
+    }
+    //新建目录下问题
+    $.fn.addChildQn = function () {
+      var formSecId = $("#formSecId").val();
+      if ($("#formSecId").val() == "") {
+        $.modal.alertWarning("请选择所属表段！");
+      } else {
+        $.modal.open("Add Form Question", ctx + "bdap/bdapFormQn/add/" + formSecId);
+      }
+    };
+
+    console.log($.table._option.uniqueId);
+    console.log($.common.getItemField);
+
+
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: select2-css" />
+	<th:block th:include="include :: header('Make Appointment')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+        <form class="form-horizontal m" id="form-appoint-add">
+        	<div class="form-group">	
+				<label class="col-sm-4 control-label"><span class="text-danger">*</span><span th:text="#{appoint.location}"></span>：</label>
+				<div class="col-sm-6">
+					<select name="location" class="form-control select2-hidden-accessible" id="location" th:with="type=${@dict.getType('srac_appoint_location')}">
+						<option th:each="dict : ${type}" th:text="${dict.dictLabel}" th:value="${dict.dictValue}"></option>
+					</select>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-4 control-label"><span class="text-danger">*</span><span th:text="#{appoint.intended.in}"></span>：</label>
+				<div class="col-sm-6">
+					<input id="startDateTime" name="intendedIn" class="form-control select-date-time" type="text">
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-4 control-label"><span class="text-danger">*</span><span th:text="#{appoint.intended.out}"></span>：</label>
+				<div class="col-sm-6">
+					<input id="endDateTime" name="intendedOut" class="form-control select-date-time" type="text">
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-4 control-label"><span class="text-danger">*</span><span th:text="#{appoint.purpose}"></span>：</label>
+				<div class="col-sm-6">
+					<input id="purpose" name="purpose" class="form-control" type="text" required>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-4 control-label"><span th:text="#{appoint.guest.no}"></span>：</label>
+				<div class="col-sm-6">
+					<select name="guestNo" id="guestNo" class="form-control">
+					    <option value="0">0</option>
+					    <option th:each="n : ${#numbers.sequence(1,15)}" th:value="${n}" th:text="${n}"/>
+					</select>
+				</div>
+			</div>
+			<div class="form-group" id="guestOrgRow" style="display: none">	
+				<label class="col-sm-4 control-label"><span th:text="#{appoint.guest.org}"></span>：</label>
+				<div class="col-sm-6">
+					<input id="guestOrg" name="guestOrg" class="form-control" type="text">
+				</div>
+			</div>
+			<div class="form-group">
+                 <label class="col-sm-4 control-label"><span th:text="#{appoint.visit.staff}"></span>：</label>
+                 <div class="col-sm-6">
+                     <select id="user" class="form-control select2-hidden-accessible" multiple="">
+						<option th:each="user:${users}" th:value="${user.userId}" th:text="${user.userName} + ' (' + ${user.dept.deptName} + ')'" th:disabled="${user.status == '1'}"></option>
+					</select>
+                 </div>
+             </div>
+		</form>
+	</div>
+	<div class="row">
+        <div class="col-sm-offset-5 col-sm-10">
+            <button type="button" class="btn btn-sm btn-primary" onclick="submitHandler()"><i class="fa fa-check"></i>Save</button>&nbsp;
+            <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close </button>
+        </div>
+    </div>
+    <th:block th:include="include :: footer" />
+	<th:block th:include="include :: layout-latest-js" />
+	<th:block th:include="include :: select2-js" />
+    <script type="text/javascript">
+		var prefix = ctx + "serverroom/appoint"
+		$("#form-appoint-add").validate({
+			rules:{
+				startDateTime:{
+					required:true,
+				},
+				startDateTime:{
+					required:true,
+				},
+				purpose:{
+					required:true,
+				},
+				guestOrg:{
+					required: function(element) {
+				        return $("#guestNo").val() > 0;
+				    }
+				}
+			},
+			focusCleanup: true
+		});
+		
+		$("#guestNo").change(function () {
+			if ($(this).val() > 0) {
+				$("#guestOrgRow").show();
+			} else {
+				$("#guestOrg").val("");
+				$("#guestOrgRow").hide();
+			}
+		});  
+		
+		function submitHandler() {
+	        if ($.validate.form()) {
+	        	var data = $("#form-appoint-add").serializeArray();
+	        	var status = $("input[id='status']").is(':checked') == true ? 0 : 1;
+	        	var userIds = $.form.selectSelects("user");
+	        	if ($("#guestNo").val() == '0' && userIds == '') {
+	        		alert("Staff or Guest cannot all be empty.");
+	        		return;
+	        	}
+	        	data.push({"name": "userIds", "value": userIds});
+	        	data.push({"name": "urgent", "value": '0'});
+	        	$.operate.saveTab(prefix + "/add", data);
+	        }
+	    };
+		layui.use('laydate', function() {
+		    var laydate = layui.laydate;
+		    var startDateTime = laydate.render({
+		        elem: '#startDateTime',
+		        min: getCurDateTime(),
+		        max: 365,
+		        theme: 'molv',
+		        lang: 'en',
+		        format: 'yyyy-MM-dd HH:mm', 
+		        type: 'datetime',
+				btns: ['clear', 'now', 'confirm'],
+				trigger: 'click',
+		        done: function(value, date) {
+		            // 结束时间大于开始时间
+		            if (value !== '') {
+		            	endDateTime.config.min.year = date.year;
+		            	endDateTime.config.min.month = date.month - 1;
+		            	endDateTime.config.min.date = date.date;
+		            	endDateTime.config.min.hours = date.hours;
+		            	endDateTime.config.min.minutes = date.minutes;
+		            	endDateTime.config.min.seconds = date.seconds;
+		            	
+		            	var endDate = getMaxEndDateTime(date);
+		            	endDateTime.config.max.year = endDate.getFullYear();
+		            	endDateTime.config.max.month = endDate.getMonth();
+		            	endDateTime.config.max.date = endDate.getDate();
+		            	endDateTime.config.max.hours = endDate.getHours();
+		            	endDateTime.config.max.minutes = endDate.getMinutes();
+		            	endDateTime.config.max.seconds = endDate.getSeconds();
+		            } else {
+		            	endDateTime.config.min.year = '';
+		                endDateTime.config.min.month = '';
+		                endDateTime.config.min.date = '';
+		                endDateTime.config.min.hours = '';
+		                endDateTime.config.min.minutes = '';
+		                endDateTime.config.min.seconds = '';
+		                
+		                endDateTime.config.max.year = '';
+		                endDateTime.config.max.month = '';
+		                endDateTime.config.max.date = '';
+		                endDateTime.config.max.hours = '';
+		                endDateTime.config.max.minutes = '';
+		                endDateTime.config.max.seconds = '';
+		            }
+		        }
+		    });
+		    var endDateTime = laydate.render({
+		        elem: '#endDateTime',
+		        min: $('#startDateTime').val(),
+		        lang: 'en',
+		        theme: 'molv',
+		        format: 'yyyy-MM-dd HH:mm',
+		        type: 'datetime',
+				btns: ['clear', 'now', 'confirm'],
+				trigger: 'click',
+				done: function(value, date) {
+		            // 开始时间小于结束时间
+		            if (value !== '') {
+		            	startDateTime.config.max.year = date.year;
+		            	startDateTime.config.max.month = date.month - 1;
+		                startDateTime.config.max.date = date.date;
+		                startDateTime.config.max.hours = date.hours;
+		                startDateTime.config.max.minutes = date.minutes;
+		                startDateTime.config.max.seconds = date.seconds;
+		            } else {
+		            	startDateTime.config.max.year = '';
+		            	startDateTime.config.max.month = '';
+		            	startDateTime.config.max.date = '';
+		            	startDateTime.config.max.hours = '';
+		            	startDateTime.config.max.minutes = '';
+		            	startDateTime.config.max.seconds = '';
+		            }
+		        }
+		    });
+		});
+		
+		function getCurDateTime() {
+		    var d = new Date(),
+	            month = '' + (d.getMonth() + 1),
+	            day = '' + d.getDate(),
+	            year = d.getFullYear(),
+		        hours = d.getHours(),
+		        minutes = d.getMinutes();
+
+		    if (month.length < 2) month = '0' + month;
+		    if (day.length < 2) day = '0' + day;
+		    if (hours.length < 2) hours = '0' + hours;
+		    if (minutes.length < 2) minutes = '0' + minutes;
+		    
+		    return year + "-" + month + "-" + day + " " + hours + ":" + minutes;
+		}
+		
+		function getMaxEndDateTime(date) {
+			var d = new Date(date.year, date.month - 1, date.date, date.hours, date.minutes, date.seconds);
+			d.setDate(d.getDate() + 1);
+		    return d;
+		}
+	</script>
+</body>
+</html>

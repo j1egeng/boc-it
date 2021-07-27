@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: header('appQuickView')" />
+  <th:block th:include="include :: datetimepicker-css" />
+</head>
+<style>
+	tr{
+		height: 25px;
+    border-bottom: 1px solid #E9ECEB;
+	}
+  .viewDetail {
+    display: flex;
+  }
+  .viewDetail button{
+    margin: 20px auto;
+  }
+  .download{
+    line-height: 12px;
+    height: 25px;
+    margin: 10px;
+    font-size: smaller;
+  }
+  .time-tag {
+  background-color: #BDBDBD;
+  color: white;
+  padding: 2px 10px;
+  width: fit-content;
+  height: auto;
+  border-radius: 5px;
+  font-size: smaller;
+}
+</style>
+
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+      <div id="formAns">
+        <table align="center" width="80%">
+          <tr th:each="ans:${formQnAnsList}">
+            <td style="width: 40%; padding-left: 10%" th:text="${ans.qnName + ': '} "> question: </td>
+            <td style="width: 60%">
+              <span th:text="${ans.ansValue}">answer</span>
+              <span th:if="${ans.fileId != null}"><a class="btn btn-primary download" th:href="@{'/bdap/bdapApp/download/' + ${ans.fileId}}">download</a></span>
+              <span th:if="${ans.fileId != null}" th:text="${#dates.format(ans.createdTime, 'yyyy-MM-dd HH:mm')}" class="time-tag"></span>
+            </td>
+          </tr>
+          <tr th:if="${contactedWith != null}">
+            <td style="width: 40%; padding-left: 10%"> 曾与科创部何人沟通: </td>
+            <td style="width: 60%" th:text="${contactedWith}"></td>
+          </tr>
+        </table>
+      </div>
+
+    </div>
+
+    <div th:include="include::footer"></div> 
+    <script type="text/javascript">
+		var prefix = ctx + "bdap/bdapApp";
+    var appId = [[${appId}]]; 
+    var refNo = [[${refNo}]]; 
+		
+    function detailView(){
+      console.log("open detail...")
+      $.modal.openTab("申请详情[" + refNo + "]", prefix + "/detail-view/" + appId);
+    }
+
+	</script>
+
+</body>
+</html>

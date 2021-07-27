@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.bdap.mapper.BdapBusinessMapper">
+    
+    <resultMap type="BdapBusiness" id="BdapBusinessResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="bizName"    column="biz_name"    />
+        <result property="formId"    column="form_id"    />
+        <result property="wfModelId"    column="wf_model_id"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+        <result property="description"    column="description"    />
+        <result property="params.applicant"    column="applicant"    />
+    </resultMap>
+	
+	<sql id="selectBdapBusinessVo">
+        select id, version, biz_name, form_id, wf_model_id, created_by, created_time, updated_by, updated_time, description
+        from bdap_business
+    </sql>
+    <sql id="selectBdapBusinessVo2">
+        select b.id, b.version, b.biz_name, b.form_id, b.wf_model_id, b.created_by,
+        b.created_time, b.updated_by, b.updated_time, b.description, u.user_name as applicant
+        from bdap_business b
+        left join sys_user u on u.user_id = b.created_by
+    </sql>
+    <select id="selectBdapBusinessList" parameterType="BdapBusiness" resultMap="BdapBusinessResult">
+        <include refid="selectBdapBusinessVo2"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="bizName != null  and bizName != '' "> and biz_name = #{bizName}</if>
+             <if test="formId != null "> and form_id = #{formId}</if>
+             <if test="wfModelId != null "> and wf_model_id = #{wfModelId}</if>
+             <if test="createdBy != null "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null "> and created_time = #{createdTime}</if>
+             <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+             <if test="description != null "> and description = #{description}</if>
+         </where>
+    </select>
+    
+    <select id="selectBdapBusinessById" parameterType="Integer" resultMap="BdapBusinessResult">
+        <include refid="selectBdapBusinessVo"/>
+        where id = #{id}
+    </select>
+
+
+    <insert id="insertBdapBusiness" parameterType="BdapBusiness">
+        insert into bdap_business
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="bizName != null  and bizName != ''  ">biz_name,</if>
+			<if test="formId != null  ">form_id,</if>
+			<if test="wfModelId != null  ">wf_model_id,</if>
+			<if test="createdBy != null  ">created_by,</if>
+			<if test="createdTime != null  ">created_time,</if>
+			<if test="updatedBy != null  ">updated_by,</if>
+			<if test="updatedTime != null  ">updated_time,</if>
+			<if test="description != null  ">description,</if>
+			         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="bizName != null  and bizName != ''  ">#{bizName},</if>
+			<if test="formId != null  ">#{formId},</if>
+			<if test="wfModelId != null  ">#{wfModelId},</if>
+			<if test="createdBy != null  ">#{createdBy},</if>
+			<if test="createdTime != null  ">#{createdTime},</if>
+			<if test="updatedBy != null  ">#{updatedBy},</if>
+			<if test="updatedTime != null  ">#{updatedTime},</if>
+			<if test="description != null  ">#{description},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateBdapBusiness" parameterType="BdapBusiness">
+        update bdap_business
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="bizName != null  and bizName != ''  ">biz_name = #{bizName},</if>
+            <if test="formId != null  ">form_id = #{formId},</if>
+            <if test="wfModelId != null  ">wf_model_id = #{wfModelId},</if>
+            <if test="createdBy != null  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  ">created_time = #{createdTime},</if>
+            <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+            <if test="description != null  ">description = #{description},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteBdapBusinessById" parameterType="Integer">
+        delete from bdap_business where id = #{id}
+    </delete>
+	
+    <delete id="deleteBdapBusinessByIds" parameterType="String">
+        delete from bdap_business where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+</mapper>

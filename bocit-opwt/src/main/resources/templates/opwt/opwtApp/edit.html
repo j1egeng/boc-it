@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: header('修改')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+        <form class="form-horizontal m" id="form-opwtApp-edit" th:object="${opwtApp}">
+            <input id="id" name="id" th:field="*{id}"  type="hidden">
+            <div class="form-group">	
+              <label class="col-sm-4 control-label"><span th:text="#{opwt.task.type.title}"></span>：</label>
+              <div class="col-sm-6">
+                <select name="taskTypeId" id="taskTypeId" class="form-control">
+                    <option value="">-Please choose task type-</option>
+                    <option th:each="opwtTaskType : ${opwtTaskTypes}" th:text="${opwtTaskType.title}" th:value="${opwtTaskType.id}" th:field="*{taskTypeId}"></option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">	
+              <label class="col-sm-4 control-label"><span style="margin-top: 0px" th:text="#{opwt.app.taskDate}"></span>：</label>
+              <div class="col-sm-6">
+                <input id="date" name="date" class="form-control select-date-time" type="text" th:value="${#dates.format(opwtApp.taskDate, 'yyyy-MM-dd HH:mm:ss')}">
+              </div>
+            </div>
+		  </form>
+    </div>
+    <div th:include="include::footer"></div>
+    <script type="text/javascript">
+		var prefix = ctx + "opwt/opwtApp";
+		$("#form-opwtApp-edit").validate({
+			rules:{
+				xxxx:{
+					required:true,
+				},
+			},
+			focusCleanup: true
+		});
+		
+		function submitHandler() {
+	        if ($.validate.form()) {
+            let editForm = $('#form-opwtApp-edit').serialize();
+	            $.operate.save(prefix + "/edit", editForm);
+	        }
+	  }
+      layui.use('laydate', function() {
+		    var laydate = layui.laydate;
+        var taskDate = laydate.render({
+		        elem: '#date',
+		        lang: 'en',
+		        theme: 'molv',
+		        format: 'yyyy-MM-dd',
+		        type: 'datetime',
+				btns: ['clear', 'now', 'confirm'],
+				trigger: 'click'
+		    });
+      });
+		
+		function getCurDateTime() {
+		    var d = new Date(),
+	            month = '' + (d.getMonth() + 1),
+	            day = '' + d.getDate(),
+	            year = d.getFullYear(),
+		        hours = d.getHours(),
+		        minutes = d.getMinutes();
+
+		    if (month.length < 2) month = '0' + month;
+		    if (day.length < 2) day = '0' + day;
+		    if (hours.length < 2) hours = '0' + hours;
+		    if (minutes.length < 2) minutes = '0' + minutes;
+		    
+		    return year + "-" + month + "-" + day + " " + hours + ":" + minutes;
+		}
+	</script>
+</body>
+</html>

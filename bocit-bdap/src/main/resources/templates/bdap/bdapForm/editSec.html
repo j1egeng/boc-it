@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: header('修改')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+        <form class="form-horizontal m" id="form-bdapForm-edit" th:object="${bdapFormSec}">
+            <input id="id" name="id" th:field="*{id}"  type="hidden">
+            <input id="id" name="formId" th:field="*{formId}"  type="hidden">
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>所属表单：</label>
+				<div class="col-sm-8">
+					<select name="parentFormId" class="form-control select2-hidden-accessible" disabled>
+                        <option th:each="form : ${formList}" th:text="${form.name}" th:value="${form.id}" th:field="*{formId}"></option>
+                    </select>
+				</div>
+			</div>
+            <br>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>表段标题：</label>
+				<div class="col-sm-8">
+					<input id="title" name="title" th:field="*{title}" class="form-control" type="text" required>
+				</div>
+			</div>
+            <br>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>显示排序：</label>
+				<div class="col-sm-8">
+					<input  id="sequence" name="sequence" th:field="*{sequence}"  class="form-control" type="number" required>
+				</div>
+			</div>
+            <br>
+            <div class="form-group">	
+				<label class="col-sm-3 control-label">权限标识：</label>
+				<div class="col-sm-8">
+					<input id="perms" name="perms" th:field="*{perms}" class="form-control" type="text" >
+				</div>
+			</div>
+            <br>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label">表段状态：</label>
+                <div class="col-sm-8">
+				    <div class="radio-box" th:each="dict : ${@dict.getType('sys_normal_disable')}">
+						<input type="radio" th:id="${dict.dictCode}" name="status" th:value="${dict.dictValue}" th:field="*{status}" th:checked="${dict.isDefault == 'Y' ? true : false}">
+						<label th:for="${dict.dictCode}" th:text="${dict.dictLabel}"></label>
+					</div>
+				</div>
+			</div>
+		</form>
+    </div>
+    <div th:include="include::footer"></div>
+    <script type="text/javascript">
+		var prefix = ctx + "bdap/bdapForm";
+        var id = $("#id").val();
+		$("#form-bdapForm-edit").validate({
+			rules:{
+				xxxx:{
+					required:true,
+				},
+			},
+			focusCleanup: true
+		});
+		
+		function submitHandler() {
+	        if ($.validate.form()) {
+	            $.operate.save(prefix + "/editSec", $('#form-bdapForm-edit').serialize());
+	        }
+	    }
+	</script>
+</body>
+</html>

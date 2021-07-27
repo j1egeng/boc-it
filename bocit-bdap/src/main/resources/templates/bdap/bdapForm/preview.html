@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <th:block th:include="include :: header('预览表单')" />
+    <th:block th:include="include :: datetimepicker-css" />
+  </head>
+  <body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+      <form class="form-horizontal m" id="form-bdapForm-submit" >
+        <div id="form-title" style="text-align: center">Loading form...</div>
+        <div id="form-body"></div>
+      </form>
+    </div>
+    <div th:include="include::footer-without-layui"></div>
+    <script th:src="@{/js/formRenderer.js}"></script> 
+    <script type="text/javascript">
+          var prefix = ctx + "bdap/bdapForm";
+          var formId = [[${formId}]]; 
+
+          console.log("formId:" + formId);
+          //get form data in JSON and render form
+          $(function(){
+            $("#form-bdapForm-submit").validate();
+            $.get( prefix + "/render/" + formId, function(data, status){
+              console.log(data);
+              formRenderer.renderForm(data);
+            });
+          });
+
+    </script>
+  </body>
+</html>

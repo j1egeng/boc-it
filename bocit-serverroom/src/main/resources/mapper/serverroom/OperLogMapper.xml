@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.serverroom.mapper.OperLogMapper">
+    
+    <resultMap type="OperLog" id="OperLogResult">
+        <result property="id"    column="id"    />
+        <result property="visitorId"    column="visitor_id"    />
+        <result property="appointmentId"    column="appointment_id"    />
+        <result property="operation"    column="operation"    />
+        <result property="operateBy"    column="operate_by"    />
+        <result property="operateDate"    column="operate_date"    />
+        <result property="comment"    column="comment"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+	
+	<sql id="selectOperLogVo">
+        select id, visitor_id, operation, operate_by, operate_date, comment, create_by, create_time, update_by, update_time from srac_oper_log
+    </sql>
+	
+    <select id="selectOperLogList" parameterType="OperLog" resultMap="OperLogResult">
+        <include refid="selectOperLogVo"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="visitorId != null "> and visitor_id = #{visitorId}</if>
+             <if test="operation != null  and operation != '' "> and operation = #{operation}</if>
+             <if test="operateBy != null  and operateBy != '' "> and operate_by = #{operateBy}</if>
+             <if test="operateDate != null "> and operate_date = #{operateDate}</if>
+             <if test="comment != null  and comment != '' "> and comment = #{comment}</if>
+             <if test="createBy != null  and createBy != '' "> and create_by = #{createBy}</if>
+             <if test="createTime != null "> and create_time = #{createTime}</if>
+             <if test="updateBy != null  and updateBy != '' "> and update_by = #{updateBy}</if>
+             <if test="updateTime != null "> and update_time = #{updateTime}</if>
+         </where>
+    </select>
+    
+    <select id="selectOperLogById" parameterType="Integer" resultMap="OperLogResult">
+        <include refid="selectOperLogVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertOperLog" parameterType="OperLog">
+        insert into srac_oper_log
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="visitorId != null  ">visitor_id,</if>
+			<if test="appointmentId != null  ">appointment_id,</if>
+			<if test="operation != null  and operation != ''  ">operation,</if>
+			<if test="operateBy != null  and operateBy != ''  ">operate_by,</if>
+			<if test="operateDate != null  ">operate_date,</if>
+			<if test="comment != null  and comment != ''  ">comment,</if>
+			<if test="createBy != null  and createBy != ''  ">create_by,</if>
+			create_time,
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="visitorId != null  ">#{visitorId},</if>
+			<if test="appointmentId != null  ">#{appointmentId},</if>
+			<if test="operation != null  and operation != ''  ">#{operation},</if>
+			<if test="operateBy != null  and operateBy != ''  ">#{operateBy},</if>
+			<if test="operateDate != null  ">#{operateDate},</if>
+			<if test="comment != null  and comment != ''  ">#{comment},</if>
+			<if test="createBy != null  and createBy != ''  ">#{createBy},</if>
+			GETDATE()
+         </trim>
+    </insert>
+	 
+    <update id="updateOperLog" parameterType="OperLog">
+        update srac_oper_log
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="visitorId != null  ">visitor_id = #{visitorId},</if>
+            <if test="operation != null  and operation != ''  ">operation = #{operation},</if>
+            <if test="operateBy != null  and operateBy != ''  ">operate_by = #{operateBy},</if>
+            <if test="operateDate != null  ">operate_date = #{operateDate},</if>
+            <if test="comment != null  and comment != ''  ">comment = #{comment},</if>
+            <if test="createBy != null  and createBy != ''  ">create_by = #{createBy},</if>
+            <if test="createTime != null  ">create_time = #{createTime},</if>
+            <if test="updateBy != null  and updateBy != ''  ">update_by = #{updateBy},</if>
+            update_time = GETDATE(), 
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteOperLogById" parameterType="Integer">
+        delete from srac_oper_log where id = #{id}
+    </delete>
+	
+    <delete id="deleteOperLogByIds" parameterType="String">
+        delete from srac_oper_log where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+</mapper>

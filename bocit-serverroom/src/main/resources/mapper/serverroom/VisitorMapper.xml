@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.serverroom.mapper.VisitorMapper">
+    
+    <resultMap type="Visitor" id="VisitorResult">
+        <result property="id"    				column="id"    />
+        <result property="appointmentId"    	column="appointment_id"    />
+        <result property="type"    				column="type"    />
+        <result property="phase"    			column="phase"    />
+        <result property="userId"    			column="user_id"    />
+        <result property="guestName"    		column="guest_name"    />
+        <result property="guestId"    			column="guest_id"    />
+        <result property="guestContact"    		column="guest_contact"    />
+        <result property="confDeclaration"  	column="conf_declaration"    />
+        <result property="actualIn"  			column="actual_in"    />
+        <result property="actualOut"  			column="actual_out"    />
+        <result property="createBy"    			column="create_by"    />
+        <result property="createTime"    		column="create_time"    />
+        <result property="updateBy"    			column="update_by"    />
+        <result property="updateTime"    		column="update_time"    />
+        <result property="officerName"   		column="officer_name"    />
+        <result property="departmentName"		column="dept_name"    />
+        <result property="staffName"   			column="staff_name"    />
+        <result property="intendedIn"  			column="intended_in"    />
+        <result property="intendedOut" 			column="intended_out"    />
+        <result property="guestOrg"  			column="guest_org"    />
+        <result property="urgent"		    	column="urgent"    />
+        <result property="location"    			column="location"    />
+        <result property="params.purpose"   	column="purpose"    /> 
+        <result property="params.applicant"    	column="applicant"    />
+    </resultMap>
+	
+	<sql id="selectVisitorVo">
+        select v.id, v.appointment_id, v.type, v.phase, v.user_id, v.guest_name, v.guest_id, v.guest_contact, 
+        v.actual_in, v.actual_out, v.create_by, v.create_time, v.update_by, v.update_time, 
+        o.user_name as officer_name, d.dept_name, u.user_name as staff_name, s.intended_in,
+        s.intended_out, s.guest_org, s.purpose, s.urgent, a.user_name as applicant, s.location 
+        from srac_visitor v 
+        	 left join sys_user u on u.user_id = v.user_id
+        	 left join sys_dept d on d.dept_id = u.dept_id
+    	     inner join srac_appoint s on v.appointment_id = s.id
+    	     left join sys_user o on o.user_id = s.action_officer
+    	     left join sys_user a on a.login_name = v.create_by
+    </sql>
+	
+    <select id="selectVisitorList" parameterType="Visitor" resultMap="VisitorResult">
+        <include refid="selectVisitorVo"/>
+        <where>  
+            <if test="id != null "> and v.id = #{id}</if>
+             <if test="appointmentId != null "> and v.appointment_id = #{appointmentId}</if>
+             <if test="type != null  and type != '' "> and v.type = #{type}</if>
+             <if test="phase != null  and phase != '' "> and v.phase = #{phase}</if>
+             <if test="userId != null  and userId != '' "> and v.user_id = #{userId}</if>
+             <if test="guestName != null  and guestName != '' "> and v.guest_name = #{guestName}</if>
+             <if test="guestId != null  and guestId != '' "> and v.guest_id = #{guestId}</if>
+             <if test="guestContact != null  and guestContact != '' "> and v.guest_contact = #{guestContact}</if>
+             <if test="actualOut != null"> and v.actual_out = #{actualOut}</if>
+             <if test="actualIn != null "> and v.actual_in = #{actualIn}</if>
+             <if test="createBy != null  and createBy != '' "> and v.create_by = #{createBy}</if>
+             <if test="createTime != null "> and v.create_time = #{createTime}</if>
+             <if test="updateBy != null  and updateBy != '' "> and v.update_by = #{updateBy}</if>
+             <if test="updateTime != null "> and v.update_time = #{updateTime}</if>
+             <if test="location != null and location != '' "> and s.location = #{location}</if>
+			 <if test="params.checkinFlag != null and params.checkinFlag != ''">
+			    AND 
+			    (
+			 		(
+				 		format(s.intended_in,'yyyy-MM-dd') = convert(varchar, #{params.endTime}, 23)
+						AND (v.phase = '0' or v.phase = '1' or v.phase = '2') 
+					) 
+					OR
+					(
+						format(s.intended_in,'yyyy-MM-dd') = convert(varchar, #{params.beginTime}, 23)
+						AND (v.phase = '0' or v.phase = '1') 
+					)
+				) 
+			 	AND s.status = '2'
+			 </if>
+			 <if test="params.actualIn != null and params.actualIn != ''">
+			    AND 
+			    (
+			    	format(v.actual_in,'yyyy-MM-dd') &gt;= convert(varchar, #{params.actualIn}, 23) 
+			    	OR
+			    	format(s.intended_in,'yyyy-MM-dd') &gt;= convert(varchar, #{params.actualIn}, 23)
+			    )
+			 </if>
+			 <if test="params.actualOut != null and params.actualOut != ''">
+			    AND 
+			    (
+			    	format(v.actual_in,'yyyy-MM-dd') &lt;= convert(varchar, #{params.actualOut}, 23)
+			    	OR 
+			    	format(s.intended_in,'yyyy-MM-dd') &lt;= convert(varchar, #{params.actualOut}, 23)
+			    )
+			 </if>
+			 <if test="params.phaseValues != null and params.phaseValues != ''">
+			    AND v.phase in 
+			        <foreach item="phaseValue" collection="params.phaseValues" open="(" separator="," close=")">
+			            #{phaseValue}
+			        </foreach>
+			 </if>
+         </where>
+    </select>
+    
+    <select id="selectVisitorById" parameterType="Integer" resultMap="VisitorResult">
+        <include refid="selectVisitorVo"/>
+        where v.id = #{id}
+    </select>
+        
+    <insert id="insertVisitor" parameterType="Visitor" useGeneratedKeys="true" keyProperty="id">
+        insert into srac_visitor
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="appointmentId != null  ">appointment_id,</if>
+			<if test="type != null  and type != ''  ">type,</if>
+			<if test="phase != null  and phase != ''  ">phase,</if>
+			<if test="userId != null  and userId != ''  ">user_id,</if>
+			<if test="guestName != null  and guestName != ''  ">guest_name,</if>
+			<if test="guestId != null  and guestId != ''  ">guest_id,</if>
+			<if test="guestContact != null and guestContact != ''  ">guest_contact,</if>
+			<if test="confDeclaration != null and confDeclaration != ''  ">conf_declaration,</if>
+			<if test="actualOut != null">actual_out,</if>
+            <if test="actualIn != null ">actual_in,</if>
+			<if test="createBy != null  and createBy != ''  ">create_by,</if>
+			create_time
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="appointmentId != null  ">#{appointmentId},</if>
+			<if test="type != null  and type != ''  ">#{type},</if>
+			<if test="phase != null  and phase != ''  ">#{phase},</if>
+			<if test="userId != null  and userId != ''  ">#{userId},</if>
+			<if test="guestName != null  and guestName != ''  ">#{guestName},</if>
+			<if test="guestId != null  and guestId != ''  ">#{guestId},</if>
+			<if test="guestContact != null  and guestContact != ''  ">#{guestContact},</if>
+			<if test="confDeclaration != null and confDeclaration != ''  ">#{confDeclaration},</if>
+			<if test="actualOut != null">#{actualOut},</if>
+            <if test="actualIn != null ">#{actualIn},</if>
+			<if test="createBy != null  and createBy != ''  ">#{createBy},</if>
+			GETDATE()
+         </trim>
+    </insert>
+	 
+    <update id="updateVisitor" parameterType="Visitor">
+        update srac_visitor
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="appointmentId != null  ">appointment_id = #{appointmentId},</if>
+            <if test="type != null  and type != ''  ">type = #{type},</if>
+            <if test="phase != null  and phase != ''  ">phase = #{phase},</if>
+            <if test="userId != null  and userId != ''  ">user_id = #{userId},</if>
+            <if test="guestName != null  and guestName != ''  ">guest_name = #{guestName},</if>
+            <if test="guestId != null  and guestId != ''  ">guest_id = #{guestId},</if>
+            <if test="guestContact != null  and guestContact != ''  ">guest_contact = #{guestContact},</if>
+            <if test="confDeclaration != null  and confDeclaration != ''  ">conf_declaration = #{confDeclaration},</if>
+            <if test="actualOut != null">actual_out = #{actualOut},</if>
+            <if test="actualIn != null ">actual_in = #{actualIn},</if>
+            <if test="updateBy != null  and updateBy != ''  ">update_by = #{updateBy},</if>
+            update_time = GETDATE()
+        </trim>
+        where id = #{id}
+    </update>
+    
+    <update id="updateVisitorByAppointId" parameterType="Visitor">
+        update srac_visitor
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="type != null  and type != ''  ">type = #{type},</if>
+            <if test="phase != null  and phase != ''  ">phase = #{phase},</if>
+            <if test="userId != null  and userId != ''  ">user_id = #{userId},</if>
+            <if test="guestName != null  and guestName != ''  ">guest_name = #{guestName},</if>
+            <if test="guestId != null  and guestId != ''  ">guest_id = #{guestId},</if>
+            <if test="guestContact != null  and guestContact != ''  ">guest_contact = #{guestContact},</if>
+            <if test="actualOut != null">actual_out = #{actualOut},</if>
+            <if test="actualIn != null ">actual_in = #{actualIn},</if>
+            <if test="updateBy != null  and updateBy != ''  ">update_by = #{updateBy},</if>
+            update_time = GETDATE()
+        </trim>
+        where appointment_id = #{appointmentId}
+    </update>
+    
+	<delete id="deleteVisitorById" parameterType="Integer">
+        delete from srac_visitor where id = #{id}
+    </delete>
+	
+    <delete id="deleteVisitorByIds" parameterType="String">
+        delete from srac_visitor where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+    <insert id="batchAppointVisitor">
+		insert into srac_visitor(appointment_id, type, phase, user_id, create_by) values
+		<foreach item="item" index="index" collection="list" separator=",">
+			(#{item.appointmentId},#{item.type},#{item.phase},#{item.userId},#{item.createBy})
+		</foreach>
+	</insert>
+    
+</mapper>

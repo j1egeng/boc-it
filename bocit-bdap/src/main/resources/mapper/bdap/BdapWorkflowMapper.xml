@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.bdap.mapper.BdapWorkflowMapper">
+    
+    <resultMap type="BdapWorkflow" id="BdapWorkflowResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="workflowName"    column="workflow_name"    />
+        <result property="deployId"    column="deploy_id"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="upadteTime"    column="upadte_time"    />
+        <result property="category"    column="category"    />
+        <result property="status"    column="status"    />
+        <result property="diagramName"    column="diagram_name"    />
+        <result property="params.applicant"    column="applicant"    />
+
+    </resultMap>
+	
+	<sql id="selectBdapWorkflowVo">
+        select id, version, workflow_name, deploy_id, created_by, created_time, update_by, upadte_time, category, status,diagram_name from bdap_workflow
+    </sql>
+    <sql id="selectBdapWorkflowVo2">
+        select w.id, w.version, w.workflow_name, w.deploy_id, w.created_by, w.created_time,
+         w.update_by, w.upadte_time, w.category, w.status,w.diagram_name, u.user_name as applicant
+        from bdap_workflow w
+        left join sys_user u on u.user_id = w.created_by
+    </sql>
+    <select id="selectBdapWorkflowList" parameterType="BdapWorkflow" resultMap="BdapWorkflowResult">
+        <include refid="selectBdapWorkflowVo2"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="workflowName != null  and workflowName != '' "> and workflow_name = #{workflowName}</if>
+             <if test="deployId != null  and deployId != '' "> and deploy_id = #{deployId}</if>
+             <if test="createdBy != null "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null "> and created_time = #{createdTime}</if>
+             <if test="updateBy != null "> and update_by = #{updateBy}</if>
+             <if test="upadteTime != null "> and upadte_time = #{upadteTime}</if>
+             <if test="category != null  and category != '' "> and category = #{category}</if>
+             <if test="status != null  and status != '' "> and status = #{status}</if>
+             <if test="diagramName != null  and diagramName != '' "> and diagram_name = #{diagramName}</if>
+         </where>
+    </select>
+    
+    <select id="selectBdapWorkflowById" parameterType="Integer" resultMap="BdapWorkflowResult">
+        <include refid="selectBdapWorkflowVo"/>
+        where id = #{id}
+    </select>
+
+    <select id="selectBdapWorkflowByDeployId" parameterType="String" resultMap="BdapWorkflowResult">
+        <include refid="selectBdapWorkflowVo"/>
+        where deploy_id = #{deployId}
+    </select>
+
+    <insert id="insertBdapWorkflow" parameterType="BdapWorkflow">
+        insert into bdap_workflow
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="workflowName != null  and workflowName != ''  ">workflow_name,</if>
+			<if test="deployId != null  and deployId != ''  ">deploy_id,</if>
+			<if test="createdBy != null  ">created_by,</if>
+			<if test="createdTime != null  ">created_time,</if>
+			<if test="updateBy != null  ">update_by,</if>
+			<if test="upadteTime != null  ">upadte_time,</if>
+			<if test="category != null  and category != ''  ">category,</if>
+			<if test="status != null  and status != ''  ">status,</if>
+			<if test="diagramName != null  and diagramName != ''  ">diagram_name,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="workflowName != null  and workflowName != ''  ">#{workflowName},</if>
+			<if test="deployId != null  and deployId != ''  ">#{deployId},</if>
+			<if test="createdBy != null  ">#{createdBy},</if>
+			<if test="createdTime != null  ">#{createdTime},</if>
+			<if test="updateBy != null  ">#{updateBy},</if>
+			<if test="upadteTime != null  ">#{upadteTime},</if>
+			<if test="category != null  and category != ''  ">#{category},</if>
+			<if test="status != null  and status != ''  ">#{status},</if>
+			<if test="diagramName != null  and diagramName != ''  ">#{diagramName},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateBdapWorkflow" parameterType="BdapWorkflow">
+        update bdap_workflow
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="workflowName != null  and workflowName != ''  ">workflow_name = #{workflowName},</if>
+            <if test="deployId != null  and deployId != ''  ">deploy_id = #{deployId},</if>
+            <if test="createdBy != null  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  ">created_time = #{createdTime},</if>
+            <if test="updateBy != null  ">update_by = #{updateBy},</if>
+            <if test="upadteTime != null  ">upadte_time = #{upadteTime},</if>
+            <if test="category != null  and category != ''  ">category = #{category},</if>
+            <if test="status != null  and status != ''  ">status = #{status},</if>
+            <if test="diagramName != null  and diagramName != ''  ">diagram_name = #{diagramName},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteBdapWorkflowById" parameterType="Integer">
+        delete from bdap_workflow where id = #{id}
+    </delete>
+	
+    <delete id="deleteBdapWorkflowByIds" parameterType="String">
+        delete from bdap_workflow where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+</mapper>

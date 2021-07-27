@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <th:block th:include="include :: header('appDetail')" />
+  <th:block th:include="include :: datetimepicker-css" />
+  <link th:href="@{/css/commentRenderer.css}" rel="stylesheet"/>
+</head>
+<style>
+  p {
+    margin: auto 10px;
+  }
+
+  h3{
+    text-align: center;
+    flex-grow: 1;
+  }
+
+  tr {
+    height: 25px;
+  }
+
+  .detail-panel {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 10px;
+    width: 100%;
+    background: #fff;
+    border-radius: 6px;
+    padding: 10px 10px;
+    box-shadow: 1px 1px 3px rgba(0, 0, 0, .2);
+  }
+
+  form {
+    flex-grow: 0.8;
+  }
+
+  #form-submit{
+    display: flex;
+    justify-content: center;
+  }
+
+  .button-group{
+    width: 50%;
+    display: flex;
+    justify-content: space-evenly;
+  }
+
+  #check-form{
+    display: none;
+  }
+  .button-group-check{
+    display: none;
+    width: 50%;
+    justify-content: space-evenly;
+  }
+  .button-group-complete{
+    display: none;
+    width: 50%;
+    justify-content: space-evenly;
+  }
+
+  .download{
+    line-height: 12px;
+    height: 25px;
+    margin: 10px;
+    font-size: smaller;
+  }
+
+  .time-tag {
+  background-color: #BDBDBD;
+  color: white;
+  padding: 2px 10px;
+  width: fit-content;
+  height: auto;
+  border-radius: 5px;
+  font-size: smaller;
+}
+
+</style>
+
+<body class="gray-bg">
+  <div class="container-div">
+    <div class="row">
+      <div class="detail-panel">
+        <p><strong> Reference No: <span th:text="${refNo}"></span></strong></p>
+        <div class="btn-group-sm">
+          <button class="btn btn-primary" onclick="checkProgress()"><i class="fa fa-search"></i>&nbsp;查看进度</button>
+        </div>
+      </div>
+      <div id="formAns" class="detail-panel" style="flex-direction: column;">
+        <h3>生产数据使用申请</h3>
+        <table align="center" width="80%">
+          <tr th:each="ans:${formQnAnsList}">
+            <td th:text="${ans.qnName + ': '}"  style="width:  40%; padding-left: 20%"> question: </td>
+            <td style="width: 60%">
+              <span th:text="${ans.ansValue}">answer</span>
+              <span th:if="${ans.fileId != null}"><a class="btn btn-primary download" th:href="@{'/bdap/bdapApp/download/' + ${ans.fileId}}">download</a></span>
+              
+              <span th:if="${ans.fileId != null}" th:text="${#dates.format(ans.createdTime, 'yyyy-MM-dd HH:mm')}" class="time-tag"></span>
+            </td>
+          </tr>
+        </table>
+      </div>
+      <div class="detail-panel" id="check-form" style="justify-content: center;">
+        <form class="form-horizontal m" id="form-bdapForm-submit" >
+          <div id="form-body"></div>
+          <div id="form-submit">
+            <div class="button-group-check">
+              <a type="button" class="btn btn-sm btn-primary" id="accept" onclick="submitConfirmation(2)"><i class="fa fa-check"></i>通过并提交</a>
+              <a type="button" class="btn btn-sm btn-danger" id="reject" disabled><i class="fa fa-close"></i>拒绝并退回</a>
+            </div>
+            <div class="button-group-complete">
+              <a type="button" class="btn btn-sm btn-primary" id="accept" onclick="submitCompleteForm(5)"><i class="fa fa-check"></i>完成</a>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="detail-panel" id="comment-list" style="flex-direction: column;">
+
+      </div>
+    </div>
+  </div>
+
+  <div th:include="include::footer"></div>
+  <script th:src="@{/js/formRenderer.js}"></script>
+  <script th:src="@{/js/commentRenderer.js}"></script>
+  <script type="text/javascript" th:inline="javascript">
+    var prefix = ctx + "bdap/bdapApp";
+    var appId = [[${ appId }]];
+    var appStatus = [[${ appStatus }]];
+    var formId = [[${ formId }]];
+    var refNo = [[${ refNo }]];
+    var assigneeLabel = [[${ assigneeLabel }]];
+    var appTask = [[${appTask}]];
+
+    $(function () {
+      // $("#check-form").hide();
+      $.get(prefix + "/list-comment/" + appId, function(data){
+        console.log(data);
+        commentRenderer.renderComment(data);
+        $("#assigneeLabel").text(assigneeLabel);
+        var endNodeComplete = '<div class="timeline"><div class="role-label maker"> Complete </div>'
+    + '<div class="icon"><i class="fa fa-check user-icon maker"></i></div></div>';
+        var endNodeClosed = '<div class="timeline"><div class="role-label closed"> Closed </div>'
+        + '<div class="icon"><i class="fa fa-close user-icon closed"></i></div></div>';
+        if(appStatus == "c"){
+          $("#endNode").html(endNodeComplete);
+        }else if(appStatus == "x"){
+          $("#endNode").html(endNodeClosed);
+        } 
+
+      });
+
+      $.get( ctx + "bdap/bdapForm/render-check-form/" + formId + "/" + appId, function(data){
+        console.log(data);
+        formRenderer.renderForm(data);
+        if(data.bdapformSec.length !== 0){
+          $("#check-form").css("display", "flex");
+          if(appTask === "usertask5"){
+            $(".button-group-complete").css("display", "flex");
+
+          }else{
+            $(".button-group-check").css("display", "flex");
+            $("#form-body").change(function(){
+              if($(this).find(".form-control").val().length === 0){
+                $("#reject").attr("disabled", true);
+                $("#reject").removeAttr("onclick");
+              }else{
+                $("#reject").attr("disabled", false);
+                $("#reject").attr("onclick", 'submitConfirmation(1)');
+              }             
+            });
+          }
+        }
+      });
+
+    });
+    
+
+    function checkProgress(){
+      $.operate.checkProgress(prefix + "/check-progress/" + appId);
+    }
+
+    var submitCheckForm = function(action){
+      $.operate.submitCheck(prefix + "/submit-check-form/" + appId + "/" + formId + "/" + action, $('#form-bdapForm-submit').serialize(), prefix + "/processed", function(){
+        $("#form-bdapForm-submit").hide();
+        $("#check-form").append($("<div class='badge badge-primary'><p>审核已提交成功</p><div>"));
+      });
+    }
+
+    var submitConfirmation = function(action){
+      if (action == 2){
+        $.modal.confirm("Confirm to approve this application?", function(){
+          submitCheckForm(2);
+        });
+      }else if(action == 1){
+        $.modal.confirm("Confirm to reject this application?", function(){
+          submitCheckForm(1);
+        });
+      }
+    }
+
+    var submitCompleteForm = function(action){
+      $.modal.confirm('Mark the application as "Completed"?', function(){
+        $.operate.submitCheck(prefix + "/submit-check-form/" + appId + "/" + formId + "/" + action, $('#form-bdapForm-submit').serialize(), prefix + "/processed", function(){
+          $("#form-bdapForm-submit").hide();
+          $("#check-form").append($("<div class='badge badge-primary'><p>申请已完成</p><div>"));
+        });
+      });
+
+    }
+
+
+  </script>
+
+</body>
+
+</html>
+
+
+
+

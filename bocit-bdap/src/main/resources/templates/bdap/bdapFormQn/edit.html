@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: header('修改')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+        <form class="form-horizontal m" id="form-bdapFormQn-edit" th:object="${bdapFormQn}">
+            <input id="id" name="id" th:field="*{id}"  type="hidden">
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>所属表单：</label>
+				<div class="col-sm-8">
+					<select name="formId" id="parentFormId" class="form-control select2-hidden-accessible" required>
+                        <option th:each="form: ${formList}" th:text="${form['name']}" th:value="${form['id']}" th:field="*{formId}"></option>
+                    </select>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>所属表段：</label>
+				<div class="col-sm-8">
+					<select name="formSecId" id="parentFormSecId" class="form-control select2-hidden-accessible" required>
+                        <option th:each="formsec: ${formSecList}" th:text="${formsec['title']}" th:value="${formsec['id']}" th:field="*{formSecId}"></option>
+                    </select>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>字段标题：</label>
+				<div class="col-sm-8">
+					<input id="title" name="title" th:field="*{title}" class="form-control" type="text">
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>字段属性：</label>
+				<div class="col-sm-8">
+					<select name="type" id="type" class="form-control select2-hidden-accessible" th:with="type=${@dict.getType('bdap_form_qn_type')}">
+                        <option th:each="dict : ${type}" th:text="${dict.dictLabel}" th:value="${dict.dictValue}" th:field="*{type}"></option>
+                    </select>
+				</div>
+			</div>
+            <div id="textContent" class="form-group">
+                <label class="col-sm-3 control-label">输入文本：</label>
+				<div class="col-sm-8">
+                    <textarea  name="textContent" th:field="*{textContent}" class="form-control" placeholder="请输入文本"></textarea>
+                </div>
+            </div>
+            <div id="length" class="form-group">
+                <label class="col-sm-3 control-label">长度限制：</label>
+				<div class="col-sm-8">
+                    <input name="length" th:field="*{length}" class="form-control" type="number"/>
+                </div>
+            </div>
+            <div class="form-group" id="options" >	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>字段选项：</label>
+				<div class="col-sm-8">
+					<select name="options" id="typeOptions" class="form-control select2-hidden-accessible" required>
+                        <option th:each="dict : ${dictList}" th:text="${dict['dictName']}" th:value="${dict['dictType']}" th:field="*{options}"></option>
+                    </select>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>显示排序：</label>
+				<div class="col-sm-8">
+					<input  id="sequence" name="sequence" th:field="*{sequence}" class="form-control" type="number" required>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>必填项：</label>
+                    <div class="col-sm-8">
+                        <div class="radio-box" th:each="dict : ${@dict.getType('sys_yes_no')}">
+                            <input type="radio" th:id="${dict.dictCode}" name="isRequired" th:value="${dict.dictValue}" th:field="*{isRequired}" th:checked="${dict.isDefault == 'Y' ? true : false}">
+                            <label th:for="${dict.dictCode}" th:text="${dict.dictLabel}"></label>
+                        </div>
+                    </div>
+			</div>
+            <div class="form-group">	
+				<label class="col-sm-3 control-label">字段状态：</label>
+                <div class="col-sm-8">
+				    <div class="radio-box" th:each="dict : ${@dict.getType('sys_normal_disable')}">
+						<input type="radio" th:id="${dict.dictCode}" name="status" th:value="${dict.dictValue}" th:field="*{status}" th:checked="${dict.isDefault == 'Y' ? true : false}">
+						<label th:for="${dict.dictCode}" th:text="${dict.dictLabel}"></label>
+					</div>
+				</div>
+			</div>
+		</form>
+    </div>
+    <div th:include="include::footer"></div>
+    <script type="text/javascript">
+		var prefix = ctx + "bdap/bdapFormQn";
+
+        $(function() {
+            if($("#type").val() === "dropdown" || $(this).val() === "radio" || $(this).val() === "checkbox"){
+                $("#options").show(); 
+            }else{
+                $("#options").hide();
+            }
+
+            if($("#type").val() === "content"){
+                $("#textContent").show();
+            }else{
+                $("#textContent").hide();
+            }
+
+            if($("#type").val() === "text" || $("#type").val() === "textarea" || $("#type").val() === "email" || $("#type").val() === "tel"){
+                $("#length").show(); 
+            }else{
+                $("#length").hide();
+            }
+        });
+
+        $("#type").change(function(){
+            if($(this).val() === "dropdown" || $(this).val() === "radio" || $(this).val() === "checkbox"){
+                $("#options").show(); 
+            }else{
+                $("#options").hide();
+            }
+
+            if($(this).val() === "text" || $(this).val() === "textarea" || $(this).val() === "email" || $(this).val() === "tel"){
+                $("#length").show(); 
+            }else{
+                $("#length").hide();
+            }
+
+            if($(this).val() === "content"){
+                $("#textContent").show();
+            }else{
+                $("#textContent").hide();
+            }
+        });
+
+		$("#form-bdapFormQn-edit").validate({
+			rules:{
+				xxxx:{
+					required:true,
+				},
+			},
+			focusCleanup: true
+		});
+
+        $('#parentFormId').change(
+                function() {
+                    $.getJSON(prefix+"/listFormSec/"+$(this).val(), function(data) {
+                        var html = '<option value="">所有</option>';
+                        var len = data.length;
+                        for ( var i = 0; i < len; i++) {
+                            html += '<option value="' + data[i].id + '">'
+                                    + data[i].title + '</option>';
+                        }
+                        $('#parentFormSecId').html(html);
+                    });
+                });
+		var id = $("#id").val();
+		function submitHandler() {
+	        if ($.validate.form()) {
+	            $.operate.save(prefix + "/edit", $('#form-bdapFormQn-edit').serialize());
+	        }
+	    }
+	</script>
+</body>
+</html>

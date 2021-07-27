@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: select2-css" />
+	<th:block th:include="include :: header('Check In/Out')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+        <form class="form-horizontal m" id="form-visitor-check">
+			<div class="form-group">	
+				<label class="col-sm-4 control-label"><span class="text-danger">*</span><span th:text="#{appoint.guest.name}"></span>：</label>
+				<div class="col-sm-6">
+					<input id="guestName" maxlength="100" name="guestName"class="form-control" type="text" required>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-4 control-label"><span class="text-danger">*</span><span th:text="#{appoint.guest.id}"></span>：</label>
+				<div class="col-sm-6">
+					<input id="guestId" maxlength="4" name="guestId" class="form-control" type="text" required>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-4 control-label"><span class="text-danger">*</span><span th:text="#{appoint.contact}"></span>：</label>
+				<div class="col-sm-6">
+					<input id="guestContact" maxlength="8" name="guestContact" class="form-control" type="text" required>
+				</div>
+			</div>
+			<div class="form-group">	
+				<label class="col-sm-4 control-label"><span class="text-danger">*</span><span th:text="#{appoint.declaration}"></span>：</label>
+				<div class="col-sm-8"> 
+					<div class="form-check" style="padding-top: 7px;">
+						<input id="confDeclaration" name="confDeclaration" value="1" class="form-check-input" type="checkbox">
+    					I do hereby agree and undertake the <a onclick='$.modal.openFullDisplay("Confidentiality Declaration", ctx + "serverroom/visitor/decl")'>Terms and Conditions.</a>
+					</div>
+				</div>
+			</div>
+		</form>
+	</div>
+    <th:block th:include="include :: footer" />
+    <script type="text/javascript">
+		var prefix = ctx + "serverroom/visitor"
+		$("#form-visitor-check").validate({
+			rules:{
+				guestName:{
+					required:true,
+				},
+				guestId:{
+					required:true,
+					minlength: 4
+				},
+				guestContact:{
+					required:true,
+					digits: true,
+					minlength: 8
+				},
+				confDeclaration:{
+					required:true,
+				}
+			},
+			focusCleanup: true
+		});
+		
+		function submitHandler() {
+	        if ($.validate.form()) {
+	        	var data = $("#form-visitor-check").serializeArray();
+	        	data.push({"name": "id", "value": [[${visitor.id}]]});
+	        	data.push({"name": "phase", "value": "1"});
+	        	data.push({"name": "appointmentId", "value": [[${visitor.appointmentId}]]});
+	        	$.operate.save(prefix + "/process", data);
+	        }
+	    }
+	</script>
+</body>
+</html>

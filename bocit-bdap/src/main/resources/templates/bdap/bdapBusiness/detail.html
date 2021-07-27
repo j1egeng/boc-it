@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: header('bizDetail')" />
+  <th:block th:include="include :: datetimepicker-css" />
+</head>
+<style>
+	#description{
+		height: 100px;
+		border: 1px solid #E9ECEB;
+		/*border-left: none;*/
+		/*border-right: none;*/
+		padding: 10px;
+		/*margin-left: 13px;*/
+	}
+
+	#titleDescription{
+		margin-bottom: 5px;
+	}
+
+	#workflowDiagram{
+		padding: 10px;
+		height: 500px;
+		overflow: auto;
+		border: 1px solid #E9ECEB;
+		margin-top: 21px;
+	}
+
+</style>
+
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+      <table class="table">
+        <tr>
+          <td style="width: 25%" th:text="#{bdap.bizName}">业务名称：</td>
+          <td style="width: 25%" th:text="${biz.bizName}">row 1, cell 2</td>
+          <td style="width: 25%" th:text="#{bdap.createdTime}">创建时间：</td>
+          <td style="width: 25%" th:text="${biz.createdTime}">row 1, cell 2</td>
+        </tr>
+        <tr>
+          <td style="width: 25%" th:text="#{bdap.createdBy}">创建人：</td>
+          <td style="width: 25%" th:text="${biz.createdBy}">row 2, cell 2</td>
+          <td style="width: 25%" th:text="#{bdap.department}">所属部门：</td>
+          <td style="width: 25%" th:text="${department}">row 2, cell 2</td>
+        </tr>
+      </table>
+
+      <div id="description">
+        <div id="titleDescription" th:text="#{bdap.detail}">详细描述</div>
+        <div th:text="${biz.description}"> </div>
+      </div>
+
+      <div id="workflowDiagram">
+        <div th:text="#{bdap.diagram}"></div>
+        <img id="diagram" src="" width="800"/>
+      </div>
+      
+      <div id="formPreview">
+        form preview
+      </div>
+    </div>
+
+    <!-- 避免重复引用layui -->
+    <div th:include="include::footer"></div> 
+    <script type="text/javascript">
+		var prefix = ctx + "bdap/bdapBusiness";
+    var formId = [[${formId}]]; //get formId from ModelMap
+    workflowId = [[${workflowId}]];
+
+		$("#form-bdapBusiness-edit").validate({
+			rules:{
+				xxxx:{
+					required:true,
+				},
+			},
+			focusCleanup: true
+		});
+		
+		function submitHandler() {
+	        if ($.validate.form()) {
+	            $.operate.save(prefix + "/edit", $('#form-bdapBusiness-edit').serialize());
+	        }
+	    }
+
+      $(function(){
+        $("img").attr("src", ctx + "bdap/manage/workflow/workflow-diagram/" + workflowId);
+        $("#formPreview").load(ctx + "bdap/bdapForm/getform/" + formId, function(){
+          console.log("preview loaded!");
+        })
+      });
+
+	</script>
+
+</body>
+</html>

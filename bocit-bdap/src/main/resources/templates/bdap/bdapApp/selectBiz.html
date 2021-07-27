@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <th:block th:include="include :: header('选择申请业务种类')" />
+</head>
+
+<body class="white-bg">
+  <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    <form class="form-horizontal m" id="form-bdapApp-selectBiz">
+      <div class="form-group">
+        <label class="col-sm-3 control-label"><span class="text-danger">*</span>业务名称：</label>
+        <div class="col-sm-7">
+          <select name="bizId" id="bizId" class="form-control select2-hidden-accessible" required>
+            <option value="">---请选择业务---</option>
+            <option th:each="biz : ${bizList}" th:text="${biz.bizName}" th:value="${biz.id}"></option>
+          </select>
+        </div>
+      </div>
+      <br />
+      <div class="form-group">
+        <label class="col-sm-3 control-label">详情信息：</label>
+        <div class="col-sm-7">
+          <textarea name="description" id="description" class="form-control" style="height: 200px;" readonly>业务具体信息。</textarea>
+        </div>
+      </div>
+    </form>
+    	<div class="row">
+        <div class="col-sm-offset-5 col-sm-10">
+            <!-- <button type="button" class="btn btn-sm btn-primary" onclick="submitHandler()"><i class="fa fa-check"></i>Proceed</button>&nbsp; -->
+            <a type="button" class="btn btn-sm btn-primary" id="proceed" disabled><i class="fa fa-check"></i>Proceed</a>&nbsp;
+            <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
+        </div>
+    </div>
+  </div>
+  <div th:include="include::footer"></div>
+  <script type="text/javascript">
+    var prefix = ctx + "/bdap/bdapApp";
+    $("#form-bdapApp-selectBiz").validate({
+      rules: {
+        xxxx: {
+          required: true,
+        },
+      },
+      focusCleanup: true,
+    });
+
+    function submitHandler() {
+      if ($.validate.form()) {
+        $.modal.openTab("新建申请", prefix + "/decl/" + $("#bizId").val());
+      }
+    }
+
+    $(function () {
+      $("#bizId").change(function () {
+        $("#proceed").attr("href", prefix + "/decl/" + $("#bizId").val());
+        $.getJSON(prefix + "/show-biz/" + $(this).val(), function (data) {
+          console.log(data.description);
+          $("#description").text(data.description);
+          
+          if($.validate.form()){
+            $("#proceed").attr("disabled", false);
+          }
+        });
+      });
+
+    });
+  </script>
+</body>
+
+</html>

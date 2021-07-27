@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
+<head>
+	<th:block th:include="include :: header('List')" />
+</head>
+<body class="gray-bg">
+     <div class="container-div">
+		<div class="row">
+	        <div class="btn-group-sm" id="toolbar" role="group">
+				<a class="btn btn-info" onclick="closeItem()">
+					<i class="fa fa-remove"></i> Return
+				</a>
+			</div>
+			<div class="col-sm-12 select-table table-striped">
+				<table id="bootstrap-table" data-mobile-responsive="true"></table>
+			</div>
+		</div>
+	</div>
+    <div th:include="include :: footer"></div>
+    <script th:inline="javascript">
+	    var visitorStatus = [[${@dict.getType('srac_visitor_status')}]];
+        var priorityStatus = [[${@dict.getType('sys_priority_status')}]];
+        var locations = [[${@dict.getType('srac_appoint_location')}]];
+        var prefix = ctx + "serverroom/visitor";
+        var prefix2 = ctx + "serverroom/appoint";
+
+        $(function() {
+            var options = {
+                url: prefix + "/checkInList",
+				exportUrl: prefix + "/export",
+				createUrl: prefix + "/detail/{id}",
+				detailUrl: prefix2 + "/detail/{id}",
+                modalName: "",
+		        showExport: true,
+                sortName: 'intendedIn',          
+                sortOrder: 'desc',  
+                columns: [
+				{
+					field : 'id', 
+					title : 'ID',
+					visible: false
+				},
+				{
+					field : 'appointmentId', 
+					title : 'Appointment ID',
+					visible: false
+				},
+				{
+					field : 'type', 
+					title : 'Type',
+					visible: false
+				},
+				{
+					field : 'urgent', 
+					title : i18n('appoint.urgent'),
+					sortable: true,
+					formatter: function(value, row, index) {
+					    return $.table.selectDictLabel(priorityStatus, value);
+					}
+				},
+				{
+					field : 'location', 
+					title : i18n('appoint.location'),
+					formatter: function(value, row, index) {
+					    return $.table.selectDictLabel(locations, value);
+					}
+				},
+				{
+					field : 'guestName', 
+					title : i18n('appoint.visitor')
+				},
+				{
+					field : 'guestOrg', 
+					title : i18n('appoint.guest.from'),
+					sortable: true,
+					formatter: function(value, row, index) {
+                    	return $.table.tooltip(value, 30);
+                    }
+				},
+				{
+					field : 'intendedIn', 
+					title : i18n('appoint.intended.in'),
+					sortable: true,
+					formatter: function(value, row, index) {
+						var actions = [];
+		            	actions.push('<a href="#" onclick="$.operate.detail(\'' + row.appointmentId + '\')">' + value + '</a>');
+                        return actions.join('');
+		            }
+				},
+				{
+					field : 'intendedOut', 
+					title : i18n('appoint.intended.out'),
+					sortable: true
+				},
+				{
+					field : 'params.purpose', 
+					title : i18n('appoint.purpose'),
+					formatter: function(value, row, index) {
+                    	return $.table.tooltip(value, 50);
+                    }
+				},
+				{
+		            title: 'Operation',
+		            field : 'phase',
+		            align: 'center',
+		            sortable: true,
+		            formatter: function(value, row, index) {
+		            	if (row.phase == '0' || row.phase == '1') {
+			            	var actions = [];
+			            	if (row.phase == '0') {
+			            		if (row.type == '1') {
+			            			actions.push('<a class="btn btn-success btn-xs" href="#" onclick="$.operate.add(\'' + row.id + '\')"><i class="fa fa-exclamation-triangle"></i> Check In</a>');
+			            		} else {
+			            			actions.push('<a class="btn btn-primary btn-xs" href="#" onclick="checkInVisitor(\'' + row.id + '\',\'' + row.appointmentId + '\',\'' + row.guestName + '\')"><i class="fa fa-cloud-upload"></i> Check In</a>');
+			            		}
+			            		actions.push('<br><a style="margin-top: 2px" class="btn btn-danger btn-xs" href="#" onclick="cancelVisitor(\'' + row.id + '\',\'' + row.appointmentId + '\',\'' + row.guestName + '\')"><i class="fa fa-remove"></i> Cancel&nbsp;&nbsp;&nbsp;&nbsp;</a>');
+			            	} 
+			            	else if (row.phase == '1') {
+			            		actions.push('<a class="btn btn-warning btn-xs" href="#" onclick="checkOutVisitor(\'' + row.id + '\',\'' + row.appointmentId + '\', \'' + row.guestName + '\')"><i class="fa fa-cloud-download"></i> Check Out</a>');
+			            	} 
+			            	
+			            	return actions.join('');
+		            	}
+		            	else if (row.phase == '2'){
+		            		return "<span class='badge badge-success'>Completed</span>";
+		            	}
+		            	else if (row.phase == '5'){
+		            		return $.table.selectDictLabel(visitorStatus, row.phase);
+		            	}
+		            }
+		        }]
+            };
+            $.table.init(options);
+        });
+        
+        function checkInVisitor(id, appointmentId, name) {
+        	$.modal.confirm("Confirm to check in '" + name + "'?", function() {
+        		var data = { "id": id, "phase": "1", "appointmentId": appointmentId};
+		        $.operate.post(prefix + "/process", data);
+		    })
+        }
+        
+        function checkOutVisitor(id, appointmentId, name) {
+        	$.modal.confirm("Confirm to check out '" + name + "'?", function() {
+        		var data = { "id": id, "phase": "2", "appointmentId": appointmentId};
+		        $.operate.post(prefix + "/process", data);
+		    })
+        }
+        
+        function cancelVisitor(id, appointmentId, name) {
+        	$.modal.confirm("Confirm to cancel the visit for '" + name + "'?", function() {
+        		var data = { "id": id, "phase": "5", "appointmentId": appointmentId};
+		        $.operate.post(prefix + "/process", data);
+		    })
+        }
+    </script>
+</body>
+</html>

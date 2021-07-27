@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.bdap.mapper.BdapFormMapper">
+    
+    <resultMap type="BdapForm" id="BdapFormResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="name"    column="name"    />
+        <result property="description"    column="description"    />
+        <result property="status"    column="form_status"    />
+        <result property="javascript"    column="javascript"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+        <result property="parentId"    column="form_id"    />
+        <result property="sequence"    column="sequence"    />
+        <result property="perms"    column="perms"    />
+        <result property="createdByUsername"    column="username"    />
+    </resultMap>
+	
+	<sql id="selectBdapFormVo">
+	    select id, version, form_id, name, description, sequence, perms, u.status as form_status, javascript,
+	    created_by, created_time, updated_by, updated_time, 
+	    s.user_name as username, s.status as user_status
+	    from(
+        select id, version, null as form_id, name, description, -1 as sequence, null as perms, status, javascript,
+        created_by, created_time, updated_by, updated_time from bdap_form
+        union all
+        select id, version, form_id, title as name, null as description, sequence, perms, status, null as javascript,
+        created_by, created_time, updated_by, updated_time from bdap_form_sec)as u
+        left join sys_user s on s.user_id = u.created_by
+    </sql>
+
+    <select id="selectBdapFormList" parameterType="BdapForm" resultMap="BdapFormResult">
+        <include refid="selectBdapFormVo"/>
+        <where>
+             <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="name != null  and name != '' ">
+             	<bind name="name" value="'%' + name + '%'" />
+             		and name LIKE #{name}
+             </if>
+             <if test="description != null  and description != '' "> and description = #{description}</if>
+             <if test="status != null  and status != '' "> and form_status = #{status}</if>
+             <if test="createdBy != null "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null "> and created_time = #{createdTime}</if>
+             <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+         </where>
+    </select>
+<!--    <include refid="selectBdapFormVo"/>-->
+
+    <select id="selectBdapFormAll"  resultMap="BdapFormResult">
+         select * from bdap_form
+    </select>
+
+    
+    <select id="selectBdapFormById" parameterType="Long" resultMap="BdapFormResult">
+        <include refid="selectBdapFormVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertBdapForm" parameterType="BdapForm">
+        insert into bdap_form
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="name != null  and name != ''  ">name,</if>
+			<if test="description != null  and description != ''  ">description,</if>
+			<if test="javascript != null  and javascript != ''  ">javascript,</if>
+			<if test="status != null  and status != ''  ">status,</if>
+			<if test="createdBy != null  ">created_by,</if>
+			<if test="createdTime != null  ">created_time,</if>
+			<if test="updatedBy != null  ">updated_by,</if>
+			<if test="updatedTime != null  ">updated_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="name != null  and name != ''  ">#{name},</if>
+			<if test="description != null  and description != ''  ">#{description},</if>
+			<if test="javascript != null  and javascript != ''  ">#{javascript},</if>
+			<if test="status != null  and status != ''  ">#{status},</if>
+			<if test="createdBy != null  ">#{createdBy},</if>
+			<if test="createdTime != null  ">#{createdTime},</if>
+			<if test="updatedBy != null  ">#{updatedBy},</if>
+			<if test="updatedTime != null  ">#{updatedTime},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateBdapForm" parameterType="BdapForm">
+        update bdap_form
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="name != null  and name != ''  ">name = #{name},</if>
+            <if test="description != null  and description != ''  ">description = #{description},</if>
+            <if test="javascript != null  and javascript != ''  ">javascript = #{javascript},</if>
+            <if test="status != null  and status != ''  ">status = #{status},</if>
+            <if test="createdBy != null  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  ">created_time = #{createdTime},</if>
+            <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteBdapFormById" parameterType="Long">
+        delete from bdap_form where id = #{id}
+    </delete>
+	
+    <delete id="deleteBdapFormByIds" parameterType="String">
+        delete from bdap_form where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+    <select id="listBdapFormName" resultType="java.util.HashMap">
+        select id, name from bdap_form
+    </select>
+
+<!--    <select id="selectBdapFormAll" resultMap="BdapFormResult">-->
+<!--        select * from bdap_form-->
+<!--    </select>-->
+    
+</mapper>

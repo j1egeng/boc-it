@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: select2-css" />
+	<th:block th:include="include :: header('查询进度')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    	<div id="workflow-diagram" style="display: flex; justify-content: center;">
+        <img src="" alt="workflow diagram">
+	    </div>
+	</div>
+    <th:block th:include="include :: footer" />
+    <script th:inline="javascript">
+		var prefix = ctx + "bdap/bdapApp";
+    var executionId = [[${ executionId }]];
+
+    $(function(){
+      $("img").attr("src", prefix + "/workflow-diagram/" + executionId);
+    });
+
+    </script>
+    
+</body>
+</html>

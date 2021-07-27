@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: select2-css" />
+	<th:block th:include="include :: header('Make Appointment')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    	<div class="row">
+	        <div class="col-sm-12">
+	            <table class="table table-hover margin bottom">
+	                <tbody>
+	                    <tr>
+	                        <td class="col-sm-3 font-bold"><span th:text="#{appoint.intended.in}"></span></td>
+	                        <td class="col-sm-3">[[${#dates.format(appoint.intendedIn, 'yyyy-MM-dd HH:mm')}]]</td>
+	                        <td class="col-sm-3 font-bold"><span th:text="#{appoint.intended.out}"></span></td>
+	                        <td class="col-sm-3">[[${#dates.format(appoint.intendedOut, 'yyyy-MM-dd HH:mm')}]]</td>
+	                    </tr>
+	                    <tr>
+	                        <td class="font-bold"><span th:text="#{appoint.purpose}"></span></td>
+	                        <td th:text="${appoint.purpose}"></td>
+	                        <td class="font-bold"><span th:text="#{appoint.location}"></span></td>
+	                        <td th:text="${@dict.getLabel('srac_appoint_location', appoint.location)}"></td>
+	                    </tr>
+	                    <tr>
+	                        <td class="font-bold"><span th:text="#{appoint.guest.org}"></span></td>
+	                        <td th:text="${appoint.guestOrg}"></td>
+	                        <td class="font-bold"><span th:text="#{appoint.guest.no}"></span></td>
+	                        <td th:text="${appoint.guestNo}"></td>
+	                    </tr>
+	                    <tr>
+	                        <td class="font-bold"><span th:text="#{appoint.applicant.name}"></span></td>
+	                        <td th:text="${appoint.applicantName}"></td>
+	                        <td class="font-bold"><span th:text="#{appoint.notified.officer}"></span></td>
+	                        <td th:text="${appoint.officerName}"></td>
+	                    </tr>
+	                    <tr>
+	                    	<td colspan="4">
+	                    		<div class="col-sm-12 select-table table-striped">
+									<table id="bootstrap-table2" data-mobile-responsive="true"></table>
+								</div>
+	                    	</td>
+	                    </tr>
+	                </tbody>
+	            </table>
+	        </div>
+	    </div>
+	</div>
+    <th:block th:include="include :: footer" />
+    <script th:inline="javascript">
+        var visitorStatus = [[${@dict.getType('srac_visitor_status')}]];
+        var visitorType = [[${@dict.getType('srac_visitor_type')}]];
+        var prefix = ctx + "serverroom/visitor";
+
+        $(function() {
+            var options = {
+                url: prefix + "/list",
+                processUrl: prefix + "/processAll",
+                modalName: "",
+		        showExport: true,
+                sortName: 'type desc, guestName',          
+                sortOrder: 'desc',   
+                id: "bootstrap-table2",
+                queryParams: queryParams,
+                showSearch: false,
+                showRefresh: false,
+                showColumns: false,
+                showToggle: false,
+                showExport: false,
+                pagination: false,
+                columns: [
+				{
+					field : 'type', 
+					title : i18n('appoint.visitor.type'),
+					sortable: true,
+					formatter: function(value, row, index) {
+					    return $.table.selectDictLabel(visitorType, value);
+					}
+				},
+				{
+					field : 'guestName', 
+					title : i18n('appoint.visitor.name'),
+					formatter: function(value, row, index) {
+                    	return $.table.tooltip(value, 50);
+                    }
+				},
+				{
+					field : 'phase',
+					title : i18n('appoint.visitor.status'),
+					sortable: true,
+					formatter: function(value, row, index) {
+					    return $.table.selectDictLabel(visitorStatus, value);
+					}
+				},
+				{
+					field : 'officerName',
+					title : i18n(getOfficerType()),
+				},
+				{
+					field : 'actualIn',
+					title : i18n('appoint.actual.in'),
+					sortable: true
+				},
+				{
+					field : 'actualOut',
+					title : i18n('appoint.actual.out'),
+					sortable: true,
+				},
+				{
+					field : 'information', 
+					title : i18n('appoint.visitor.info')
+				}]
+            };
+            $.table.init(options);
+        });
+        
+        function getOfficerType() {
+        	if ([[${appoint.urgent}]] == '0') {
+        		return 'appoint.approve.by';
+        	} 
+        	else {
+        		return 'appoint.notify.to';
+        	}
+        }
+        
+        function queryParams(params) {
+			var search = $.table.queryParams(params);
+			search.appointmentId = [[${appoint.id}]];
+			return search;
+		}
+    </script>
+    
+</body>
+</html>

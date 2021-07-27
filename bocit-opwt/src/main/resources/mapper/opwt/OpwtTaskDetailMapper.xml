@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.opwt.mapper.OpwtTaskDetailMapper">
+    
+    <resultMap type="OpwtTaskDetail" id="OpwtTaskDetailResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="taskTypeId"    column="task_type_id"    />
+        <result property="status"    column="status"    />
+        <result property="remark"    column="remark"    />
+        <result property="inputField1"    column="input_field1"    />
+        <result property="inputField2"    column="input_field2"    />
+        <result property="inputField3"    column="input_field3"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+        <result property="startTime"    column="start_time"    />
+        <result property="detail"    column="detail"    />
+        <result property="endTime"    column="end_time"    />
+    </resultMap>
+	
+	<sql id="selectOpwtTaskDetailVo">
+        select id, version, task_type_id, status, remark, input_field1, input_field2, input_field3, created_by, created_time, updated_by, updated_time, detail, start_time, end_time from opwt_task_detail
+    </sql>
+	
+    <select id="selectOpwtTaskDetailList" parameterType="OpwtTaskDetail" resultMap="OpwtTaskDetailResult">
+        <include refid="selectOpwtTaskDetailVo"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="taskTypeId != null "> and task_type_id = #{taskTypeId}</if>
+             <if test="status != null  and status != '' "> and status = #{status}</if>
+             <if test="remark != null  and remark != '' "> and remark = #{remark}</if>
+             <if test="inputField1 != null  and inputField1 != '' "> and input_field1 = #{inputField1}</if>
+             <if test="inputField2 != null  and inputField2 != '' "> and input_field2 = #{inputField2}</if>
+             <if test="inputField3 != null  and inputField3 != '' "> and input_field3 = #{inputField3}</if>
+             <if test="createdBy != null "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null "> and created_time = #{createdTime}</if>
+             <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+             <if test="startTime != null "> and  time = #{startTime}</if>
+             <if test="endTime != null "> and  time = #{endTime}</if>
+             <if test="detail != null "> and detail = #{detail}</if>
+         </where>
+    </select>
+
+
+    
+    <select id="selectOpwtTaskDetailById" parameterType="Integer" resultMap="OpwtTaskDetailResult">
+        <include refid="selectOpwtTaskDetailVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertOpwtTaskDetail" parameterType="OpwtTaskDetail">
+        insert into opwt_task_detail
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="taskTypeId != null  ">task_type_id,</if>
+			<if test="status != null  and status != ''  ">status,</if>
+			<if test="remark != null  and remark != ''  ">remark,</if>
+			<if test="inputField1 != null  and inputField1 != ''  ">input_field1,</if>
+			<if test="inputField2 != null  and inputField2 != ''  ">input_field2,</if>
+			<if test="inputField3 != null  and inputField3 != ''  ">input_field3,</if>
+			<if test="createdBy != null  ">created_by,</if>
+			<if test="createdTime != null  ">created_time,</if>
+			<if test="updatedBy != null  ">updated_by,</if>
+			<if test="updatedTime != null  ">updated_time,</if>
+			<if test="startTime != null  ">start_time,</if>
+			<if test="endTime != null  ">end_time,</if>
+			<if test="detail != null  ">detail,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="taskTypeId != null  ">#{taskTypeId},</if>
+			<if test="status != null  and status != ''  ">#{status},</if>
+			<if test="remark != null  and remark != ''  ">#{remark},</if>
+			<if test="inputField1 != null  and inputField1 != ''  ">#{inputField1},</if>
+			<if test="inputField2 != null  and inputField2 != ''  ">#{inputField2},</if>
+			<if test="inputField3 != null  and inputField3 != ''  ">#{inputField3},</if>
+			<if test="createdBy != null  ">#{createdBy},</if>
+			<if test="createdTime != null  ">#{createdTime},</if>
+			<if test="updatedBy != null  ">#{updatedBy},</if>
+			<if test="updatedTime != null  ">#{updatedTime},</if>
+			<if test="startTime != null  ">#{startTime},</if>
+			<if test="endTime != null  ">#{endTime},</if>
+			<if test="detail != null  ">#{detail},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateOpwtTaskDetail" parameterType="OpwtTaskDetail">
+        update opwt_task_detail
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="taskTypeId != null  ">task_type_id = #{taskTypeId},</if>
+            <if test="status != null  and status != ''  ">status = #{status},</if>
+            <if test="remark != null  and remark != ''  ">remark = #{remark},</if>
+            <if test="inputField1 != null  and inputField1 != ''  ">input_field1 = #{inputField1},</if>
+            <if test="inputField2 != null  and inputField2 != ''  ">input_field2 = #{inputField2},</if>
+            <if test="inputField3 != null  and inputField3 != ''  ">input_field3 = #{inputField3},</if>
+            <if test="createdBy != null  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  ">created_time = #{createdTime},</if>
+            <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+            <if test="startTime != null  ">start_time = #{startTime},</if>
+            <if test="endTime != null  ">end_time = #{endTime},</if>
+            <if test="detail != null  ">updated_time = #{detail},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteOpwtTaskDetailById" parameterType="Integer">
+        delete from opwt_task_detail where id = #{id}
+    </delete>
+	
+    <delete id="deleteOpwtTaskDetailByIds" parameterType="String">
+        delete from opwt_task_detail where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+</mapper>

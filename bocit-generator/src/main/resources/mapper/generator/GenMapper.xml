@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.generator.mapper.GenMapper">
+
+	<resultMap type="TableInfo" id="TableInfoResult">
+		<id     property="tableName"      column="table_name"      />
+		<result property="tableComment"   column="table_comment"   />
+		<result property="createTime"     column="create_time"     />
+		<result property="updateTime"     column="update_time"     />
+	</resultMap>
+	
+	<resultMap type="ColumnInfo" id="ColumnInfoResult">
+		<id     property="columnName"     column="column_name"      />
+		<result property="dataType"       column="data_type"        />
+	</resultMap>
+	
+	<sql id="selectGenVo">
+         select table_name, GETDATE() as create_time from information_schema.tables
+    </sql>
+
+	<select id="selectTableList" parameterType="TableInfo" resultMap="TableInfoResult">
+		<include refid="selectGenVo"/>
+		where table_catalog = (SELECT DB_NAME())
+		<if test="tableName != null and tableName != ''">
+			AND table_name like concat('%', #{tableName}, '%')
+		</if>
+	</select>
+	
+	<select id="selectTableByName" parameterType="String" resultMap="TableInfoResult">
+		<include refid="selectGenVo"/>
+		where table_catalog = (SELECT DB_NAME())
+		and table_name = #{tableName}
+	</select>
+	
+	<select id="selectTableColumnsByName" parameterType="String" resultMap="ColumnInfoResult">
+		select column_name, data_type from information_schema.columns
+        where table_name = #{tableName} and table_catalog = (SELECT DB_NAME()) order by ordinal_position
+	</select>
+
+</mapper> 

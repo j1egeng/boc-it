@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.serverroom.mapper.SysAuditTrailMapper">
+    
+    <resultMap type="SysAuditTrail" id="SysAuditTrailResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="tableName"    column="table_name"    />
+        <result property="columnName"    column="column_name"    />
+        <result property="actionType"    column="action_type"    />
+        <result property="oldValue"    column="old_value"    />
+        <result property="newValue"    column="new_value"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+    </resultMap>
+	
+	<sql id="selectSysAuditTrailVo">
+        select id, version, table_name, column_name, action_type, old_value, new_value, updated_by, updated_time from sys_audit_trail
+    </sql>
+	
+    <select id="selectSysAuditTrailList" parameterType="SysAuditTrail" resultMap="SysAuditTrailResult">
+        <include refid="selectSysAuditTrailVo"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="tableName != null  and tableName != '' "> and table_name = #{tableName}</if>
+             <if test="columnName != null  and columnName != '' "> and column_name = #{columnName}</if>
+             <if test="actionType != null  and actionType != '' "> and action_type = #{actionType}</if>
+             <if test="oldValue != null  and oldValue != '' "> and old_value = #{oldValue}</if>
+             <if test="newValue != null  and newValue != '' "> and new_value = #{newValue}</if>
+             <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+         </where>
+    </select>
+    
+    <select id="selectSysAuditTrailById" parameterType="Integer" resultMap="SysAuditTrailResult">
+        <include refid="selectSysAuditTrailVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertSysAuditTrail" parameterType="SysAuditTrail">
+        insert into sys_audit_trail
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="tableName != null  and tableName != ''  ">table_name,</if>
+			<if test="columnName != null  and columnName != ''  ">column_name,</if>
+			<if test="actionType != null  and actionType != ''  ">action_type,</if>
+			<if test="oldValue != null  and oldValue != ''  ">old_value,</if>
+			<if test="newValue != null  and newValue != ''  ">new_value,</if>
+			<if test="updatedBy != null  ">updated_by,</if>
+			<if test="updatedTime != null  ">updated_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="tableName != null  and tableName != ''  ">#{tableName},</if>
+			<if test="columnName != null  and columnName != ''  ">#{columnName},</if>
+			<if test="actionType != null  and actionType != ''  ">#{actionType},</if>
+			<if test="oldValue != null  and oldValue != ''  ">#{oldValue},</if>
+			<if test="newValue != null  and newValue != ''  ">#{newValue},</if>
+			<if test="updatedBy != null  ">#{updatedBy},</if>
+			<if test="updatedTime != null  ">#{updatedTime},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateSysAuditTrail" parameterType="SysAuditTrail">
+        update sys_audit_trail
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="tableName != null  and tableName != ''  ">table_name = #{tableName},</if>
+            <if test="columnName != null  and columnName != ''  ">column_name = #{columnName},</if>
+            <if test="actionType != null  and actionType != ''  ">action_type = #{actionType},</if>
+            <if test="oldValue != null  and oldValue != ''  ">old_value = #{oldValue},</if>
+            <if test="newValue != null  and newValue != ''  ">new_value = #{newValue},</if>
+            <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteSysAuditTrailById" parameterType="Integer">
+        delete from sys_audit_trail where id = #{id}
+    </delete>
+	
+    <delete id="deleteSysAuditTrailByIds" parameterType="String">
+        delete from sys_audit_trail where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+</mapper>

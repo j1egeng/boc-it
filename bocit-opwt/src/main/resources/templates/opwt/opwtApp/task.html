@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <th:block th:include="include :: header('新增')" />
+  <style>
+    .detail{
+      text-align: left;
+    }
+  </style>
+</head>
+
+<body class="white-bg">
+  <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    <form class="form-horizontal m" id="form-opwtAppTask-edit" method="post">
+      <table class="table">
+        <thead>
+          <tr>
+            <th width="2%">index</th>
+            <th width="6%">时间</th>
+            <th width="45%">运维组日常监控及工作安排</th>
+            <th width="20%">Done By</th>
+            <th width="15%">Checked By</th>
+            <th width="12%">REMARK</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="appTaskVo,i:${appTaskVoList}">
+            <input type="hidden" name="id" th:value="${appTaskVo.id}">
+            <td width="2%"><span th:text="${i.index+1}"></span></td>
+            <td width="6%">
+              <span th:text="${appTaskVo.startTime.toString().substring(0,5)}"></span>
+              <span th:if="${appTaskVo.endTime!=null}"> - </span>
+              <span th:if="${appTaskVo.endTime!=null}" th:text="${appTaskVo.endTime.toString().substring(0,5)}"></span>
+            </td>
+            <td width="45%">
+              <div class="detail">
+                <span style="white-space: pre-wrap" th:text="${appTaskVo.detail}"></span>
+              </div>
+              <!--additional input 1, if any -->
+              <div th:if="${appTaskVo.inputField1!=null}" class="detail">
+                <label><span th:text="${appTaskVo.inputField1}"></span>: </label>
+                <input type="text" name="inputValue1" id="" th:value="${appTaskVo.inputValue1}">
+              </div>
+              <div th:if="${appTaskVo.inputField1==null}">
+                <input type="hidden" name="inputValue1" value="">
+              </div>
+              <!--additional input 2, if any -->
+              <div th:if="${appTaskVo.inputField2!=null}" class="detail">
+                <label><span th:text="${appTaskVo.inputField2}"></span>: </label>
+                <input type="text" name="inputValue2" id="" th:value="${appTaskVo.inputValue2}">
+              </div>
+              <div th:if="${appTaskVo.inputField2==null}">
+                <input type="hidden" name="inputValue2" value="">
+              </div>
+              <!--additional input 3, if any -->
+              <div th:if="${appTaskVo.inputField3!=null}" class="detail">
+                <label><span th:text="${appTaskVo.inputField3}"></span>: </label>
+                <input type="text" name="inputValue3" id="" th:value="${appTaskVo.inputValue3}">
+              </div>
+              <div th:if="${appTaskVo.inputField3==null}">
+                <input type="hidden" name="inputValue3" value="">
+              </div>
+            </td>
+            <td width="20%">
+              <div class="form-group">
+                <div class="col-sm-2">
+                  <input class="taskDone" type="checkbox"/>
+                </div>
+                <div class="col-sm-10">
+                  <input name="doneBy" class="form-control doneBy" th:value="${appTaskVo.doneBy}" readonly/>
+                  <input name="doneTime" class="form-control doneTime" th:value="${#dates.format(appTaskVo.doneTime, 'yyyy-MM-dd HH:mm')}" />
+                </div>
+              </div>
+            </td>
+            <td width="15%">
+              <div class="form-group">
+                <div class="col-sm-2">
+                  <input th:if="${checkerPerms == false}" class="taskCheck" type="checkbox" readonly disabled/>
+                  <input th:if="${checkerPerms == true}" class="taskCheck" type="checkbox"/>
+                </div>
+                <div class="col-sm-10">
+                  <input name="checkedBy" class="form-control checkedBy" th:value="${appTaskVo.checkedBy}" readonly/>
+                </div>
+              </div>
+            </td>
+            <td width="12%">
+              <textarea name="remark" class="form-control" th:text="${appTaskVo.remark}"></textarea>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </form>
+
+    <div class="row">
+      <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10">
+        <button type="submit" class="btn btn-sm btn-primary" onclick="submitHandler()"><i class="fa fa-check"></i> Save</button>&nbsp;
+        <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i> Close</button>
+      </div>
+    </div>
+  </div>
+  <div th:include="include::footer"></div>
+  <script type="text/javascript" th:inline="javascript">
+    var prefix = ctx + "opwt/opwtAppTask"
+    var userName = [[${userName}]];
+
+    $("#form-opwtAppTask-add").validate({
+      rules: {
+        xxxx: {
+          required: true,
+        },
+      },
+      focusCleanup: true
+    });
+
+    $(function(){
+      $(".doneBy").each(function(){
+        if($(this).val().length>0){
+          $(this).parent().prev().children(".taskDone").attr("checked", true);
+        }
+      });
+
+      $(".taskDone").change(function(){
+        if(this.checked){
+          $(this).parent().next().children(".doneBy").val(userName);
+          $(this).parent().next().children(".doneTime").val(getCurDateTime());
+        }else{
+          $(this).parent().next().children(".doneBy").val("");
+          $(this).parent().next().children(".doneTime").val("");
+        }
+      });
+
+      $(".checkedBy").each(function(){
+        if($(this).val().length>0){
+          $(this).parent().prev().children(".taskCheck").attr("checked", true);
+        }
+      });
+
+      $(".taskCheck").change(function(){
+        if(this.checked){
+          $(this).parent().next().children(".checkedBy").val(userName);
+        }else{
+          $(this).parent().next().children(".checkedBy").val("");
+        }
+      });
+    })
+
+    function submitHandler() {
+      let serialized = $('#form-opwtAppTask-edit').serialize();
+      if ($.validate.form()) {
+        $.operate.save(prefix + "/edit", serialized);
+      }
+    }
+
+		function getCurDateTime() {
+      var d = new Date(),
+	            month = '' + (d.getMonth() + 1),
+	            day = '' + d.getDate(),
+	            year = d.getFullYear(),
+		        hours = d.getHours(),
+		        minutes = d.getMinutes();
+
+		    if (month.length < 2) month = '0' + month;
+		    if (day.length < 2) day = '0' + day;
+		    if (hours.length < 2) hours = '0' + hours;
+		    if (minutes.length < 2) minutes = '0' + minutes;
+		    
+		    return year + "-" + month + "-" + day + " " + hours + ":" + minutes;
+		}
+  </script>
+</body>
+
+</html>

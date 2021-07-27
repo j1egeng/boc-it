@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" >
+<head>
+	<th:block th:include="include :: header('修改')" />
+</head>
+<body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+        <form class="form-horizontal m" id="form-bdapForm-edit" th:object="${bdapForm}">
+            <input id="id" name="id" th:field="*{id}"  type="hidden">
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>表单名称：</label>
+				<div class="col-sm-8">
+					<input id="name" name="name" th:field="*{name}" class="form-control" type="text">
+				</div>
+			</div>
+            <br>
+			<div class="form-group">	
+				<label class="col-sm-3 control-label"><span class="text-danger">*</span>表单描述：</label>
+				<div class="col-sm-8">
+					<input id="description" name="description" th:field="*{description}" class="form-control" type="text">
+				</div>
+			</div>
+            <br>
+			<div class="form-group">					
+                <label class="col-sm-3 control-label">表单状态：</label>
+                <div class="col-sm-8">
+				    <div class="radio-box" th:each="dict : ${@dict.getType('sys_normal_disable')}">
+						<input type="radio" th:id="${dict.dictCode}" name="status" th:field="*{status}" th:value="${dict.dictValue}" th:checked="${dict.isDefault == 'Y' ? true : false}">
+						<label th:for="${dict.dictCode}" th:text="${dict.dictLabel}"></label>
+					</div>
+				</div>
+			</div>
+      <br>
+        <div class="form-group">
+            <label class="col-sm-3 control-label">JavaScript代码：</label>
+            <div class="col-sm-8">
+                <textarea name="javascript" id="javascript" th:field="*{javascript}" class="form-control" placeholder="请输入JS代码"></textarea>
+            </div>
+        </div>
+		</form>
+    </div>
+    <div th:include="include::footer"></div>
+    <script type="text/javascript">
+		var prefix = ctx + "bdap/bdapForm";
+		$("#form-bdapForm-edit").validate({
+			rules:{
+				xxxx:{
+					required:true,
+				},
+			},
+			focusCleanup: true
+		});
+		
+		function submitHandler() {
+	        if ($.validate.form()) {
+	            $.operate.save(prefix + "/edit", $('#form-bdapForm-edit').serialize());
+	        }
+	    }
+	</script>
+</body>
+</html>

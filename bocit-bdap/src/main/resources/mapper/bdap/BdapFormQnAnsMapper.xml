@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.bdap.mapper.BdapFormQnAnsMapper">
+    
+    <resultMap type="BdapFormQnAns" id="BdapFormQnAnsResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="formId"    column="form_id"    />
+        <result property="formQnId"    column="form_qn_id"    />
+        <result property="appId"    column="app_id"    />
+        <result property="ansValue"    column="ans_value"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+    </resultMap>
+    
+    <resultMap type="BdapFormQnAnsVo" id="BdapFormQnAnsVoResult">
+        <result property="id"    column="id"    />
+        <result property="formId"    column="form_id"    />
+        <result property="formSecId"    column="form_sec_id"    />
+        <result property="formQnId"    column="form_qn_id"    />
+        <result property="appId"    column="app_id"    />
+        <result property="fileId"    column="file_id"    />
+        <result property="qnName"    column="qn_name"    />
+        <result property="ansValue"    column="ans_value"    />
+        <result property="secSeq"    column="sec_seq"    />
+        <result property="qnSeq"    column="qn_seq"    />
+        <result property="createdTime"    column="created_time"    />
+    </resultMap>
+    
+	
+	<sql id="selectBdapFormQnAnsVo">
+        select id, version, form_id, form_qn_id, app_id, ans_value, created_by, created_time, updated_by, updated_time from bdap_form_qn_ans
+    </sql>
+    
+    <!-- for displaying qn answers -->
+    <sql id="selectBdapFormQnAnsVo2">
+        select a.id as id, a.form_id as form_id, q.form_sec_id as form_sec_id, a.form_qn_id as form_qn_id, a.app_id as app_id, a.created_time as created_time,
+        a.ans_value as ans_value, q.title as qn_name, q.sequence as qn_seq, q.secseq as sec_seq, t.id as file_id
+        from bdap_form_qn_ans a
+        	left join bdap_form f on a.form_id = f.id
+        	left join bdap_attachment t on a.id = t.form_qn_ans_id
+        	left join (select n.id as id, n.form_sec_id as form_sec_id, n.title as title, n.sequence as sequence, s.sequence as secseq
+        		from bdap_form_qn n 
+        			left join bdap_form_sec s on n.form_sec_id = s.id) q on a.form_qn_id = q.id
+        	
+    </sql>
+	
+    <select id="selectBdapFormQnAnsList" parameterType="BdapFormQnAns" resultMap="BdapFormQnAnsResult">
+        <include refid="selectBdapFormQnAnsVo"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="formId != null "> and form_id = #{formId}</if>
+             <if test="formQnId != null "> and form_qn_id = #{formQnId}</if>
+             <if test="appId != null "> and app_id = #{appId}</if>
+             <if test="ansValue != null  and ansValue != '' "> and ans_value = #{ansValue}</if>
+             <if test="createdBy != null "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null "> and created_time = #{createdTime}</if>
+             <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+         </where>
+    </select>
+    
+    
+    <select id="selectBdapFormQnAnsById" parameterType="Long" resultMap="BdapFormQnAnsResult">
+        <include refid="selectBdapFormQnAnsVo"/>
+        where id = #{id}
+    </select>
+        
+    <select id="selectBdapFormQnAnsByQnIdAppId" resultMap="BdapFormQnAnsResult">
+        <include refid="selectBdapFormQnAnsVo"/>
+        where form_qn_id = #{qnId} and app_id = #{appId}
+    </select>
+    
+    <insert id="insertBdapFormQnAns" parameterType="BdapFormQnAns" keyProperty="id" useGeneratedKeys="true">
+        insert into bdap_form_qn_ans
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="formId != null  ">form_id,</if>
+			<if test="formQnId != null  ">form_qn_id,</if>
+			<if test="appId != null  ">app_id,</if>
+			<if test="ansValue != null  and ansValue != ''  ">ans_value,</if>
+			<if test="createdBy != null  ">created_by,</if>
+			<if test="createdTime != null  ">created_time,</if>
+			<if test="updatedBy != null  ">updated_by,</if>
+			<if test="updatedTime != null  ">updated_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="formId != null  ">#{formId},</if>
+			<if test="formQnId != null  ">#{formQnId},</if>
+			<if test="appId != null  ">#{appId},</if>
+			<if test="ansValue != null  and ansValue != ''  ">#{ansValue},</if>
+			<if test="createdBy != null  ">#{createdBy},</if>
+			<if test="createdTime != null  ">#{createdTime},</if>
+			<if test="updatedBy != null  ">#{updatedBy},</if>
+			<if test="updatedTime != null  ">#{updatedTime},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateBdapFormQnAns" parameterType="BdapFormQnAns">
+        update bdap_form_qn_ans
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="formId != null  ">form_id = #{formId},</if>
+            <if test="formQnId != null  ">form_qn_id = #{formQnId},</if>
+            <if test="appId != null  ">app_id = #{appId},</if>
+            <if test="ansValue != null  and ansValue != ''  ">ans_value = #{ansValue},</if>
+            <if test="createdBy != null  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  ">created_time = #{createdTime},</if>
+            <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteBdapFormQnAnsById" parameterType="Long">
+        delete from bdap_form_qn_ans where id = #{id}
+    </delete>
+	
+    <delete id="deleteBdapFormQnAnsByIds" parameterType="String">
+        delete from bdap_form_qn_ans where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="listFormQnAnsByAppId" parameterType="Integer" resultMap="BdapFormQnAnsVoResult">
+        <include refid="selectBdapFormQnAnsVo2"/>
+        where a.app_id = #{appId} and q.secseq = 1
+        order by qn_seq
+    </select>
+</mapper>

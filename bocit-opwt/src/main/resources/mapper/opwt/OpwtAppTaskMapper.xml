@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.opwt.mapper.OpwtAppTaskMapper">
+    
+    <resultMap type="OpwtAppTask" id="OpwtAppTaskResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="taskDetailId"    column="task_detail_id"    />
+        <result property="appId"    column="app_id"    />
+        <result property="doneBy"    column="done_by"    />
+        <result property="checkedBy"    column="checked_by"    />
+        <result property="remark"    column="remark"    />
+        <result property="inputValue1"    column="input_value1"    />
+        <result property="inputValue2"    column="input_value2"    />
+        <result property="inputValue3"    column="input_value3"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+        <result property="doneTime"    column="done_time"    />
+    </resultMap>
+    
+    <resultMap type="OpwtAppTaskVo" id="OpwtAppTaskVoResult">
+        <result property="id"    column="id"    />
+        <result property="taskDetailId"    column="task_detail_id"    />
+        <result property="appId"    column="app_id"    />
+        <result property="doneBy"    column="done_by"    />
+        <result property="checkedBy"    column="checked_by"    />
+        <result property="startTime"    column="start_time"    />
+        <result property="endTime"    column="end_time"    />
+        <result property="detail"    column="detail"    />
+        <result property="remark"    column="remark"    />
+        <result property="inputValue1"    column="input_value1"    />
+        <result property="inputValue2"    column="input_value2"    />
+        <result property="inputValue3"    column="input_value3"    />
+        <result property="inputField1"    column="input_field1"    />
+        <result property="inputField2"    column="input_field2"    />
+        <result property="inputField3"    column="input_field3"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+        <result property="doneTime"    column="done_time"    />
+    </resultMap>
+	
+	<sql id="selectOpwtAppTaskVo">
+        select id, version, task_detail_id, app_id, done_by, checked_by, remark, done_time, input_value1, input_value2, input_value3, created_by, created_time, updated_by, updated_time from opwt_app_task
+    </sql>
+	
+    <select id="selectOpwtAppTaskList" parameterType="OpwtAppTask" resultMap="OpwtAppTaskResult">
+        <include refid="selectOpwtAppTaskVo"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="taskDetailId != null "> and task_detail_id = #{taskDetailId}</if>
+             <if test="appId != null "> and app_id = #{appId}</if>
+             <if test="doneBy != null  and doneBy != '' "> and done_by = #{doneBy}</if>
+             <if test="checkedBy != null  and checkedBy != '' "> and checked_by = #{checkedBy}</if>
+             <if test="remark != null  and remark != '' "> and remark = #{remark}</if>
+             <if test="doneTime != null  and doneTime != '' "> and done_time = #{doneTime}</if>
+             <if test="inputValue1 != null  and inputValue1 != '' "> and input_value1 = #{inputValue1}</if>
+             <if test="inputValue2 != null  and inputValue2 != '' "> and input_value2 = #{inputValue2}</if>
+             <if test="inputValue3 != null  and inputValue3 != '' "> and input_value3 = #{inputValue3}</if>
+             <if test="createdBy != null  and createdBy != '' "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null "> and created_time = #{createdTime}</if>
+             <if test="updatedBy != null  and updatedBy != '' "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+         </where>
+    </select>
+    
+    <select id="selectOpwtAppTaskById" parameterType="Integer" resultMap="OpwtAppTaskResult">
+        <include refid="selectOpwtAppTaskVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertOpwtAppTask" parameterType="OpwtAppTask">
+        insert into opwt_app_task
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="taskDetailId != null  ">task_detail_id,</if>
+			<if test="appId != null  ">app_id,</if>
+			<if test="doneBy != null  and doneBy != ''  ">done_by,</if>
+			<if test="checkedBy != null  and checkedBy != ''  ">checked_by,</if>
+			<if test="remark != null  and remark != ''  ">remark,</if>
+			<if test="doneTime != null  and doneTime != ''  ">doneTime,</if>
+			<if test="inputValue1 != null  and inputValue1 != ''  ">input_value1,</if>
+			<if test="inputValue2 != null  and inputValue2 != ''  ">input_value2,</if>
+			<if test="inputValue3 != null  and inputValue3 != ''  ">input_value3,</if>
+			<if test="createdBy != null  and createdBy != ''  ">created_by,</if>
+			<if test="createdTime != null  ">created_time,</if>
+			<if test="updatedBy != null  and updatedBy != ''  ">updated_by,</if>
+			<if test="updatedTime != null  ">updated_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="taskDetailId != null  ">#{taskDetailId},</if>
+			<if test="appId != null  ">#{appId},</if>
+			<if test="doneBy != null  and doneBy != ''  ">#{doneBy},</if>
+			<if test="checkedBy != null  and checkedBy != ''  ">#{checkedBy},</if>
+			<if test="remark != null  and remark != ''  ">#{remark},</if>
+			<if test="doneTime != null  and doneTime != ''  ">#{doneTime},</if>
+			<if test="inputValue1 != null  and inputValue1 != ''  ">#{inputValue1},</if>
+			<if test="inputValue2 != null  and inputValue2 != ''  ">#{inputValue2},</if>
+			<if test="inputValue3 != null  and inputValue3 != ''  ">#{inputValue3},</if>
+			<if test="createdBy != null  and createdBy != ''  ">#{createdBy},</if>
+			<if test="createdTime != null  ">#{createdTime},</if>
+			<if test="updatedBy != null  and updatedBy != ''  ">#{updatedBy},</if>
+			<if test="updatedTime != null  ">#{updatedTime},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateOpwtAppTask" parameterType="OpwtAppTask">
+        update opwt_app_task
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="taskDetailId != null  ">task_detail_id = #{taskDetailId},</if>
+            <if test="appId != null  ">app_id = #{appId},</if>
+            <if test="doneBy != null   ">done_by = #{doneBy},</if>
+            <if test="checkedBy != null   ">checked_by = #{checkedBy},</if>
+            <if test="remark != null  ">remark = #{remark},</if>
+            <if test="doneTime != null  ">done_time = #{doneTime},</if>
+            <if test="inputValue1 != null  and inputValue1 != ''  ">input_value1 = #{inputValue1},</if>
+            <if test="inputValue2 != null  and inputValue2 != ''  ">input_value2 = #{inputValue2},</if>
+            <if test="inputValue3 != null  and inputValue3 != ''  ">input_value3 = #{inputValue3},</if>
+            <if test="createdBy != null  and createdBy != ''  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  ">created_time = #{createdTime},</if>
+            <if test="updatedBy != null  and updatedBy != ''  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteOpwtAppTaskById" parameterType="Integer">
+        delete from opwt_app_task where id = #{id}
+    </delete>
+	
+    <delete id="deleteOpwtAppTaskByIds" parameterType="String">
+        delete from opwt_app_task where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    
+    <select id="listOpwtAppTaskVoByAppId" parameterType="Integer" resultMap="OpwtAppTaskVoResult">
+        select t.id, task_detail_id, t.app_id, t.done_by, t.checked_by, t.remark, t.done_time, t.input_value1, t.input_value2, t.input_value3,
+        d.input_field1, d.input_field2, d.input_field3, d.detail, d.start_time, d.end_time, 
+        t.created_by, t.created_time, t.updated_by, t.updated_time 
+        from opwt_app_task t
+        	left join opwt_task_detail d on d.id = t.task_detail_id
+        where t.app_id = #{appId} and d.status='A'
+        order by d.start_time, d.id
+	</select>
+
+
+    <select id="selectOpwtTaskDetailListByAppId" parameterType="Integer" resultMap="OpwtAppTaskResult">
+        <include refid="selectOpwtAppTaskVo"/>
+        where app_id = #{id}
+    </select>
+</mapper>

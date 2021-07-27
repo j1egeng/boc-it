@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bocit.bdap.mapper.BdapCommentMapper">
+    
+    <resultMap type="BdapComment" id="BdapCommentResult">
+        <result property="id"    column="id"    />
+        <result property="version"    column="version"    />
+        <result property="appId"    column="app_id"    />
+        <result property="actionType"    column="action_type"    />
+        <result property="actionEvent"    column="action_event"    />
+        <result property="remarks"    column="remarks"    />
+        <result property="createdBy"    column="created_by"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="updatedBy"    column="updated_by"    />
+        <result property="updatedTime"    column="updated_time"    />
+        <result property="assignee"    column="assignee"    />
+        <result property="assignGroup"    column="assign_group"    />
+    </resultMap>
+
+    <resultMap type="BdapCommentVo" id="BdapCommentVoResult">
+        <result property="id"    column="id"    />
+        <result property="appId"    column="app_id"    />
+        <result property="refNo"    column="ref_no"    />
+        <result property="actionType"    column="action_type"    />
+        <result property="actionEvent"    column="action_event"    />
+        <result property="remarks"    column="remarks"    />
+        <result property="createdBy"    column="created_by_user"    />
+        <result property="createdTime"    column="created_time"    />
+        <result property="assignee"    column="assignee"    />
+        <result property="assignGroup"    column="assign_group"    />
+    </resultMap>
+
+	<sql id="selectBdapCommentVo">
+        select id, version, app_id, action_type, action_event, remarks, created_by, created_time, updated_by, updated_time, assignee, assign_group from bdap_comment
+    </sql>
+
+    <sql id="selectBdapCommentForDisplay">
+        select c.id, c.app_id, a.ref_no as ref_no, action_type, action_event, remarks, u.user_name as created_by_user, created_time, c.assignee as assignee, c.assign_group as assign_group
+        from bdap_comment c
+        	left join bdap_app a on a.id = c.app_id
+        	left join sys_user u on u.user_id = c.created_by
+    </sql>
+
+    <select id="selectBdapCommentList" parameterType="BdapComment" resultMap="BdapCommentResult">
+        <include refid="selectBdapCommentVo"/>
+        <where>  
+            <if test="id != null "> and id = #{id}</if>
+             <if test="version != null "> and version = #{version}</if>
+             <if test="appId != null "> and app_id = #{appId}</if>
+             <if test="actionType != null  and actionType != '' "> and action_type = #{actionType}</if>
+             <if test="actionEvent != null  and actionEvent != '' "> and action_event = #{actionEvent}</if>
+             <if test="remarks != null  and remarks != '' "> and remarks = #{remarks}</if>
+             <if test="createdBy != null "> and created_by = #{createdBy}</if>
+             <if test="createdTime != null  and createdTime != '' "> and created_time = #{createdTime}</if>
+             <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
+             <if test="updatedTime != null  and updatedTime != '' "> and updated_time = #{updatedTime}</if>
+             <if test="assignee != null  and assignee != '' "> and assignee = #{assignee}</if>
+             <if test="assignGroup != null  and assignGroup != '' "> and assign_group = #{assignGroup}</if>
+         </where>
+    </select>
+
+    <select id="listCommentsByAppId" parameterType="Integer" resultMap="BdapCommentVoResult">
+    	<include refid="selectBdapCommentForDisplay"/>
+		where c.app_id = #{appId}
+    </select>
+
+    <select id="selectBdapCommentById" parameterType="Integer" resultMap="BdapCommentResult">
+        <include refid="selectBdapCommentVo"/>
+        where id = #{id}
+    </select>
+    
+    <select id="getLastCommentByAppIdActionType" resultMap="BdapCommentResult">
+        select top 1 * from bdap_comment
+        where app_id = #{appId} and action_type = #{actionType} 
+        order by created_time desc
+    </select>
+        
+    <insert id="insertBdapComment" parameterType="BdapComment">
+        insert into bdap_comment
+		<trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">id,</if>
+			<if test="version != null  ">version,</if>
+			<if test="appId != null  ">app_id,</if>
+			<if test="actionType != null  and actionType != ''  ">action_type,</if>
+			<if test="actionEvent != null  and actionEvent != ''  ">action_event,</if>
+			<if test="remarks != null  and remarks != ''  ">remarks,</if>
+			<if test="createdBy != null  ">created_by,</if>
+			<if test="createdTime != null ">created_time,</if>
+			<if test="updatedBy != null  ">updated_by,</if>
+			<if test="updatedTime != null ">updated_time,</if>
+            <if test="assignee != null  ">assignee,</if>
+            <if test="assignGroup != null  ">assign_group,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="id != null  ">#{id},</if>
+			<if test="version != null  ">#{version},</if>
+			<if test="appId != null  ">#{appId},</if>
+			<if test="actionType != null  and actionType != ''  ">#{actionType},</if>
+			<if test="actionEvent != null  and actionEvent != ''  ">#{actionEvent},</if>
+			<if test="remarks != null  and remarks != ''  ">#{remarks},</if>
+			<if test="createdBy != null  ">#{createdBy},</if>
+			<if test="createdTime != null ">#{createdTime},</if>
+			<if test="updatedBy != null  ">#{updatedBy},</if>
+			<if test="updatedTime != null ">#{updatedTime},</if>
+            <if test="assignee != null  ">#{assignee},</if>
+            <if test="assignGroup != null  ">#{assignGroup},</if>
+         </trim>
+    </insert>
+	 
+    <update id="updateBdapComment" parameterType="BdapComment">
+        update bdap_comment
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="version != null  ">version = #{version},</if>
+            <if test="appId != null  ">app_id = #{appId},</if>
+            <if test="actionType != null  and actionType != ''  ">action_type = #{actionType},</if>
+            <if test="actionEvent != null  and actionEvent != ''  ">action_event = #{actionEvent},</if>
+            <if test="remarks != null  and remarks != ''  ">remarks = #{remarks},</if>
+            <if test="createdBy != null  ">created_by = #{createdBy},</if>
+            <if test="createdTime != null  and createdTime != ''  ">created_time = #{createdTime},</if>
+            <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+            <if test="updatedTime != null  and updatedTime != ''  ">updated_time = #{updatedTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+	<delete id="deleteBdapCommentById" parameterType="Integer">
+        delete from bdap_comment where id = #{id}
+    </delete>
+	
+    <delete id="deleteBdapCommentByIds" parameterType="String">
+        delete from bdap_comment where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+<!--    <select id="listCommentsByAppId" parameterType="Integer" resultMap="BdapCommentResult">-->
+<!--        <include refid="selectBdapCommentVo"/>-->
+<!--        where app_id = #{appId}-->
+<!--    </select>-->
+
+    <select id="listCommentsByAssigneeAndGroup" parameterType="String" resultMap="BdapCommentResult">
+        <include refid="selectBdapCommentVo"/>
+        where assignee=#{assignee} and assign_group=#{assignGroup}
+        order by created_time desc
+    </select>
+</mapper>

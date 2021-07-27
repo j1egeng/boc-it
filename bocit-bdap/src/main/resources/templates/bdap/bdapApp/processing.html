@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org" xmlns:shiro="http://www.pollix.at/thymeleaf/shiro">
+<head>
+    <th:block th:include="include :: header('列表')"/>
+</head>
+<body class="gray-bg">
+<div class="container-div">
+    <div class="row">
+        <div class="col-sm-12 search-collapse">
+            <form id="formId">
+                <div class="select-list">
+                    <ul>
+                        <li>
+                            <label><span style="margin-top: 0px" th:text="#{bdap.refNo}"></span>： </label>
+                            <input type="text" name="createdBy"/>
+                        </li>
+                        <li>
+                            <label><span style="margin-top: 0px" th:text="#{bdap.bizName}"></span>： </label>
+                            <input type="text" name="bizName"/>
+                        </li>
+
+                        <li>
+                            <a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i
+                                    class="fa fa-search"></i>&nbsp;搜索</a>
+                            <a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i
+                                    class="fa fa-refresh"></i>&nbsp;重置</a>
+                        </li>
+                    </ul>
+                </div>
+            </form>
+        </div>
+        <div class="btn-group-sm" id="toolbar" role="group">
+
+            <a class="btn btn-primary btn-del disabled" onclick="$.operate.processAllApp('approve', '2')">
+                <i class="fa fa-edit"></i> 一键通过
+            </a>
+        </div>
+        <div class="col-sm-12 select-table table-striped">
+            <table id="bootstrap-table" data-mobile-responsive="true"></table>
+        </div>
+    </div>
+</div>
+<div th:include="include :: footer"></div>
+<script th:inline="javascript">
+    var editFlag = [[${@permission.hasPermi('bdap:bdapBusiness:edit')}]];
+    var removeFlag = [[${@permission.hasPermi('bdap:bdapBusiness:remove')}]];
+    var reAssignFlag = [[${reAssignFlag}]];
+    var prefix = ctx + "bdap/bdapApp";
+
+    $(function () {
+        var options = {
+            url: prefix + "/listProcessing",
+            createUrl: prefix + "/add",
+            processUrl: prefix + "/process",
+            quickViewUrl: prefix + "/quick-view/{id}",
+            processAllUrl: prefix + "/processAll",
+            detailViewUrl: prefix + "/detail-view/{id}",
+            detailUrl: prefix + "/detail/{id}",
+            releaselUrl: prefix + "/release/{id}",
+            reAssignUrl: prefix + "/reassign/{id}",
+            modalName: "",
+            showExport: true,
+            columns: [{
+                checkbox: true
+            },
+                {
+                    field: 'id',
+                    title: 'ID',
+                    visible: true
+                },
+                {
+                    field: 'refNo',
+                    title: i18n('bdap.refNo'),
+                    sortable: true
+                },
+                {
+                    field: 'params.bizName',
+                    title: i18n('bdap.bizName'),
+                    sortable: true,
+                    // formatter: function(value, row, index) {
+                    // 	return $.table.selectDictLabel(bizName, value);
+                    // }
+                },
+                {
+                    field: 'params.applicant',
+                    title: i18n('bdap.createdBy'),
+                    sortable: false
+                },
+                {
+                    field: 'params.deptName',
+                    title: i18n('bdap.submittedDep'),
+                    sortable: false
+                },
+                {
+                    field: 'submittedTime',
+                    title: i18n('bdap.submittedTime'),
+                    sortable: true
+                },
+                {
+                    field: 'assignGroup',
+                    title: i18n('bdap.assigneeDep'),
+                    sortable: false
+                },
+                {
+                    field: 'owner',
+                    title: i18n('bdap.assignee'),
+                    sortable: false
+                },
+                {
+                    title: '操作',
+                    align: 'center',
+                    formatter: function (value, row, index) {
+                        var actions = [];
+                        var userName = [[${userName}]];
+                        actions.push('<a class="btn btn-primary btn-xs" href="#" onclick="$.operate.quickView(\'' + row.id + '\')"><i class="fa fa-search"></i>查看</a> ');
+                        if (row.owner == userName) {
+                            if (reAssignFlag === true) {
+                                actions.push('<a class="btn btn-success btn-xs" href="#" onclick="$.operate.reAssign(\'' + row.id + '\')"><i class="fa fa-user"></i>重新分配</a> ');
+                            }
+                            actions.push('<a class="btn btn-warning btn-xs process" href="#" onclick="$.operate.process(\'' + row.id + '\')"><i class="fa fa-edit"></i>处理</a> ');
+                        }
+                        actions.push('<a class="btn btn-info btn-xs" href="#" onclick="$.operate.processWorkflow(\'' + row.id + '\')"><i class="fa fa-refresh"></i>释放</a> ');
+
+                        return actions.join('');
+                    }
+                }]
+        };
+        $.table.init(options);
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <th:block th:include="include :: header('修改')" />
+</head>
+
+<body class="white-bg">
+  <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    <form class="form-horizontal m" id="form-bdapApp-add">
+      <div class="form-group">
+        <div class="col-sm-8">
+          <input type="hidden" id="id" name="id" th:value="${appId}">
+        </div>
+      </div>
+    </form>
+
+    <!-- <div id="appForm">Application Form</div> -->
+    <!-- id of the rendered form-> id="form-bdapForm-submit" -->
+
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+      <div class="alert alert-warning alert-dismissible show" role="alert">
+        <strong>审核备注：</strong> <span th:text=${comment.remarks}>附件不完整，请重新提交。</span>  
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form class="form-horizontal m" id="form-bdapForm-submit" >
+        <div id="form-title" style="text-align: center">Loading form...</div>
+        <div id="form-body"></div>
+      </form>
+    </div>
+
+    <div class="row">
+      <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10">
+        <button type="button" class="btn btn-sm btn-primary" id="submit"><iclass="fa fa-check"></i>Save</button>&nbsp;
+        <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
+      </div>
+    </div>
+  </div>
+  <div th:include="include::footer"></div>
+  <script th:src="@{/js/formRenderer.js}"></script>
+  <script type="text/javascript" th:inline="javascript">
+    var appId = [[${ appId }]];
+    var formId = [[${ formId }]];
+    var username = [[${ username }]];
+    var userDept = [[${ userDept }]];
+    var formQnAnsList = [[${ formQnAnsList }]];
+    console.log(formQnAnsList);
+    $(function () {
+
+      // $("#appForm").load(ctx + "bdap/bdapForm/getform/" + formId, function () {
+
+      $.get( ctx + "bdap/bdapForm/render-app-form/" + formId, function(data){
+        console.log(data);
+        $("#form-bdapForm-submit").validate();
+        formRenderer.renderForm(data);
+        console.log("form loaded!");
+        
+        for(let ans of formQnAnsList){
+          if(ans.qnName == "数据日期"){
+            let dateRange = (ans.ansValue).split(" ~ ");
+            $("#数据日期start").attr("value", dateRange[0]);
+            $("#数据日期start").text(dateRange[0]);
+            $("#数据日期end").attr("value", dateRange[1]);
+            $("#数据日期end").text(dateRange[1]);
+          }else if(ans.qnName == "数据脱敏"){
+            $("[name="+ans.formQnId +"][value=" + ans.ansValue + "]").prop("checked", true);
+          }else{
+            $("[name="+ans.formQnId +"]").attr("value", ans.ansValue);
+            $("[name="+ans.formQnId +"]").text(ans.ansValue);
+          }
+        }
+        //set username
+        $("#3").attr("readonly", true);
+        $("#3").attr("value", username);
+        $("#3").text(username);
+        //set dept
+        $("#19").attr("readonly", true);
+        $("#19").attr("value", userDept);
+        $("#19").text(userDept);
+
+        $("#submit").click(function(){
+          //combine daterange input
+          $(".dateRange").each(function(i){
+            let start = $(this).siblings(".startDate").val();
+            let end = $(this).siblings(".endDate").val();
+            $(this).val(start + " ~ " + end);
+            console.log("dateRange" + i + ": " + $(this).val());
+          });
+
+          if ($("#form-bdapForm-submit").valid()) {
+            $.operate.submitApp(ctx + "bdap/bdapApp/edit", $('#form-bdapApp-add').serialize(), function(appId){
+                var bdapForm = $("#form-bdapForm-submit")[0];
+                var formData = new FormData(bdapForm);
+                $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
+            });
+          }          
+        });
+      
+      });
+
+    });
+
+
+    $("#form-bdapApp-add").validate({
+      rules: {
+        xxxx: {
+          required: true,
+        },
+      },
+      focusCleanup: true
+    });
+
+  </script>
+</body>
+
+</html>

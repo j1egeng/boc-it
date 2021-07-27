@@ -1,0 +1,12 @@
+# 数据源配置 行内wifi网络
+spring:
+    datasource:
+        druid:
+            # 主库数据源
+            master:
+                url: jdbc:sqlserver://42.61.44.70:61433;DatabaseName=boc-it
+                username: boc-it
+                password: ENC(ilBWC7Tt1/fRh4TkzFxihH38AZ29B4IS)
+
+interface:
+    url: http://22.235.2.235:8080

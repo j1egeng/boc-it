@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html  lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--360浏览器优先以webkit内核解析-->
+    <title>BOC IT Home Page</title>
+	<th:block th:include="include :: header('BOC IT')" />
+</head>
+
+<body class="gray-bg">
+    <div class="row border-bottom dashboard-header">
+        <div class="col-sm-12 select-table table-striped">
+        	<h5><B>Announcement</B></h5>
+   			<table id="bootstrap-table" data-mobile-responsive="true"></table>
+  		</div>
+    </div>
+    
+    <div class="wrapper wrapper-content">
+        <div class="row">
+            <div class="col-sm-6">
+                <div class="ibox float-e-margins">
+                    <div class="ibox-title">
+                        <h5>Contact Information</h5>
+                    </div>
+                    <div class="ibox-content">
+                        <p><i class="fa fa-exclamation-circle"></i> If encounter any probelm, please contact:</a>
+                        </p>
+                        <p><i class="fa fa-phone"></i> +65 6412 9290</a>
+                        </p>
+                        <p><i class="fa fa-envelope-o"></i> JiangYumin_sg@mail.notes.bank-of-china.com</a>
+                        </p>
+                        <p></p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6">
+                <div class="ibox float-e-margins">
+                    <div class="ibox-title">
+                        <h5>Module List</h5>
+                    </div>
+                    <div class="ibox-content no-padding">
+                        <div class="panel-body">
+                            <div class="panel-group" id="version">
+                               <div class="panel panel-default">
+								<div class="panel-heading">
+								   <h5 class="panel-title">
+									   <a data-toggle="collapse" data-parent="#version" href="#v33">Server Room Access</a><code class="pull-right">2019.07.01</code>
+								   </h5>
+								</div>
+								<div id="v33" class="panel-collapse collapse in">
+									<div class="panel-body">
+									   <ol>
+											<li>Submit Appointment</li>
+											<li>Approve Appointment</li>
+											<li>Check In/Out Visitor</li>
+											<li>Export Report</li>
+										</ol>
+									</div>
+								</div>
+							  </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <th:block th:include="include :: footer" />
+    <script th:inline="javascript">
+        var types = [[${@dict.getType('sys_notice_type')}]];
+        var datas = [[${@dict.getType('sys_notice_status')}]];
+        var prefix = ctx + "system/notice";
+
+        $(function() {
+            var options = {
+                url: prefix + "/list",
+                modalName: "Announcement",
+                showSearch: false,
+                showRefresh: false, 
+                showColumns: false,
+                showToggle: false,
+                showExport: false,
+                showFooter: false,
+                showPageGo: false,
+                columns: [
+				{
+					field : 'noticeId', 
+					title : i18n('system.id') 
+				},
+				{
+					field : 'noticeTitle', 
+					title : i18n('notice.title') 
+				},
+				{
+		            field: 'noticeType',
+		            title: i18n('notice.type'),
+		            align: 'center',
+		            formatter: function(value, row, index) {
+		            	return $.table.selectDictLabel(types, value);
+		            }
+		        },
+				{
+					field : 'createBy', 
+					title : i18n('notice.create.by'),
+				},
+				{
+		            field: 'createTime',
+		            title: i18n('notice.create.time'),
+		            sortable: true
+		        }]
+            };
+            $.table.init(options);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <th:block th:include="include :: header('预览表单')" />
+    <th:block th:include="include :: datetimepicker-css" />
+    <style>
+      .card {
+        border: 1px solid #eee;
+        margin-bottom: 10px;
+      }
+      .card-title {
+        padding: 10px;
+        background-color: #eee;
+      }
+      .card-content{
+        padding: 10px;
+      }
+    </style>
+  </head>
+  <body class="white-bg">
+    <div class="wrapper wrapper-content animated fadeInRight ibox-content" >
+      <div id="preview"></div>
+    </div>
+    <div th:include="include::footer"></div>
+    <script type="text/javascript">
+        var prefix = ctx + "bdap/bdapForm";
+        var formId = [[${formId}]]; //get formId from ModelMap
+        $(function(){
+            $("#preview").load(ctx + "bdap/bdapForm/getform/" + formId, function(){
+            console.log("form loaded!");
+          });
+        });
+    </script>
+  </body>
+</html>

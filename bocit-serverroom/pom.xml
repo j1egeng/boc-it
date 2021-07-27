@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.bocit</groupId>
+    <artifactId>bocit</artifactId>
+    <version>1.0</version>
+  </parent>
+  <artifactId>bocit-serverroom</artifactId>
+  <name>bocit-serverroom</name>
+      
+  <description>
+	    Server Room Access Control Module
+  </description>
+	
+  <dependencies>
+  
+     <!-- 核心模块-->
+     <dependency>
+         <groupId>com.bocit</groupId>
+         <artifactId>bocit-framework</artifactId>
+     </dependency>
+     
+     <!-- 通用工具-->
+     <dependency>
+         <groupId>com.bocit</groupId>
+         <artifactId>bocit-common</artifactId>
+     </dependency>
+     
+  </dependencies>
+</project>
