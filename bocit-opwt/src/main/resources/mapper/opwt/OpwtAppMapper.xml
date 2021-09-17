@@ -11,7 +11,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="refNo"    column="ref_no"    />
         <result property="taskDate"    column="task_date"    />
         <result property="createdBy"    column="created_by"    />
-        <result property="createdTime"    column="created_time"    />
+        <!-- result property="createdTime"    column="created_time"    /> -->
         <result property="updatedBy"    column="updated_by"    />
         <result property="updatedTime"    column="updated_time"    />
         <result property="taskTypeId"    column="task_type_id"    />
@@ -19,6 +19,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="params.deptName"		column="dept_name"    />
         <result property="params.assigneeDept"		column="assignee_dept"    />
         <result property="params.taskTitle"		column="task_title"    />
+        <result property="params.createdTime"		column="created_time"    />
     </resultMap>
 	
 	<sql id="selectOpwtAppVo">
@@ -47,6 +48,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
              <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
              <if test="taskTypeId != null "> and task_type_id = #{taskTypeId}</if>
          </where>
+         order by o.created_time desc
     </select>
     
     <select id="selectOpwtAppById" parameterType="Integer" resultMap="OpwtAppResult">
