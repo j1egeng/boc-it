@@ -16,7 +16,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="createdBy"    column="created_by"    />
         <result property="createdTime"    column="created_time"    />
         <result property="updatedBy"    column="updated_by"    />
-        <result property="updatedTime"    column="updated_time"    />
+        <result property="updatedTime"    column="updated_time"  javaType="java.util.Date" jdbcType="TIMESTAMP"  />
         <result property="startTime"    column="start_time"    />
         <result property="detail"    column="detail"    />
         <result property="endTime"    column="end_time"    />
@@ -53,6 +53,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectOpwtTaskDetailVo"/>
         where id = #{id}
     </select>
+
+    <select id="selectOpwtTaskDetailByTaskId" parameterType="Integer" resultMap="OpwtTaskDetailResult">
+        <include refid="selectOpwtTaskDetailVo"/>
+        where task_type_id = #{id}
+    </select>
         
     <insert id="insertOpwtTaskDetail" parameterType="OpwtTaskDetail">
         insert into opwt_task_detail
@@ -85,7 +90,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="createdBy != null  ">#{createdBy},</if>
 			<if test="createdTime != null  ">#{createdTime},</if>
 			<if test="updatedBy != null  ">#{updatedBy},</if>
-			<if test="updatedTime != null  ">#{updatedTime},</if>
+			<if test="updatedTime != null ">#{updatedTime},</if>
 			<if test="startTime != null  ">#{startTime},</if>
 			<if test="endTime != null  ">#{endTime},</if>
 			<if test="detail != null  ">#{detail},</if>
@@ -108,7 +113,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
             <if test="startTime != null  ">start_time = #{startTime},</if>
             <if test="endTime != null  ">end_time = #{endTime},</if>
-            <if test="detail != null  ">updated_time = #{detail},</if>
+            <if test="detail != null  ">detail = #{detail},</if>
         </trim>
         where id = #{id}
     </update>

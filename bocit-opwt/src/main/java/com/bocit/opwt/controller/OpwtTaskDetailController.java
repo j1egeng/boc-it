@@ -1,6 +1,11 @@
 package com.bocit.opwt.controller;
 
+import java.util.Date;
 import java.util.List;
+
+import com.bocit.framework.util.ShiroUtils;
+import com.bocit.opwt.domain.OpwtApp;
+import com.bocit.opwt.service.IOpwtTaskTypeService;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -53,8 +58,7 @@ public class OpwtTaskDetailController extends BaseController
         List<OpwtTaskDetail> list = opwtTaskDetailService.selectOpwtTaskDetailList(opwtTaskDetail);
 		return getDataTable(list);
 	}
-	
-	
+
 	/**
 	 * 导出列表
 	 */
@@ -71,10 +75,13 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 新增
 	 */
-	@GetMapping("/add")
-	public String add()
+	@GetMapping("/add/{taskTypeId}")
+	public String add(@PathVariable("taskTypeId") String taskTypeId, ModelMap mmap)
 	{
-	    return prefix + "/add";
+		String userName = ShiroUtils.getSysUser().getUserName();
+		mmap.put("taskTypeId", taskTypeId);
+		mmap.put("userName", userName);
+		return prefix + "/add";
 	}
 	
 	/**
@@ -108,7 +115,7 @@ public class OpwtTaskDetailController extends BaseController
 	@PostMapping("/edit")
 	@ResponseBody
 	public AjaxResult editSave(OpwtTaskDetail opwtTaskDetail)
-	{		
+	{
 		return toAjax(opwtTaskDetailService.updateOpwtTaskDetail(opwtTaskDetail));
 	}
 	
@@ -123,5 +130,15 @@ public class OpwtTaskDetailController extends BaseController
 	{		
 		return toAjax(opwtTaskDetailService.deleteOpwtTaskDetailByIds(ids));
 	}
-	
+
+	/**
+	 * 删除
+	 */
+	@RequiresPermissions("opwt:opwtTaskDetail:remove")
+	@Log(title = "", businessType = BusinessType.DELETE)
+	@PostMapping("/removeAll")
+	@ResponseBody
+	public AjaxResult removeAll(String ids) {
+		return toAjax(opwtTaskDetailService.deleteOpwtTaskDetailByIds(ids));
+	}
 }

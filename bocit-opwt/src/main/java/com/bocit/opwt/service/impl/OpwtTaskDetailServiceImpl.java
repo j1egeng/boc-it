@@ -1,5 +1,6 @@
 package com.bocit.opwt.service.impl;
 
+import java.util.Date;
 import java.util.List;
 
 import com.bocit.opwt.domain.OpwtApp;
@@ -34,6 +35,16 @@ public class OpwtTaskDetailServiceImpl implements IOpwtTaskDetailService
 	    return opwtTaskDetailMapper.selectOpwtTaskDetailById(id);
 	}
 
+	/**
+	 * 查询列表
+	 *
+	 * @param id ID
+	 * @return 集合
+	 */
+	public List<OpwtTaskDetail> selectOpwtTaskDetailByTaskId(Integer id)
+	{
+		return opwtTaskDetailMapper.selectOpwtTaskDetailByTaskId(id);
+	}
 
 
 	/**

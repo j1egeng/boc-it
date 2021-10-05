@@ -1,5 +1,6 @@
 package com.bocit.opwt.service;
 
+import com.bocit.opwt.domain.OpwtTaskDetail;
 import com.bocit.opwt.domain.OpwtTaskType;
 import java.util.List;
 
@@ -18,7 +19,7 @@ public interface IOpwtTaskTypeService
      * @return 信息
      */
 	public OpwtTaskType selectOpwtTaskTypeById(Integer id);
-	
+
 	/**
      * 查询列表
      * 

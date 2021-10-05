@@ -1,6 +1,10 @@
 package com.bocit.opwt.controller;
 
 import java.util.List;
+
+import com.bocit.framework.util.ShiroUtils;
+import com.bocit.opwt.domain.OpwtTaskDetail;
+import com.bocit.opwt.service.IOpwtTaskDetailService;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -53,8 +57,19 @@ public class OpwtTaskTypeController extends BaseController
         List<OpwtTaskType> list = opwtTaskTypeService.selectOpwtTaskTypeList(opwtTaskType);
 		return getDataTable(list);
 	}
-	
-	
+
+	/**
+	 * 查询列表by id
+	 */
+	@RequiresPermissions("opwt:opwtTaskDetail:list")
+	@GetMapping("/detail/{id}")
+	public String list(@PathVariable("id") Integer id, ModelMap mmap) {
+		OpwtTaskType opwtTaskType = opwtTaskTypeService.selectOpwtTaskTypeById(id);
+		mmap.put("opwtTaskType", opwtTaskType);
+		return  "opwt/opwtTaskDetail/opwtTaskDetail";
+	}
+
+
 	/**
 	 * 导出列表
 	 */
@@ -72,8 +87,10 @@ public class OpwtTaskTypeController extends BaseController
 	 * 新增
 	 */
 	@GetMapping("/add")
-	public String add()
+	public String add(ModelMap mmap)
 	{
+		String userName = ShiroUtils.getSysUser().getUserName();
+		mmap.put("userName", userName);
 	    return prefix + "/add";
 	}
 	

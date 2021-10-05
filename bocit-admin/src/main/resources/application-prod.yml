@@ -7,3 +7,6 @@ spring:
                 url: jdbc:sqlserver://21.235.2.228:61433;DatabaseName=boc-it
                 username: boc-it
                 password: ENC(Q5dNACf0w83fj/XvNf4n98C+mCH6Ec5X)
+
+interface:
+    url: http://21.235.2.228:8080
