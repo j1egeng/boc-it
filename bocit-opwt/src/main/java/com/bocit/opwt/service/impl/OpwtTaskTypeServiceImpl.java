@@ -31,7 +31,8 @@ public class OpwtTaskTypeServiceImpl implements IOpwtTaskTypeService
 	{
 	    return opwtTaskTypeMapper.selectOpwtTaskTypeById(id);
 	}
-	
+
+
 	/**
      * 查询列表
      * 

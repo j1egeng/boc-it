@@ -8,7 +8,5 @@ spring:
                 username: boc-it
                 password: ENC(Q5dNACf0w83fj/XvNf4n98C+mCH6Ec5X)
 
-
-
 interface:
     url: http://22.235.2.235:8080

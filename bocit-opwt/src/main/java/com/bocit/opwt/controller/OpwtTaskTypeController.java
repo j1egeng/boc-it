@@ -1,6 +1,10 @@
 package com.bocit.opwt.controller;
 
 import java.util.List;
+
+import com.bocit.framework.util.ShiroUtils;
+import com.bocit.opwt.domain.OpwtTaskDetail;
+import com.bocit.opwt.service.IOpwtTaskDetailService;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -33,8 +37,7 @@ public class OpwtTaskTypeController extends BaseController
 	
 	@Autowired
 	private IOpwtTaskTypeService opwtTaskTypeService;
-	
-	@RequiresPermissions("opwt:opwtTaskType:view")
+
 	@GetMapping()
 	public String opwtTaskType()
 	{
@@ -44,7 +47,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 查询列表
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:list")
 	@PostMapping("/list")
 	@ResponseBody
 	public TableDataInfo list(OpwtTaskType opwtTaskType)
@@ -53,12 +55,21 @@ public class OpwtTaskTypeController extends BaseController
         List<OpwtTaskType> list = opwtTaskTypeService.selectOpwtTaskTypeList(opwtTaskType);
 		return getDataTable(list);
 	}
-	
-	
+
+	/**
+	 * 查询列表by id
+	 */
+	@GetMapping("/detail/{id}")
+	public String list(@PathVariable("id") Integer id, ModelMap mmap) {
+		OpwtTaskType opwtTaskType = opwtTaskTypeService.selectOpwtTaskTypeById(id);
+		mmap.put("opwtTaskType", opwtTaskType);
+		return  "opwt/opwtTaskDetail/opwtTaskDetail";
+	}
+
+
 	/**
 	 * 导出列表
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:export")
     @PostMapping("/export")
     @ResponseBody
     public AjaxResult export(OpwtTaskType opwtTaskType)
@@ -72,15 +83,16 @@ public class OpwtTaskTypeController extends BaseController
 	 * 新增
 	 */
 	@GetMapping("/add")
-	public String add()
+	public String add(ModelMap mmap)
 	{
+		String userName = ShiroUtils.getSysUser().getUserName();
+		mmap.put("userName", userName);
 	    return prefix + "/add";
 	}
 	
 	/**
 	 * 新增保存
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:add")
 	@Log(title = "", businessType = BusinessType.INSERT)
 	@PostMapping("/add")
 	@ResponseBody
@@ -103,7 +115,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 修改保存
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:edit")
 	@Log(title = "", businessType = BusinessType.UPDATE)
 	@PostMapping("/edit")
 	@ResponseBody
@@ -115,7 +126,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 删除
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:remove")
 	@Log(title = "", businessType = BusinessType.DELETE)
 	@PostMapping( "/remove")
 	@ResponseBody

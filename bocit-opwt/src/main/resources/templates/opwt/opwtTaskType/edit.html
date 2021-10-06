@@ -8,45 +8,28 @@
         <form class="form-horizontal m" id="form-opwtTaskType-edit" th:object="${opwtTaskType}">
             <input id="id" name="id" th:field="*{id}"  type="hidden">
 			<div class="form-group">	
-				<label class="col-sm-3 control-label">${column.columnComment}：</label>
+				<label class="col-sm-3 control-label"><span style="margin-top: 0px" th:text="#{opwt.task.type.version}"></span>：</label>
 				<div class="col-sm-8">
-					<input id="version" name="version" th:field="*{version}" class="form-control" type="text">
+					<input id="version" name="version" th:field="*{version}" class="form-control" type="number" min="0" step="1">
 				</div>
 			</div>
 			<div class="form-group">	
-				<label class="col-sm-3 control-label">${column.columnComment}：</label>
+				<label class="col-sm-3 control-label"><span style="margin-top: 0px" th:text="#{opwt.task.type.title}"></span>：</label>
 				<div class="col-sm-8">
 					<input id="title" name="title" th:field="*{title}" class="form-control" type="text">
 				</div>
 			</div>
-			<div class="form-group">	
-				<label class="col-sm-3 control-label">${column.columnComment}：</label>
+			<div class="form-group">
+				<label class="col-sm-3 control-label">状态：</label>
 				<div class="col-sm-8">
-					<input id="status" name="status" th:field="*{status}" class="form-control" type="text">
-				</div>
-			</div>
-			<div class="form-group">	
-				<label class="col-sm-3 control-label">${column.columnComment}：</label>
-				<div class="col-sm-8">
-					<input id="createdBy" name="createdBy" th:field="*{createdBy}" class="form-control" type="text">
-				</div>
-			</div>
-			<div class="form-group">	
-				<label class="col-sm-3 control-label">${column.columnComment}：</label>
-				<div class="col-sm-8">
-					<input id="createdTime" name="createdTime" th:field="*{createdTime}" class="form-control" type="text">
-				</div>
-			</div>
-			<div class="form-group">	
-				<label class="col-sm-3 control-label">${column.columnComment}：</label>
-				<div class="col-sm-8">
-					<input id="updatedBy" name="updatedBy" th:field="*{updatedBy}" class="form-control" type="text">
-				</div>
-			</div>
-			<div class="form-group">	
-				<label class="col-sm-3 control-label">${column.columnComment}：</label>
-				<div class="col-sm-8">
-					<input id="updatedTime" name="updatedTime" th:field="*{updatedTime}" class="form-control" type="text">
+					<div class="radio-box">
+						<input type="radio" id="A" name="status" th:value="#{opwt.task.active}" th:field="*{status}" >
+						<label th:text="#{opwt.task.type.status.active}"></label>
+					</div>
+					<div class="radio-box">
+						<input type="radio" id="I" name="status" th:value="#{opwt.task.inactive}" th:field="*{status}">
+						<label th:text="#{opwt.task.type.status.inactive}"></label>
+					</div>
 				</div>
 			</div>
 		</form>

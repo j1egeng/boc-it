@@ -1,6 +1,11 @@
 package com.bocit.opwt.controller;
 
+import java.util.Date;
 import java.util.List;
+
+import com.bocit.framework.util.ShiroUtils;
+import com.bocit.opwt.domain.OpwtApp;
+import com.bocit.opwt.service.IOpwtTaskTypeService;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -33,8 +38,7 @@ public class OpwtTaskDetailController extends BaseController
 	
 	@Autowired
 	private IOpwtTaskDetailService opwtTaskDetailService;
-	
-	@RequiresPermissions("opwt:opwtTaskDetail:view")
+
 	@GetMapping()
 	public String opwtTaskDetail()
 	{
@@ -44,7 +48,6 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 查询列表
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:list")
 	@PostMapping("/list")
 	@ResponseBody
 	public TableDataInfo list(OpwtTaskDetail opwtTaskDetail)
@@ -53,12 +56,10 @@ public class OpwtTaskDetailController extends BaseController
         List<OpwtTaskDetail> list = opwtTaskDetailService.selectOpwtTaskDetailList(opwtTaskDetail);
 		return getDataTable(list);
 	}
-	
-	
+
 	/**
 	 * 导出列表
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:export")
     @PostMapping("/export")
     @ResponseBody
     public AjaxResult export(OpwtTaskDetail opwtTaskDetail)
@@ -71,16 +72,18 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 新增
 	 */
-	@GetMapping("/add")
-	public String add()
+	@GetMapping("/add/{taskTypeId}")
+	public String add(@PathVariable("taskTypeId") String taskTypeId, ModelMap mmap)
 	{
-	    return prefix + "/add";
+		String userName = ShiroUtils.getSysUser().getUserName();
+		mmap.put("taskTypeId", taskTypeId);
+		mmap.put("userName", userName);
+		return prefix + "/add";
 	}
 	
 	/**
 	 * 新增保存
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:add")
 	@Log(title = "", businessType = BusinessType.INSERT)
 	@PostMapping("/add")
 	@ResponseBody
@@ -103,19 +106,17 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 修改保存
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:edit")
 	@Log(title = "", businessType = BusinessType.UPDATE)
 	@PostMapping("/edit")
 	@ResponseBody
 	public AjaxResult editSave(OpwtTaskDetail opwtTaskDetail)
-	{		
+	{
 		return toAjax(opwtTaskDetailService.updateOpwtTaskDetail(opwtTaskDetail));
 	}
 	
 	/**
 	 * 删除
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:remove")
 	@Log(title = "", businessType = BusinessType.DELETE)
 	@PostMapping( "/remove")
 	@ResponseBody
@@ -123,5 +124,14 @@ public class OpwtTaskDetailController extends BaseController
 	{		
 		return toAjax(opwtTaskDetailService.deleteOpwtTaskDetailByIds(ids));
 	}
-	
+
+	/**
+	 * 删除
+	 */
+	@Log(title = "", businessType = BusinessType.DELETE)
+	@PostMapping("/removeAll")
+	@ResponseBody
+	public AjaxResult removeAll(String ids) {
+		return toAjax(opwtTaskDetailService.deleteOpwtTaskDetailByIds(ids));
+	}
 }

@@ -19,15 +19,22 @@ public interface IOpwtTaskDetailService
      * @return 信息
      */
 	public OpwtTaskDetail selectOpwtTaskDetailById(Integer id);
-	
+
 	/**
      * 查询列表
-     * 
-     * @param opwtTaskDetail 信息
+     *
+     * @param id ID
      * @return 集合
      */
-	public List<OpwtTaskDetail> selectOpwtTaskDetailList(OpwtTaskDetail opwtTaskDetail);
+	public List<OpwtTaskDetail> selectOpwtTaskDetailByTaskId(Integer id);
 
+	/**
+	 * 查询列表
+	 *
+	 * @param opwtTaskDetail 信息
+	 * @return 集合
+	 */
+	public List<OpwtTaskDetail> selectOpwtTaskDetailList(OpwtTaskDetail opwtTaskDetail);
 
 
 	/**
