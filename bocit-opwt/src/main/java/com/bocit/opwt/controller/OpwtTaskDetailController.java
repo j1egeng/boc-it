@@ -38,8 +38,7 @@ public class OpwtTaskDetailController extends BaseController
 	
 	@Autowired
 	private IOpwtTaskDetailService opwtTaskDetailService;
-	
-	@RequiresPermissions("opwt:opwtTaskDetail:view")
+
 	@GetMapping()
 	public String opwtTaskDetail()
 	{
@@ -49,7 +48,6 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 查询列表
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:list")
 	@PostMapping("/list")
 	@ResponseBody
 	public TableDataInfo list(OpwtTaskDetail opwtTaskDetail)
@@ -62,7 +60,6 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 导出列表
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:export")
     @PostMapping("/export")
     @ResponseBody
     public AjaxResult export(OpwtTaskDetail opwtTaskDetail)
@@ -87,7 +84,6 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 新增保存
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:add")
 	@Log(title = "", businessType = BusinessType.INSERT)
 	@PostMapping("/add")
 	@ResponseBody
@@ -110,7 +106,6 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 修改保存
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:edit")
 	@Log(title = "", businessType = BusinessType.UPDATE)
 	@PostMapping("/edit")
 	@ResponseBody
@@ -122,7 +117,6 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 删除
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:remove")
 	@Log(title = "", businessType = BusinessType.DELETE)
 	@PostMapping( "/remove")
 	@ResponseBody
@@ -134,7 +128,6 @@ public class OpwtTaskDetailController extends BaseController
 	/**
 	 * 删除
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:remove")
 	@Log(title = "", businessType = BusinessType.DELETE)
 	@PostMapping("/removeAll")
 	@ResponseBody

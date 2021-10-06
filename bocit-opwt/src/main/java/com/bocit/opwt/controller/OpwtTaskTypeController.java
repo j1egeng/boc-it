@@ -37,8 +37,7 @@ public class OpwtTaskTypeController extends BaseController
 	
 	@Autowired
 	private IOpwtTaskTypeService opwtTaskTypeService;
-	
-	@RequiresPermissions("opwt:opwtTaskType:view")
+
 	@GetMapping()
 	public String opwtTaskType()
 	{
@@ -48,7 +47,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 查询列表
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:list")
 	@PostMapping("/list")
 	@ResponseBody
 	public TableDataInfo list(OpwtTaskType opwtTaskType)
@@ -61,7 +59,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 查询列表by id
 	 */
-	@RequiresPermissions("opwt:opwtTaskDetail:list")
 	@GetMapping("/detail/{id}")
 	public String list(@PathVariable("id") Integer id, ModelMap mmap) {
 		OpwtTaskType opwtTaskType = opwtTaskTypeService.selectOpwtTaskTypeById(id);
@@ -73,7 +70,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 导出列表
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:export")
     @PostMapping("/export")
     @ResponseBody
     public AjaxResult export(OpwtTaskType opwtTaskType)
@@ -97,7 +93,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 新增保存
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:add")
 	@Log(title = "", businessType = BusinessType.INSERT)
 	@PostMapping("/add")
 	@ResponseBody
@@ -120,7 +115,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 修改保存
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:edit")
 	@Log(title = "", businessType = BusinessType.UPDATE)
 	@PostMapping("/edit")
 	@ResponseBody
@@ -132,7 +126,6 @@ public class OpwtTaskTypeController extends BaseController
 	/**
 	 * 删除
 	 */
-	@RequiresPermissions("opwt:opwtTaskType:remove")
 	@Log(title = "", businessType = BusinessType.DELETE)
 	@PostMapping( "/remove")
 	@ResponseBody
