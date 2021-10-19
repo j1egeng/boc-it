@@ -12,5 +12,7 @@ public class AppConstants {
     public static final String ITD = "ITD";
     public static final String DEVELOPER = "developer";
     public static final String BPMN = "bpmn";
+    public static final String FORM = "form";
+    public static final String SEC = "sec";
 
 }

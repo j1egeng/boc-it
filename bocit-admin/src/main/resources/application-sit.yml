@@ -2,14 +2,14 @@
 spring:
     datasource:
         druid:
-            master:
-                url: jdbc:sqlserver://192.168.200.18:61433;DatabaseName=boc-it
-                username: boc-it
-                password: ENC(ilBWC7Tt1/fRh4TkzFxihH38AZ29B4IS)
 #            master:
-#                url: jdbc:sqlserver://42.61.44.70:61433;DatabaseName=boc-it
+#                url: jdbc:sqlserver://192.168.200.18:61433;DatabaseName=boc-it
 #                username: boc-it
 #                password: ENC(ilBWC7Tt1/fRh4TkzFxihH38AZ29B4IS)
+            master:
+                url: jdbc:sqlserver://42.61.44.70:61433;DatabaseName=boc-it
+                username: boc-it
+                password: ENC(ilBWC7Tt1/fRh4TkzFxihH38AZ29B4IS)
 
 
 interface:

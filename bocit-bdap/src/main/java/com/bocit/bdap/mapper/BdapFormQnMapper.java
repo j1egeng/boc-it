@@ -19,7 +19,9 @@ public interface BdapFormQnMapper
      * @return 信息
      */
 	public BdapFormQn selectBdapFormQnById(Long id);
-	
+
+
+	public List<BdapFormQn>  selectBdapFormQnBySecId(Long id);
 	/**
      * 查询列表
      * 
