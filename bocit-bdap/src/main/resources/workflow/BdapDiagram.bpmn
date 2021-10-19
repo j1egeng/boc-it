@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:activiti="http://activiti.org/bpmn" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:tns="http://www.activiti.org/test" typeLanguage="http://www.w3.org/2001/XMLSchema" expressionLanguage="http://www.w3.org/1999/XPath" targetNamespace="http://www.activiti.org/test" id="m1619764659987" name="">
+  <process id="bdap" name="数据申请审批电子化" isExecutable="true" isClosed="false" processType="None">
+    <startEvent id="_2" name="StartEvent"></startEvent>
+    <userTask id="usertask1" name="业务部门提交数据" activiti:assignee="${Participant.applicant}"></userTask>
+    <userTask id="usertask3" name="科创部开发人员分析" activiti:assignee="developer" activiti:candidateGroups="ITD"></userTask>
+    <userTask id="usertask4" name="科创部主管授权" activiti:assignee="checker" activiti:candidateGroups="ITD"></userTask>
+    <userTask id="usertask5" name="技术人员处理更新状态" activiti:assignee="developer" activiti:candidateGroups="ITD"></userTask>
+    <endEvent id="_7" name="EndEvent"></endEvent>
+    <userTask id="usertask2" name="业务部门主管复核授权" activiti:assignee="checker" activiti:candidateGroups="biz"></userTask>
+    <exclusiveGateway id="_26" name="是否同意?"></exclusiveGateway>
+    <exclusiveGateway id="_27" name="是否同意?"></exclusiveGateway>
+    <sequenceFlow id="_28" sourceRef="_2" targetRef="usertask1"></sequenceFlow>
+    <sequenceFlow id="_13" sourceRef="_26" targetRef="usertask4">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==true}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="_14" sourceRef="_26" targetRef="usertask1">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==false}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="_15" sourceRef="_27" targetRef="usertask5">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==true}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="_16" sourceRef="usertask4" targetRef="_27"></sequenceFlow>
+    <sequenceFlow id="_17" sourceRef="_27" targetRef="usertask1">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==false}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="_18" sourceRef="usertask5" targetRef="_7"></sequenceFlow>
+    <sequenceFlow id="flow1" sourceRef="usertask3" targetRef="_26"></sequenceFlow>
+    <exclusiveGateway id="exclusivegateway1" name="Exclusive Gateway"></exclusiveGateway>
+    <sequenceFlow id="flow4" sourceRef="usertask1" targetRef="exclusivegateway1"></sequenceFlow>
+    <sequenceFlow id="flow5" sourceRef="exclusivegateway1" targetRef="usertask2">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==true}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="flow6" sourceRef="exclusivegateway1" targetRef="_7">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==false}]]></conditionExpression>
+    </sequenceFlow>
+    <exclusiveGateway id="exclusivegateway2" name="Exclusive Gateway"></exclusiveGateway>
+    <sequenceFlow id="flow7" sourceRef="usertask2" targetRef="exclusivegateway2"></sequenceFlow>
+    <sequenceFlow id="flow8" sourceRef="exclusivegateway2" targetRef="usertask3">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==true}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="flow9" sourceRef="exclusivegateway2" targetRef="usertask1">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==false}]]></conditionExpression>
+    </sequenceFlow>
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_bdap">
+    <bpmndi:BPMNPlane bpmnElement="bdap" id="BPMNPlane_bdap">
+      <bpmndi:BPMNShape bpmnElement="_2" id="BPMNShape__2">
+        <omgdc:Bounds height="35.0" width="35.0" x="494.0" y="30.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="usertask1" id="BPMNShape_usertask1">
+        <omgdc:Bounds height="70.0" width="135.0" x="444.0" y="110.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="usertask3" id="BPMNShape_usertask3">
+        <omgdc:Bounds height="71.0" width="135.0" x="440.0" y="580.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="usertask4" id="BPMNShape_usertask4">
+        <omgdc:Bounds height="61.0" width="135.0" x="440.0" y="860.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="usertask5" id="BPMNShape_usertask5">
+        <omgdc:Bounds height="76.0" width="135.0" x="440.0" y="1075.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="_7" id="BPMNShape__7">
+        <omgdc:Bounds height="35.0" width="35.0" x="490.0" y="1220.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="usertask2" id="BPMNShape_usertask2">
+        <omgdc:Bounds height="70.0" width="135.0" x="440.0" y="350.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="_26" id="BPMNShape__26">
+        <omgdc:Bounds height="40.0" width="40.0" x="487.0" y="746.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="_27" id="BPMNShape__27">
+        <omgdc:Bounds height="40.0" width="40.0" x="487.0" y="970.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="exclusivegateway1" id="BPMNShape_exclusivegateway1">
+        <omgdc:Bounds height="40.0" width="40.0" x="491.0" y="230.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="exclusivegateway2" id="BPMNShape_exclusivegateway2">
+        <omgdc:Bounds height="40.0" width="40.0" x="487.0" y="480.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge bpmnElement="_28" id="BPMNEdge__28">
+        <omgdi:waypoint x="511.0" y="65.0"></omgdi:waypoint>
+        <omgdi:waypoint x="511.0" y="110.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="_13" id="BPMNEdge__13">
+        <omgdi:waypoint x="507.0" y="786.0"></omgdi:waypoint>
+        <omgdi:waypoint x="507.0" y="860.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="_14" id="BPMNEdge__14">
+        <omgdi:waypoint x="487.0" y="766.0"></omgdi:waypoint>
+        <omgdi:waypoint x="228.0" y="765.0"></omgdi:waypoint>
+        <omgdi:waypoint x="228.0" y="523.0"></omgdi:waypoint>
+        <omgdi:waypoint x="228.0" y="145.0"></omgdi:waypoint>
+        <omgdi:waypoint x="444.0" y="145.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="_15" id="BPMNEdge__15">
+        <omgdi:waypoint x="507.0" y="1010.0"></omgdi:waypoint>
+        <omgdi:waypoint x="507.0" y="1075.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="_16" id="BPMNEdge__16">
+        <omgdi:waypoint x="507.0" y="921.0"></omgdi:waypoint>
+        <omgdi:waypoint x="507.0" y="970.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="_17" id="BPMNEdge__17">
+        <omgdi:waypoint x="487.0" y="990.0"></omgdi:waypoint>
+        <omgdi:waypoint x="225.0" y="989.0"></omgdi:waypoint>
+        <omgdi:waypoint x="229.0" y="610.0"></omgdi:waypoint>
+        <omgdi:waypoint x="229.0" y="145.0"></omgdi:waypoint>
+        <omgdi:waypoint x="444.0" y="145.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="_18" id="BPMNEdge__18">
+        <omgdi:waypoint x="507.0" y="1151.0"></omgdi:waypoint>
+        <omgdi:waypoint x="507.0" y="1220.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow1" id="BPMNEdge_flow1">
+        <omgdi:waypoint x="507.0" y="651.0"></omgdi:waypoint>
+        <omgdi:waypoint x="507.0" y="746.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow4" id="BPMNEdge_flow4">
+        <omgdi:waypoint x="511.0" y="180.0"></omgdi:waypoint>
+        <omgdi:waypoint x="511.0" y="230.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow5" id="BPMNEdge_flow5">
+        <omgdi:waypoint x="511.0" y="270.0"></omgdi:waypoint>
+        <omgdi:waypoint x="507.0" y="350.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow6" id="BPMNEdge_flow6">
+        <omgdi:waypoint x="531.0" y="250.0"></omgdi:waypoint>
+        <omgdi:waypoint x="753.0" y="250.0"></omgdi:waypoint>
+        <omgdi:waypoint x="753.0" y="459.0"></omgdi:waypoint>
+        <omgdi:waypoint x="753.0" y="662.0"></omgdi:waypoint>
+        <omgdi:waypoint x="753.0" y="1015.0"></omgdi:waypoint>
+        <omgdi:waypoint x="753.0" y="1237.0"></omgdi:waypoint>
+        <omgdi:waypoint x="525.0" y="1237.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow7" id="BPMNEdge_flow7">
+        <omgdi:waypoint x="507.0" y="420.0"></omgdi:waypoint>
+        <omgdi:waypoint x="507.0" y="480.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow8" id="BPMNEdge_flow8">
+        <omgdi:waypoint x="507.0" y="520.0"></omgdi:waypoint>
+        <omgdi:waypoint x="507.0" y="580.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow9" id="BPMNEdge_flow9">
+        <omgdi:waypoint x="487.0" y="500.0"></omgdi:waypoint>
+        <omgdi:waypoint x="227.0" y="500.0"></omgdi:waypoint>
+        <omgdi:waypoint x="227.0" y="144.0"></omgdi:waypoint>
+        <omgdi:waypoint x="444.0" y="145.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

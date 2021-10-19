@@ -58,13 +58,15 @@
         console.log("form loaded!");
         
         for(let ans of formQnAnsList){
-          if(ans.qnName == "数据日期"){
-            let dateRange = (ans.ansValue).split(" ~ ");
-            $("#数据日期start").attr("value", dateRange[0]);
-            $("#数据日期start").text(dateRange[0]);
-            $("#数据日期end").attr("value", dateRange[1]);
-            $("#数据日期end").text(dateRange[1]);
-          }else if(ans.qnName == "数据脱敏"){
+          if(ans.qnType == "dateRange"){
+            if((ans.ansValue).indexOf(" ~ ")>0){
+              let dateRange = (ans.ansValue).split(" ~ ");
+              $("#"+ans.qnName +"start").attr("value", dateRange[0]);
+              $("#"+ans.qnName +"start").text(dateRange[0]);
+              $("#"+ans.qnName +"end").attr("value", dateRange[1]);
+              $("#"+ans.qnName +"end").text(dateRange[1]);
+            }
+          }else if(ans.qnType == "radio"){
             $("[name="+ans.formQnId +"][value=" + ans.ansValue + "]").prop("checked", true);
           }else{
             $("[name="+ans.formQnId +"]").attr("value", ans.ansValue);
