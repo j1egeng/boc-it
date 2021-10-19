@@ -396,7 +396,12 @@ public class BdapAppController extends BaseController {
     @GetMapping("/decl/{bizId}")
     public String decl(@PathVariable("bizId") Integer bizId, ModelMap mmap) {
         mmap.put("bizId", bizId);
-        return prefix + "/decl";
+        BdapBusiness bdapBusiness = bdapBusinessService.selectBdapBusinessById(bizId);
+        if(bdapBusiness.isDeclDisable()) {
+            return "redirect:/bdap/bdapApp/add/"+bizId;
+        }else {
+            return prefix + "/decl";
+        }
     }
     
     /**
