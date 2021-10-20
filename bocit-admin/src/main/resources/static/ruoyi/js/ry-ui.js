@@ -950,7 +950,7 @@
           return;
         }
         $.modal.confirm("Confirm to " + actionName + " the selected " + rows.length + " records?", function () {
-          var url = $.table._option.processUrl;
+          var url = $.table._option.processAllUrl;
           var data = { "ids": rows.join(), "actionStatus": actionStatus };
           $.operate.submit(url, "post", "json", data);
         });

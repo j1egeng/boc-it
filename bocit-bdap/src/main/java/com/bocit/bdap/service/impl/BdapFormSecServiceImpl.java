@@ -35,7 +35,12 @@ public class BdapFormSecServiceImpl implements IBdapFormSecService
 	{
 	    return bdapFormSecMapper.selectBdapFormSecById(id);
 	}
-	
+
+	@Override
+	public List<BdapFormSec> selectBdapFormSecByFormId(Long id) {
+		return bdapFormSecMapper.selectBdapFormSecByFormId(id);
+	}
+
 	/**
      * 查询列表
      * 

@@ -25,43 +25,6 @@ public class WorkflowServiceImpl implements WorkflowService {
         return responseResult;
     }
 
-//    @Override
-//    public ResponseResult<List<WorkflowInfoDto>> listAllWorkflow(URI uri, String category) {
-//        UriComponentsBuilder builder = UriComponentsBuilder
-//                .fromUriString(uri+"/boc-core/workflow/listAllWorkflowByCategory/"+category);
-//
-//        RestTemplate restTemplate = new RestTemplate();
-//        ResponseResult<List<WorkflowInfoDto>> responseResult = restTemplate.getForObject(builder.toUriString(), ResponseResult.class);
-//        String jsonList = JSON.toJSONString(responseResult.getData());
-//        List<WorkflowInfoDto> workflowInfo = JSON.parseArray(jsonList, WorkflowInfoDto.class);
-//        responseResult.setData(workflowInfo);
-//        return responseResult;
-//    }
-//
-//    @Override
-//    public ResponseResult<String> getDiagramById(URI uri, String Id) {
-//        UriComponentsBuilder builder = UriComponentsBuilder
-//                .fromUriString(uri+"/boc-core/workflow/getDiagramById/"+Id)
-//                // Add query parameter
-//                .queryParam("Id", Id);
-//
-//        RestTemplate restTemplate = new RestTemplate();
-//        ResponseResult<String> responseResult = restTemplate.getForObject(builder.toUriString(), ResponseResult.class);
-//        return responseResult;
-//    }
-
-//    @Override
-//    public String deployWorkflow2(URI uri, String name) {
-//        UriComponentsBuilder builder = UriComponentsBuilder
-//                .fromUriString(uri+"/boc-core/workflow/deployWorkflow2/"+name)
-//                // Add query parameter
-//                .queryParam("name", name);
-//
-//        RestTemplate restTemplate = new RestTemplate();
-//        String responseResult = restTemplate.getForObject(builder.toUriString(), String.class);
-//        return responseResult;
-//    }
-
     @Override
     public ResponseResult<Boolean> deleteDiagramById(URI uri, String Id) {
         UriComponentsBuilder builder = UriComponentsBuilder

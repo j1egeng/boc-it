@@ -143,10 +143,13 @@
                 //forms
                 actions.push('<a class="btn btn-primary btn-xs" href="#" onclick="$.operate.detail(\'' + row.id + '\')"><i class="fa fa-search"></i>预览</a> ');
                 actions.push('<a class="btn btn-success btn-xs ' + editFlag + '" href="javascript:void(0)" onclick="$.operate.edit(\'' + row.id + '\')"><i class="fa fa-edit"></i>编辑</a> ');
+                actions.push('<a class="btn btn-danger btn-xs ' + removeFlag + '" href="javascript:void(0)" onclick="$.operate.remove(\'' + row.id + '.form' +'\')"><i class="fa fa-remove"></i>删除</a> ');
+
               } else {
                 //form sections
                 actions.push('<a class="btn btn-info btn-xs ' + listFlag + '" href="#" onclick="listQn(\'' + row.id + '\')"><i class="fa fa-list-ul"></i>列表</a> ');
                 actions.push('<a class="btn btn-success btn-xs ' + editFlag + '" href="javascript:void(0)" onclick="$.fn.editSec(\'' + row.id + '\')"><i class="fa fa-edit"></i>编辑</a> ');
+                actions.push('<a class="btn btn-danger btn-xs ' + removeFlag + '" href="javascript:void(0)" onclick="$.operate.remove(\'' + row.id +'.sec'+ '\')"><i class="fa fa-remove"></i>删除</a> ');
               }
               // !!note!! might need to change id to rownum
               return actions.join('');

@@ -56,7 +56,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectBdapFormQnVo"/>
         where id = #{id}
     </select>
-        
+
+    <select id="selectBdapFormQnBySecId" parameterType="Long" resultMap="BdapFormQnResult">
+        <include refid="selectBdapFormQnVo"/>
+        where form_sec_id = #{id}
+    </select>
+
     <insert id="insertBdapFormQn" parameterType="BdapFormQn">
         insert into bdap_form_qn
 		<trim prefix="(" suffix=")" suffixOverrides=",">

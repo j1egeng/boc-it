@@ -71,6 +71,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectBdapFormQnAnsVo"/>
         where id = #{id}
     </select>
+
+    <select id="selectBdapFormQnAnsByQnId" parameterType="Long" resultMap="BdapFormQnAnsResult">
+        <include refid="selectBdapFormQnAnsVo"/>
+        where form_qn_id = #{id}
+    </select>
         
     <select id="selectBdapFormQnAnsByQnIdAppId" resultMap="BdapFormQnAnsResult">
         <include refid="selectBdapFormQnAnsVo"/>
