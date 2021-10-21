@@ -5,7 +5,7 @@
     <userTask id="usertask1" name="业务部门提交数据" activiti:assignee="${Participant.applicant}"></userTask>
     <userTask id="usertask3" name="科创部开发人员分析" activiti:assignee="developer" activiti:candidateGroups="ITD"></userTask>
     <userTask id="usertask4" name="科创部主管授权" activiti:assignee="checker" activiti:candidateGroups="ITD"></userTask>
-    <userTask id="usertask5" name="技术人员处理更新状态" activiti:assignee="developer" activiti:candidateGroups="ITD"></userTask>
+    <userTask id="completiontask" name="技术人员处理更新状态" activiti:assignee="developer" activiti:candidateGroups="ITD"></userTask>
     <endEvent id="_7" name="EndEvent"></endEvent>
     <userTask id="usertask2" name="业务部门主管复核授权" activiti:assignee="checker" activiti:candidateGroups="biz"></userTask>
     <exclusiveGateway id="_26" name="是否同意?"></exclusiveGateway>
@@ -17,14 +17,14 @@
     <sequenceFlow id="_14" sourceRef="_26" targetRef="usertask1">
       <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==false}]]></conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="_15" sourceRef="_27" targetRef="usertask5">
+    <sequenceFlow id="_15" sourceRef="_27" targetRef="completiontask">
       <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==true}]]></conditionExpression>
     </sequenceFlow>
     <sequenceFlow id="_16" sourceRef="usertask4" targetRef="_27"></sequenceFlow>
     <sequenceFlow id="_17" sourceRef="_27" targetRef="usertask1">
       <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==false}]]></conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="_18" sourceRef="usertask5" targetRef="_7"></sequenceFlow>
+    <sequenceFlow id="_18" sourceRef="completiontask" targetRef="_7"></sequenceFlow>
     <sequenceFlow id="flow1" sourceRef="usertask3" targetRef="_26"></sequenceFlow>
     <exclusiveGateway id="exclusivegateway1" name="Exclusive Gateway"></exclusiveGateway>
     <sequenceFlow id="flow4" sourceRef="usertask1" targetRef="exclusivegateway1"></sequenceFlow>
@@ -57,7 +57,7 @@
       <bpmndi:BPMNShape bpmnElement="usertask4" id="BPMNShape_usertask4">
         <omgdc:Bounds height="61.0" width="135.0" x="440.0" y="860.0"></omgdc:Bounds>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape bpmnElement="usertask5" id="BPMNShape_usertask5">
+      <bpmndi:BPMNShape bpmnElement="completiontask" id="BPMNShape_completiontask">
         <omgdc:Bounds height="76.0" width="135.0" x="440.0" y="1075.0"></omgdc:Bounds>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape bpmnElement="_7" id="BPMNShape__7">

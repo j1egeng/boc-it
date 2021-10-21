@@ -234,8 +234,10 @@ public class BdapAppController extends BaseController {
         mmap.put("appStatus", bdapApp.getStatus());
         mmap.put("appTask", bdapApp.getTask());
         mmap.put("refNo", bdapApp.getRefNo());
-        Long formId = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId()).getFormId();
-        mmap.put("formId", formId);
+        //Long formId = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId()).getFormId();
+        BdapBusiness bdapBusiness = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId());
+        mmap.put("formId", bdapBusiness.getFormId());
+        mmap.put("bizName", bdapBusiness.getBizName());
         List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(appId);
         mmap.put("formQnAnsList", formQnAnsList);
         if (bdapApp.getAssignGroup() != null && bdapApp.getAssignee() != null) {

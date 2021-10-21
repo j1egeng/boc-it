@@ -89,7 +89,8 @@
         </div>
       </div>
       <div id="formAns" class="detail-panel" style="flex-direction: column;">
-        <h3>生产数据使用申请</h3>
+        <!--<h3>生产数据使用申请</h3>-->
+        <h3><span th:text="${bizName}"></span></h3>
         <table align="center" width="80%">
           <tr th:each="ans:${formQnAnsList}">
             <td th:text="${ans.qnName + ': '}"  style="width:  40%; padding-left: 20%"> question: </td>
@@ -157,7 +158,7 @@
         formRenderer.renderForm(data);
         if(data.bdapformSec.length !== 0){
           $("#check-form").css("display", "flex");
-          if(appTask === "usertask5"){
+          if(appTask === "completiontask"){
             $(".button-group-complete").css("display", "flex");
 
           }else{
