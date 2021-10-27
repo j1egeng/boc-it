@@ -38,9 +38,9 @@
 				<a class="btn btn-danger btn-del btn-del disabled" onclick="$.operate.removeAll()">
 					<i class="fa fa-remove"></i> 删除
 				</a>
-				<a class="btn btn-warning" onclick="$.table.exportExcel()">
+				<!--<a class="btn btn-warning" onclick="$.table.exportExcel()">
 						<i class="fa fa-download"></i> 导出
-				 </a>
+				 </a>-->
 			</div>
 			<div class="col-sm-12 select-table table-striped">
 				<table id="bootstrap-table" data-mobile-responsive="true"></table>
@@ -57,8 +57,8 @@
                 createUrl: prefix + "/add",
                 updateUrl: prefix + "/edit/{id}",
                 removeUrl: prefix + "/remove",
-				exportUrl: prefix + "/export",
-                modalName: "",
+				exportUrl: prefix + "/export/{id}",
+                modalName: "Task List",
 		        showExport: true,
                 columns: [{
 		            checkbox: true
@@ -99,7 +99,8 @@
 		            formatter: function(value, row, index) {
 		            	var actions = [];
                   actions.push('<a class="btn btn-primary btn-xs " href="javascript:void(0)" onclick="openTask(\'' + row.id + '\')"><i class="fa fa-search"></i>详情</a> ');
-                  actions.push('<a class="btn btn-danger btn-xs " href="javascript:void(0)" onclick="$.operate.remove(\'' + row.id + '\')"><i class="fa fa-remove"></i>删除</a>');
+                  actions.push('<a class="btn btn-danger btn-xs " href="javascript:void(0)" onclick="$.operate.remove(\'' + row.id + '\')"><i class="fa fa-remove"></i>删除</a>&nbsp;');
+                  actions.push('<a class="btn btn-warning btn-xs" href="javascript:void(0)" onclick="exportToList(\'' + row.id + '\')"><i class="fa fa-download"></i>导出</a>');
 						return actions.join('');
 		            }
 		        }]
@@ -110,7 +111,24 @@
         function openTask(id){
           $.modal.openTab("Task Details", prefix + "/task/" + id);
         }
-      
+
+        function exportToList(id){
+			$.modal.confirm("Confirm to export list...", function () {
+				//var currentId = $.common.isEmpty(formId) ? $('form').attr('id') : formId;
+				$.modal.loading("Exporting data，please wait...");
+				var url = $.table._option.exportUrl.replace("{id}", id);
+				$.post(url, id, function (result) {
+					if (result.code == web_status.SUCCESS) {
+						window.location.href = ctx + "common/download?fileName=" + encodeURI(result.msg) + "&delete=" + true;
+					} else if (result.code == web_status.WARNING) {
+						$.modal.alertWarning(result.msg)
+					} else {
+						$.modal.alertError(result.msg);
+					}
+					$.modal.closeLoading();
+				});
+			});
+		}
     </script>
 </body>
 </html>
