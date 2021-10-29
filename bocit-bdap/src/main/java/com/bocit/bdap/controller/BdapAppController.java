@@ -285,6 +285,8 @@ public class BdapAppController extends BaseController {
         } else {
             if (AppActionType.REJECT_INDEX.getCode().equals(action + "")) {
                 bdapApp.setStatus(AppStatus.RESET_INDEX.getCode());
+            } else if (AppActionType.RESUBMIT_INDEX.getCode().equals(action + "")) {
+                bdapApp.setStatus(AppStatus.RESUBMIT_INDEX.getCode());
             } else {
                 bdapApp.setStatus(AppStatus.PROCESSING_INDEX.getCode());
             }
@@ -377,6 +379,7 @@ public class BdapAppController extends BaseController {
      */
     @GetMapping("/select-biz")
     public String selectBiz(ModelMap mmap) {
+        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         List<BdapBusiness> list = bdapBusinessService.selectBdapBusinessList(new BdapBusiness());
         mmap.put("bizList", list);
         return prefix + "/selectBiz";
@@ -723,12 +726,17 @@ public class BdapAppController extends BaseController {
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         mmap.put("appId", id);
         mmap.put("bizId", bdapApp.getBizId());
+        mmap.put("appStatus", bdapApp.getStatus());
         mmap.put("formId", biz.getFormId());
         mmap.put("username", user.getUserName());
         mmap.put("userDept", user.getDept().getDeptName());
         List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(id);
         mmap.put("formQnAnsList", formQnAnsList);
-        BdapComment lastComment = bdapCommentService.getLastCommentByAppIdActionType(id, AppActionType.REJECT_INDEX.getCode());
+        String actionCode = AppActionType.REJECT_INDEX.getCode();
+        if(bdapApp.getStatus().equals(AppStatus.RESUBMIT_INDEX.getCode())){
+            actionCode = AppActionType.RESUBMIT_INDEX.getCode();
+        }
+        BdapComment lastComment = bdapCommentService.getLastCommentByAppIdActionType(id, actionCode);
         mmap.put("comment", lastComment);
         return prefix + "/edit";
     }
@@ -738,9 +746,9 @@ public class BdapAppController extends BaseController {
      * 修改保存
      */
     @Log(title = "", businessType = BusinessType.UPDATE)
-    @PostMapping("/edit")
+    @PostMapping("/edit/{action}")
     @ResponseBody
-    public int editSave(BdapApp bdapApp) throws URISyntaxException {
+    public int editSave(@PathVariable("action") Integer action, BdapApp bdapApp) throws URISyntaxException {
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         BdapApp app = bdapAppService.selectBdapAppById(bdapApp.getId());
         bdapApp.setStatus(AppStatus.PROCESSING_INDEX.getCode());
@@ -749,7 +757,7 @@ public class BdapAppController extends BaseController {
         //complete first task
         WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
         workflowInfoDto.setExecutionId(app.getExecutionId());
-        workflowInfoDto.setCheck(AppActionType.APPROVE_INDEX.getCode());
+        workflowInfoDto.setCheck(action + "");
         WorkflowInfoDto workflowInfo = workflowService.completeTask(workflowInfoDto);
         String assignee = workflowInfo.getAssignee();
         String assignGroup = workflowInfo.getAssignGroup();

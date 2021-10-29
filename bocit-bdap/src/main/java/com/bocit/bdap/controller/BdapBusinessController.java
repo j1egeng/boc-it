@@ -1,7 +1,9 @@
 package com.bocit.bdap.controller;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import com.bocit.bdap.constants.BizConstants;
 import com.bocit.bdap.domain.BdapApp;
@@ -102,7 +104,9 @@ public class BdapBusinessController extends BaseController {
         map.put("forms", bdapForms);
         BdapWorkflow bdapWorkflow = new BdapWorkflow();
         List<BdapWorkflow> bdap = bdapWorkflowService.selectBdapWorkflowList(bdapWorkflow);
-        map.put("workflows", bdap);
+        //filter out valid workflow only
+        List<BdapWorkflow> validWorkflows = bdap.stream().filter(u -> u.getStatus().equals("valid")).collect(Collectors.toList());
+        map.put("workflows", validWorkflows);
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         map.put("user", user);
         return prefix + "/add";
@@ -138,7 +142,9 @@ public class BdapBusinessController extends BaseController {
         map.put("forms", bdapForms);
         BdapWorkflow bdapWorkflow=new BdapWorkflow();
         List<BdapWorkflow> bdap = bdapWorkflowService.selectBdapWorkflowList(bdapWorkflow);
-        map.put("workflows", bdap);
+        //filter out valid workflow only
+        List<BdapWorkflow> validWorkflows = bdap.stream().filter(u -> u.getStatus().equals("valid")).collect(Collectors.toList());
+        map.put("workflows", validWorkflows);
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         map.put("user", user);
         return prefix + "/edit";

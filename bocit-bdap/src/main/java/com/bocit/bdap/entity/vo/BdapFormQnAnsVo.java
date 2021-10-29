@@ -33,4 +33,6 @@ public class BdapFormQnAnsVo
 	private Date createdTime;
 
 	private String qnType;
+
+	private String isAmendable;
 }

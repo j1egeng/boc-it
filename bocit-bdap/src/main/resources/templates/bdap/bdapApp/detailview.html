@@ -113,6 +113,7 @@
             </div>
             <div class="button-group-complete">
               <a type="button" class="btn btn-sm btn-primary" id="accept" onclick="submitCompleteForm(5)"><i class="fa fa-check"></i>完成</a>
+              <a type="button" class="btn btn-sm btn-danger" id="amend" disabled><i class="fa fa-close"></i>退回修改</a>
             </div>
           </div>
         </form>
@@ -160,7 +161,17 @@
           $("#check-form").css("display", "flex");
           if(appTask === "completiontask"){
             $(".button-group-complete").css("display", "flex");
-
+          }else if(appTask === "opwttask"){
+            $(".button-group-complete").css("display", "flex");
+            $("#form-body").change(function(){
+              if($(this).find(".form-control").val().length === 0){
+                $("#amend").attr("disabled", true);
+                $("#amend").removeAttr("onclick");
+              }else{
+                $("#amend").attr("disabled", false);
+                $("#amend").attr("onclick", 'submitConfirmation(3)');
+              }
+            });
           }else{
             $(".button-group-check").css("display", "flex");
             $("#form-body").change(function(){
@@ -198,6 +209,10 @@
       }else if(action == 1){
         $.modal.confirm("Confirm to reject this application?", function(){
           submitCheckForm(1);
+        });
+      }else if(action == 3) {
+        $.modal.confirm("Confirm to return this application for amendment?", function () {
+          submitCheckForm(3);
         });
       }
     }
