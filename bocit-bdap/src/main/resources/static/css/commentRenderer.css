@@ -49,6 +49,20 @@
   border-width: 5px 0 5px 8px;
   border-color: transparent transparent transparent #1AB394;
 }
+
+.operator::after {
+  content: " ";
+  height: 0;
+  position: absolute;
+  top: 7px;
+  width: 0;
+  z-index: 1;
+  left: 100%;
+  border: medium solid #7F00FF;
+  border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent #7F00FF;
+}
+
     
 .pending::after {
   content: " ";
@@ -170,6 +184,17 @@ hr.hline {
   /* font-size: small; */
 }
 
+.comment-type-operate {
+  background-color: #7F00FF;
+  color: white;
+  text-align: center;
+  padding: 0px 10px;
+  width: 90px;
+  margin-top: 10px;
+  margin-left: -2px;
+  /* font-size: small; */
+}
+
 .comment-type-reassign {
   background-color: #F8AC59;
   color: white;
@@ -216,6 +241,9 @@ hr.hline {
 }
 .maker{
   background-color:#1AB394;
+}
+.operator{
+  background-color: #7F00FF;
 }
 .reassign{
   background-color:#F8AC59;

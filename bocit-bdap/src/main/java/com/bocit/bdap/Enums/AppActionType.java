@@ -24,7 +24,11 @@ public enum AppActionType {
     /**
      * finish
      */
-    FINISH_INDEX("5", "finish");
+    FINISH_INDEX("5", "finish"),
+    /**
+     * return: non-checker can return application for add comment
+     */
+    RETURN_INDEX("6", "return");
 
 
 

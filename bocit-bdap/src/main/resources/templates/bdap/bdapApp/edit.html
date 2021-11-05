@@ -64,7 +64,7 @@
 
     $( window ).on( "load", function() {
       console.log( "window loaded" );
-      if(appStatus == "rs") {
+      if(appStatus == "rt") {
         $(".button-resubmit").css("display", "flex");
       }else{
         $(".button-save").css("display", "flex");
@@ -88,21 +88,21 @@
               $("#" + ans.qnName + "start").text(dateRange[0]);
               $("#" + ans.qnName + "end").attr("value", dateRange[1]);
               $("#" + ans.qnName + "end").text(dateRange[1]);
-              //如果app状态是rs,根据isAmendable参数决定字段可编辑状态
-              if(appStatus == "rs" && ans.isAmendable == 'N' ) {
+              //如果app状态是rt,根据isAmendable参数决定字段可编辑状态
+              if(appStatus == "rt" && ans.isAmendable == 'N' ) {
                 $("#"+ans.qnName +"start").attr("readonly", true);
                 $("#"+ans.qnName +"end").attr("readonly", true);
               }
             }
           }else if(ans.qnType == "radio"){
             $("[name="+ans.formQnId +"][value=" + ans.ansValue + "]").prop("checked", true);
-            if(appStatus == "rs" && ans.isAmendable == 'N' ) {
+            if(appStatus == "rt" && ans.isAmendable == 'N' ) {
               $("[name=" + ans.formQnId + "]").attr("disabled", true);
             }
           }else{
             $("[name="+ans.formQnId +"]").attr("value", ans.ansValue);
             $("[name="+ans.formQnId +"]").text(ans.ansValue);
-            if(appStatus == "rs" && ans.isAmendable == 'N' ) {
+            if(appStatus == "rt" && ans.isAmendable == 'N' ) {
               $("[name=" + ans.formQnId + "]").attr("readonly", true);
             }
           }

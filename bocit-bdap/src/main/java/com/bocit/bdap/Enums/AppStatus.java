@@ -9,7 +9,7 @@ public enum AppStatus {
 
     CLOSE_INDEX("x", "close"),
 
-    RESUBMIT_INDEX("rs", "resubmit");
+    RETURN_INDEX("rt", "return");
 
     private final String code;
 

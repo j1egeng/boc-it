@@ -3,7 +3,8 @@ var commentRenderer = function(){
     check: "check",
     submit: "make",
     resubmit: "resubmit",
-    reassign: "reassign"
+    reassign: "reassign",
+    operate: "operate"
   }
   const actionType = {
     submit: "0",
@@ -11,7 +12,8 @@ var commentRenderer = function(){
     approve: "2",
     resubmit: "3",
     reassign: "4",
-    finish:"5"
+    finish:"5",
+    return:"6"
   }
 
   this.renderComment = function(data){
@@ -49,6 +51,20 @@ var commentRenderer = function(){
         + '</span></div><div class="comment-li">被分配：<span class="comment-remark">'
         + comment.remarks
         + '</span></div></div>'));
+      }else if(comment.actionEvent == commentType.operate){
+          if(comment.remarks == null) {comment.remarks = "无"; }
+          commentContainer.find(".role-label").addClass("operator");
+          commentBox.append($('<div class="comment-type-operate">执行</div>'));
+          commentBox.append($('<div class="comment-content"><div class="comment-li assignee">处理人：<span class="">'
+              + comment.createdBy
+              + '</span></div><div class="comment-li outcome">执行状态：<span class="comment-value"> action </span></div>'
+              + '<div class="comment-li remarks">备注/意见：<span class="comment-remark">'
+              + comment.remarks
+              + '</span></div></div>'));
+
+        if(comment.actionType == actionType.return) {
+          commentBox.find(".comment-value").text("退回修改").css("background-color", "#1C84C6");
+        }
       }else{
         if(comment.remarks == null) {comment.remarks = "无"; }
         commentContainer.find(".role-label").addClass("checker");
@@ -65,7 +81,7 @@ var commentRenderer = function(){
         }else if (comment.actionType == actionType.approve){
           commentBox.find(".comment-value").text("通过").css("background-color", "#1AB394");
         }else if (comment.actionType == actionType.finish){
-          commentBox.find(".comment-li.outcome").html('数据发送状态：<span class="comment-value"> action </span>');
+          commentBox.find(".comment-li.outcome").html('执行状态：<span class="comment-value"> action </span>');
           commentBox.find(".comment-value").text("完成").css("background-color", "#1C84C6");
           commentBox.find(".comment-li.assignee").html('处理人：<span class="">' + comment.createdBy + '</span>');
           commentBox.find(".comment-type-check").text("申请完成");

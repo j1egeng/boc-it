@@ -11,6 +11,7 @@ import java.io.OutputStream;
 import java.net.URISyntaxException;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.stream.Collectors;
 
 import javax.imageio.ImageIO;
 import javax.servlet.ServletException;
@@ -132,6 +133,8 @@ public class BdapAppController extends BaseController {
         Long deptId = userService.getDeptIdByUserId(ShiroUtils.getUserId());
         startPage();
         bdapApp.setSubmittedDep(deptId);
+        //我的申请：只列出当前用户提交的申请
+        bdapApp.setAppCreatedBy(ShiroUtils.getUserId());
         List<BdapApp> list = bdapAppService.selectBdapAppList(bdapApp);
         return getDataTable(list);
     }
@@ -150,7 +153,9 @@ public class BdapAppController extends BaseController {
         startPage();
         bdapApp.setAssignGroup(user.getDept().getDeptName());
         List<BdapApp> bdapApps = bdapAppService.listAppByAssignee(bdapApp);
-        return getDataTable(bdapApps);
+        //过滤掉由自己创建的App，不可以又是创建人又是处理人
+        List<BdapApp> bdapAppList = bdapApps.stream().filter(u -> !u.getAppCreatedBy().equals(user.getUserId())).collect(Collectors.toList());
+        return getDataTable(bdapAppList);
     }
 
     @RequiresPermissions("bdap:bdapApp:view")
@@ -261,12 +266,20 @@ public class BdapAppController extends BaseController {
         bdapComment.setVersion(1);
         bdapComment.setCreatedBy(userId);
         bdapComment.setCreatedTime(new Date());
-        bdapComment.setActionEvent(AppConstants.CHECK);
+        if(AppActionType.RETURN_INDEX.getCode().equals(action+"")) {
+            bdapComment.setActionEvent(AppConstants.OPERATE);
+        }else{
+            bdapComment.setActionEvent(AppConstants.CHECK);
+        }
         bdapComment.setActionType(action + "");
         BdapApp bdapApp = bdapAppService.selectBdapAppById(appId);
         String executionId = bdapApp.getExecutionId();
         WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
         workflowInfoDto.setExecutionId(executionId);
+        if(AppActionType.FINISH_INDEX.getCode().equals(action+"")){
+            //change action to 2 to make workflow participant.setCheck(true) -> EndEvent config
+            action = 2;
+        }
         workflowInfoDto.setCheck(action + "");
         workflowService.completeTask(workflowInfoDto);
         WorkflowInfoDto workflowInfo = workflowService.searchInstanceStatus(workflowInfoDto);
@@ -285,8 +298,8 @@ public class BdapAppController extends BaseController {
         } else {
             if (AppActionType.REJECT_INDEX.getCode().equals(action + "")) {
                 bdapApp.setStatus(AppStatus.RESET_INDEX.getCode());
-            } else if (AppActionType.RESUBMIT_INDEX.getCode().equals(action + "")) {
-                bdapApp.setStatus(AppStatus.RESUBMIT_INDEX.getCode());
+            } else if (AppActionType.RETURN_INDEX.getCode().equals(action + "")) {
+                bdapApp.setStatus(AppStatus.RETURN_INDEX.getCode());
             } else {
                 bdapApp.setStatus(AppStatus.PROCESSING_INDEX.getCode());
             }
@@ -733,8 +746,8 @@ public class BdapAppController extends BaseController {
         List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(id);
         mmap.put("formQnAnsList", formQnAnsList);
         String actionCode = AppActionType.REJECT_INDEX.getCode();
-        if(bdapApp.getStatus().equals(AppStatus.RESUBMIT_INDEX.getCode())){
-            actionCode = AppActionType.RESUBMIT_INDEX.getCode();
+        if(bdapApp.getStatus().equals(AppStatus.RETURN_INDEX.getCode())){
+            actionCode = AppActionType.RETURN_INDEX.getCode();
         }
         BdapComment lastComment = bdapCommentService.getLastCommentByAppIdActionType(id, actionCode);
         mmap.put("comment", lastComment);

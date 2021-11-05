@@ -90,7 +90,6 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
              <if test="appUpdatedTime != null "> and a.app_updated_time = #{appUpdatedTime}</if>
              <if test="params.bizName != null "> and b.biz_name = #{bizName}</if>
          </where>
-         order by a.app_created_time desc
     </select>
     
     <select id="selectBdapAppById" parameterType="Integer" resultMap="BdapAppResult">
@@ -209,7 +208,6 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <foreach item="role" collection="roles" open="(" separator="," close=")">
                 #{role}
             </foreach>
-        order by comment_created_time desc
     </select>
 
 

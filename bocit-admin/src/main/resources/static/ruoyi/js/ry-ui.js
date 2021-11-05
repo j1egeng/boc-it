@@ -937,7 +937,7 @@
       },
       process2: function (id, width, height) {
         var _url = $.common.isEmpty(id) ? $.table._option.detailUrl : $.table._option.detailUrl.replace("{id}", id);
-        $.modal.openTab("申请审核", $.table._option.detailUrl.replace("{id}", id));
+        $.modal.openTab("处理审核", $.table._option.detailUrl.replace("{id}", id));
       },
       processApp: function (id) {
         $.modal.openTab("申请审核", $.table._option.detailViewUrl.replace("{id}", id));

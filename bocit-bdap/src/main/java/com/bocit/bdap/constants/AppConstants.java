@@ -5,6 +5,7 @@ public class AppConstants {
     public static final String CHECKER = "checker";
     public static final String CHECK = "check";
     public static final String MAKE = "make";
+    public static final String OPERATE = "operate";
     public static final String REASSIGN = "reassign";
     public static final String RESUBMIT = "resubmit";
     public static final String CHECK_DEPT = "biz";
