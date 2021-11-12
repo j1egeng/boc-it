@@ -49,6 +49,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectBdapFormSecVo"/>
         where id = #{id}
     </select>
+
+
+    <select id="selectBdapFormSecByFormId" parameterType="Long" resultMap="BdapFormSecResult">
+        <include refid="selectBdapFormSecVo"/>
+        where form_id = #{id}
+    </select>
         
     <insert id="insertBdapFormSec" parameterType="BdapFormSec">
         insert into bdap_form_sec

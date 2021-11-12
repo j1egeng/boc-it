@@ -31,4 +31,8 @@ public class BdapFormQnAnsVo
 	private Integer qnSeq;
 	@DateTimeFormat(pattern = "MM-dd-yyyy HH:mm:ss")
 	private Date createdTime;
+
+	private String qnType;
+
+	private String isAmendable;
 }

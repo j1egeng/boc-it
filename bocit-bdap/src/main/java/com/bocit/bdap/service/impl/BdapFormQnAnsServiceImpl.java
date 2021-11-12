@@ -35,7 +35,12 @@ public class BdapFormQnAnsServiceImpl implements IBdapFormQnAnsService
 	{
 	    return bdapFormQnAnsMapper.selectBdapFormQnAnsById(id);
 	}
-	
+
+	@Override
+	public List<BdapFormQnAns> selectBdapFormQnAnsByQnId(Long id) {
+		return bdapFormQnAnsMapper.selectBdapFormQnAnsByQnId(id);
+	}
+
 	/**
      * 查询列表
      * 

@@ -21,7 +21,10 @@ public interface IBdapFormSecService
      * @return 信息
      */
 	public BdapFormSec selectBdapFormSecById(Long formSecId);
-	
+
+
+
+	public List<BdapFormSec> selectBdapFormSecByFormId(Long id);
 	/**
      * 查询列表
      * 

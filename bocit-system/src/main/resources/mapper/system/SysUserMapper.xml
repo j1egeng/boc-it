@@ -247,5 +247,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	    <include refid="selectUserVo"/> 
 	    where u.dept_id = #{deptId} and ur.role_id=#{roleId}
 	</select>
+
+	<select id="listUserByDeptNameAndRoleKey"  parameterType="String" resultMap="SysUserResult">
+		<include refid="selectUserVo"/>
+		where d.dept_name = #{deptName} and r.role_key=#{roleKey}
+	</select>
 	
 </mapper> 

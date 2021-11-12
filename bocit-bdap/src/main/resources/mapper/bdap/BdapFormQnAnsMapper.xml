@@ -25,10 +25,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="appId"    column="app_id"    />
         <result property="fileId"    column="file_id"    />
         <result property="qnName"    column="qn_name"    />
+        <result property="qnType"    column="qn_type"    />
         <result property="ansValue"    column="ans_value"    />
         <result property="secSeq"    column="sec_seq"    />
         <result property="qnSeq"    column="qn_seq"    />
         <result property="createdTime"    column="created_time"    />
+        <result property="isAmendable"    column="is_amendable"    />
     </resultMap>
     
 	
@@ -39,13 +41,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <!-- for displaying qn answers -->
     <sql id="selectBdapFormQnAnsVo2">
         select a.id as id, a.form_id as form_id, q.form_sec_id as form_sec_id, a.form_qn_id as form_qn_id, a.app_id as app_id, a.created_time as created_time,
-        a.ans_value as ans_value, q.title as qn_name, q.sequence as qn_seq, q.secseq as sec_seq, t.id as file_id
+               a.ans_value as ans_value, q.title as qn_name, q.type as qn_type, q.sequence as qn_seq, q.secseq as sec_seq, t.id as file_id, q.is_amendable as is_amendable
         from bdap_form_qn_ans a
-        	left join bdap_form f on a.form_id = f.id
-        	left join bdap_attachment t on a.id = t.form_qn_ans_id
-        	left join (select n.id as id, n.form_sec_id as form_sec_id, n.title as title, n.sequence as sequence, s.sequence as secseq
-        		from bdap_form_qn n 
-        			left join bdap_form_sec s on n.form_sec_id = s.id) q on a.form_qn_id = q.id
+                 left join bdap_form f on a.form_id = f.id
+                 left join bdap_attachment t on a.id = t.form_qn_ans_id
+                 left join (select n.id as id, n.form_sec_id as form_sec_id, n.title as title, n.type as type, n.sequence as sequence, s.sequence as secseq, n.is_amendable
+                            from bdap_form_qn n
+                                     left join bdap_form_sec s on n.form_sec_id = s.id) q on a.form_qn_id = q.id
         	
     </sql>
 	
@@ -69,6 +71,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectBdapFormQnAnsById" parameterType="Long" resultMap="BdapFormQnAnsResult">
         <include refid="selectBdapFormQnAnsVo"/>
         where id = #{id}
+    </select>
+
+    <select id="selectBdapFormQnAnsByQnId" parameterType="Long" resultMap="BdapFormQnAnsResult">
+        <include refid="selectBdapFormQnAnsVo"/>
+        where form_qn_id = #{id}
     </select>
         
     <select id="selectBdapFormQnAnsByQnIdAppId" resultMap="BdapFormQnAnsResult">

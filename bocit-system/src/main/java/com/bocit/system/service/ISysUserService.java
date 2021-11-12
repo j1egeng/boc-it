@@ -196,5 +196,9 @@ public interface ISysUserService
      * @param deptId 
      * @return 结果
      */
+	@Deprecated
     public List<SysUser> listUserByDeptIdAndRoleId(Long deptId, Long roleId);
+
+
+    public List<SysUser> listUserByDeptNameAndRoleKey(String deptName, String roleKey);
 }

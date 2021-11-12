@@ -16,15 +16,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="updatedTime"    column="updated_time"    />
         <result property="description"    column="description"    />
         <result property="params.applicant"    column="applicant"    />
+        <result property="declDisable"    column="decl_disable"    />
     </resultMap>
 	
 	<sql id="selectBdapBusinessVo">
-        select id, version, biz_name, form_id, wf_model_id, created_by, created_time, updated_by, updated_time, description
+        select id, version, biz_name, form_id, wf_model_id, created_by, created_time, updated_by, updated_time, description, decl_disable
         from bdap_business
     </sql>
     <sql id="selectBdapBusinessVo2">
         select b.id, b.version, b.biz_name, b.form_id, b.wf_model_id, b.created_by,
-        b.created_time, b.updated_by, b.updated_time, b.description, u.user_name as applicant
+        b.created_time, b.updated_by, b.updated_time, b.description, u.user_name as applicant, decl_disable
         from bdap_business b
         left join sys_user u on u.user_id = b.created_by
     </sql>
@@ -63,6 +64,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="updatedBy != null  ">updated_by,</if>
 			<if test="updatedTime != null  ">updated_time,</if>
 			<if test="description != null  ">description,</if>
+            <if test="declDisable != null  ">decl_disable = #{declDisable},</if>
 			         </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
 			<if test="id != null  ">#{id},</if>
@@ -75,6 +77,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="updatedBy != null  ">#{updatedBy},</if>
 			<if test="updatedTime != null  ">#{updatedTime},</if>
 			<if test="description != null  ">#{description},</if>
+            <if test="declDisable != null  ">decl_disable = #{declDisable},</if>
          </trim>
     </insert>
 	 
@@ -90,6 +93,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
             <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
             <if test="description != null  ">description = #{description},</if>
+            <if test="declDisable != null  ">decl_disable = #{declDisable},</if>
         </trim>
         where id = #{id}
     </update>

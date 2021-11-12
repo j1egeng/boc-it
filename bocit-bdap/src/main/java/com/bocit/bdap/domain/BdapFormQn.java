@@ -1,5 +1,6 @@
 package com.bocit.bdap.domain;
 
+import lombok.Data;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import com.bocit.common.core.domain.BaseEntity;
@@ -11,6 +12,7 @@ import java.util.Date;
  * @author Yumin
  * @date 2021-04-23
  */
+@Data
 public class BdapFormQn extends BaseEntity
 {
 	private static final long serialVersionUID = 1L;
@@ -48,7 +50,9 @@ public class BdapFormQn extends BaseEntity
 	/** $column.columnComment */
 	private Date updatedTime;
 
-	public void setId(Long id) 
+	private String isAmendable;
+
+	/*public void setId(Long id)
 	{
 		this.id = id;
 	}
@@ -180,7 +184,7 @@ public class BdapFormQn extends BaseEntity
 	public Date getUpdatedTime() 
 	{
 		return updatedTime;
-	}
+	}*/
 
     @Override
 	public String toString() {
@@ -199,9 +203,11 @@ public class BdapFormQn extends BaseEntity
             .append("createdTime", getCreatedTime())
             .append("updatedBy", getUpdatedBy())
             .append("updatedTime", getUpdatedTime())
+            .append("isAmendable", getIsAmendable())
             .toString();
     }
 
+/*
 	public Integer getLength() {
 		return length;
 	}
@@ -209,6 +215,7 @@ public class BdapFormQn extends BaseEntity
 	public void setLength(Integer length) {
 		this.length = length;
 	}
+*/
 
 
 }

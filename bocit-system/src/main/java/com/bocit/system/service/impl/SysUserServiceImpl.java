@@ -492,4 +492,9 @@ public class SysUserServiceImpl implements ISysUserService
 	public List<SysUser> listUserByDeptIdAndRoleId(Long deptId, Long roleId) {
 		return userMapper.listUserByDeptIdAndRoleId(deptId, roleId);
 	}
+
+    @Override
+    public List<SysUser> listUserByDeptNameAndRoleKey(String deptName, String roleKey) {
+        return userMapper.listUserByDeptNameAndRoleKey(deptName, roleKey);
+    }
 }

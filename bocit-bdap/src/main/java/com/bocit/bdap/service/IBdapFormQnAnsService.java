@@ -22,7 +22,8 @@ public interface IBdapFormQnAnsService
      * @return 信息
      */
 	public BdapFormQnAns selectBdapFormQnAnsById(Long id);
-	
+
+	public List<BdapFormQnAns> selectBdapFormQnAnsByQnId(Long id);
 	/**
      * 查询列表
      * 

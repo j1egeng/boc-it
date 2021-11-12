@@ -38,4 +38,7 @@ public class BdapBusiness extends BaseEntity
 
 	private String description;
 
+	/** Declaration form applied*/
+	private boolean declDisable;
+
 }

@@ -11,6 +11,7 @@ import java.io.OutputStream;
 import java.net.URISyntaxException;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.stream.Collectors;
 
 import javax.imageio.ImageIO;
 import javax.servlet.ServletException;
@@ -132,6 +133,8 @@ public class BdapAppController extends BaseController {
         Long deptId = userService.getDeptIdByUserId(ShiroUtils.getUserId());
         startPage();
         bdapApp.setSubmittedDep(deptId);
+        //我的申请：只列出当前用户提交的申请
+        bdapApp.setAppCreatedBy(ShiroUtils.getUserId());
         List<BdapApp> list = bdapAppService.selectBdapAppList(bdapApp);
         return getDataTable(list);
     }
@@ -150,7 +153,9 @@ public class BdapAppController extends BaseController {
         startPage();
         bdapApp.setAssignGroup(user.getDept().getDeptName());
         List<BdapApp> bdapApps = bdapAppService.listAppByAssignee(bdapApp);
-        return getDataTable(bdapApps);
+        //过滤掉由自己创建的App，不可以又是创建人又是处理人
+        List<BdapApp> bdapAppList = bdapApps.stream().filter(u -> !u.getAppCreatedBy().equals(user.getUserId())).collect(Collectors.toList());
+        return getDataTable(bdapAppList);
     }
 
     @RequiresPermissions("bdap:bdapApp:view")
@@ -234,8 +239,10 @@ public class BdapAppController extends BaseController {
         mmap.put("appStatus", bdapApp.getStatus());
         mmap.put("appTask", bdapApp.getTask());
         mmap.put("refNo", bdapApp.getRefNo());
-        Long formId = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId()).getFormId();
-        mmap.put("formId", formId);
+        //Long formId = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId()).getFormId();
+        BdapBusiness bdapBusiness = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId());
+        mmap.put("formId", bdapBusiness.getFormId());
+        mmap.put("bizName", bdapBusiness.getBizName());
         List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(appId);
         mmap.put("formQnAnsList", formQnAnsList);
         if (bdapApp.getAssignGroup() != null && bdapApp.getAssignee() != null) {
@@ -259,12 +266,20 @@ public class BdapAppController extends BaseController {
         bdapComment.setVersion(1);
         bdapComment.setCreatedBy(userId);
         bdapComment.setCreatedTime(new Date());
-        bdapComment.setActionEvent(AppConstants.CHECK);
+        if(AppActionType.RETURN_INDEX.getCode().equals(action+"")) {
+            bdapComment.setActionEvent(AppConstants.OPERATE);
+        }else{
+            bdapComment.setActionEvent(AppConstants.CHECK);
+        }
         bdapComment.setActionType(action + "");
         BdapApp bdapApp = bdapAppService.selectBdapAppById(appId);
         String executionId = bdapApp.getExecutionId();
         WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
         workflowInfoDto.setExecutionId(executionId);
+        if(AppActionType.FINISH_INDEX.getCode().equals(action+"")){
+            //change action to 2 to make workflow participant.setCheck(true) -> EndEvent config
+            action = 2;
+        }
         workflowInfoDto.setCheck(action + "");
         workflowService.completeTask(workflowInfoDto);
         WorkflowInfoDto workflowInfo = workflowService.searchInstanceStatus(workflowInfoDto);
@@ -283,6 +298,8 @@ public class BdapAppController extends BaseController {
         } else {
             if (AppActionType.REJECT_INDEX.getCode().equals(action + "")) {
                 bdapApp.setStatus(AppStatus.RESET_INDEX.getCode());
+            } else if (AppActionType.RETURN_INDEX.getCode().equals(action + "")) {
+                bdapApp.setStatus(AppStatus.RETURN_INDEX.getCode());
             } else {
                 bdapApp.setStatus(AppStatus.PROCESSING_INDEX.getCode());
             }
@@ -366,7 +383,7 @@ public class BdapAppController extends BaseController {
         mmap.put("username", user.getUserName());
         mmap.put("userDept", user.getDept().getDeptName());
         mmap.put("script", form.getJavascript());
-        mmap.put("contactedWithUserList", userService.listUserByDeptIdAndRoleId(101L, 9L));
+        mmap.put("contactedWithUserList", userService.listUserByDeptNameAndRoleKey(AppConstants.ITD, AppConstants.DEVELOPER));
         return prefix + "/add";
     }
     
@@ -375,6 +392,7 @@ public class BdapAppController extends BaseController {
      */
     @GetMapping("/select-biz")
     public String selectBiz(ModelMap mmap) {
+        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         List<BdapBusiness> list = bdapBusinessService.selectBdapBusinessList(new BdapBusiness());
         mmap.put("bizList", list);
         return prefix + "/selectBiz";
@@ -396,7 +414,12 @@ public class BdapAppController extends BaseController {
     @GetMapping("/decl/{bizId}")
     public String decl(@PathVariable("bizId") Integer bizId, ModelMap mmap) {
         mmap.put("bizId", bizId);
-        return prefix + "/decl";
+        BdapBusiness bdapBusiness = bdapBusinessService.selectBdapBusinessById(bizId);
+        if(bdapBusiness.isDeclDisable()) {
+            return "redirect:/bdap/bdapApp/add/"+bizId;
+        }else {
+            return prefix + "/decl";
+        }
     }
     
     /**
@@ -716,12 +739,17 @@ public class BdapAppController extends BaseController {
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         mmap.put("appId", id);
         mmap.put("bizId", bdapApp.getBizId());
+        mmap.put("appStatus", bdapApp.getStatus());
         mmap.put("formId", biz.getFormId());
         mmap.put("username", user.getUserName());
         mmap.put("userDept", user.getDept().getDeptName());
         List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(id);
         mmap.put("formQnAnsList", formQnAnsList);
-        BdapComment lastComment = bdapCommentService.getLastCommentByAppIdActionType(id, AppActionType.REJECT_INDEX.getCode());
+        String actionCode = AppActionType.REJECT_INDEX.getCode();
+        if(bdapApp.getStatus().equals(AppStatus.RETURN_INDEX.getCode())){
+            actionCode = AppActionType.RETURN_INDEX.getCode();
+        }
+        BdapComment lastComment = bdapCommentService.getLastCommentByAppIdActionType(id, actionCode);
         mmap.put("comment", lastComment);
         return prefix + "/edit";
     }
@@ -731,9 +759,9 @@ public class BdapAppController extends BaseController {
      * 修改保存
      */
     @Log(title = "", businessType = BusinessType.UPDATE)
-    @PostMapping("/edit")
+    @PostMapping("/edit/{action}")
     @ResponseBody
-    public int editSave(BdapApp bdapApp) throws URISyntaxException {
+    public int editSave(@PathVariable("action") Integer action, BdapApp bdapApp) throws URISyntaxException {
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         BdapApp app = bdapAppService.selectBdapAppById(bdapApp.getId());
         bdapApp.setStatus(AppStatus.PROCESSING_INDEX.getCode());
@@ -742,7 +770,7 @@ public class BdapAppController extends BaseController {
         //complete first task
         WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
         workflowInfoDto.setExecutionId(app.getExecutionId());
-        workflowInfoDto.setCheck(AppActionType.APPROVE_INDEX.getCode());
+        workflowInfoDto.setCheck(action + "");
         WorkflowInfoDto workflowInfo = workflowService.completeTask(workflowInfoDto);
         String assignee = workflowInfo.getAssignee();
         String assignGroup = workflowInfo.getAssignGroup();

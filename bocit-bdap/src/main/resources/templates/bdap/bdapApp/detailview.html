@@ -89,7 +89,8 @@
         </div>
       </div>
       <div id="formAns" class="detail-panel" style="flex-direction: column;">
-        <h3>生产数据使用申请</h3>
+        <!--<h3>生产数据使用申请</h3>-->
+        <h3><span th:text="${bizName}"></span></h3>
         <table align="center" width="80%">
           <tr th:each="ans:${formQnAnsList}">
             <td th:text="${ans.qnName + ': '}"  style="width:  40%; padding-left: 20%"> question: </td>
@@ -112,6 +113,7 @@
             </div>
             <div class="button-group-complete">
               <a type="button" class="btn btn-sm btn-primary" id="accept" onclick="submitCompleteForm(5)"><i class="fa fa-check"></i>完成</a>
+              <a type="button" class="btn btn-sm btn-danger" id="amend" disabled><i class="fa fa-close"></i>退回修改</a>
             </div>
           </div>
         </form>
@@ -157,9 +159,19 @@
         formRenderer.renderForm(data);
         if(data.bdapformSec.length !== 0){
           $("#check-form").css("display", "flex");
-          if(appTask === "usertask5"){
+          if(appTask === "completiontask"){
             $(".button-group-complete").css("display", "flex");
-
+          }else if(appTask === "opwttask"){
+            $(".button-group-complete").css("display", "flex");
+            $("#form-body").change(function(){
+              if($(this).find(".form-control").val().length === 0){
+                $("#amend").attr("disabled", true);
+                $("#amend").removeAttr("onclick");
+              }else{
+                $("#amend").attr("disabled", false);
+                $("#amend").attr("onclick", 'submitConfirmation(6)');
+              }
+            });
           }else{
             $(".button-group-check").css("display", "flex");
             $("#form-body").change(function(){
@@ -185,7 +197,7 @@
     var submitCheckForm = function(action){
       $.operate.submitCheck(prefix + "/submit-check-form/" + appId + "/" + formId + "/" + action, $('#form-bdapForm-submit').serialize(), prefix + "/processed", function(){
         $("#form-bdapForm-submit").hide();
-        $("#check-form").append($("<div class='badge badge-primary'><p>审核已提交成功</p><div>"));
+        $("#check-form").append($("<div class='badge badge-primary'><p>已提交成功</p><div>"));
       });
     }
 
@@ -197,6 +209,10 @@
       }else if(action == 1){
         $.modal.confirm("Confirm to reject this application?", function(){
           submitCheckForm(1);
+        });
+      }else if(action == 6) {
+        $.modal.confirm("Confirm to return this application?", function () {
+          submitCheckForm(6);
         });
       }
     }

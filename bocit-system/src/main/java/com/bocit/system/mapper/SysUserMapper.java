@@ -140,5 +140,15 @@ public interface SysUserMapper
      */
 	public Long getDeptIdByUserId(Long userId);
 
+	@Deprecated
 	public List<SysUser> listUserByDeptIdAndRoleId(@Param("deptId") Long deptId, @Param("roleId") Long roleId);
+
+    /**
+     * Get user user by deptName and roleKey
+     *
+     * @param Long userId
+     * @return Long deptId
+     */
+
+    public List<SysUser> listUserByDeptNameAndRoleKey(@Param("deptName") String deptName, @Param("roleKey") String roleKey);
 }

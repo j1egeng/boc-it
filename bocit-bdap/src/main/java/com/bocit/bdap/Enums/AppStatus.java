@@ -7,8 +7,9 @@ public enum AppStatus {
 
     RESET_INDEX("r", "reset"),
 
-    CLOSE_INDEX("x", "close");
+    CLOSE_INDEX("x", "close"),
 
+    RETURN_INDEX("rt", "return");
 
     private final String code;
 

@@ -21,6 +21,14 @@ public interface BdapFormSecMapper
      * @return 信息
      */
 	public BdapFormSec selectBdapFormSecById(Long id);
+
+
+
+	public List<BdapFormSec> selectBdapFormSecByFormId(Long id);
+
+
+
+
 	
 	/**
      * 查询列表

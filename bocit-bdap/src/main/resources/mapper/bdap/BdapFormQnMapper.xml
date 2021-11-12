@@ -21,13 +21,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="updatedTime"    column="updated_time"    />
         <result property="textContent"    column="text_content"    />
         <result property="length"    column="length"    />
+        <result property="isAmendable"    column="is_amendable"    />
         <result property="params.createdByUsername"    column="created_by_username"    />
     </resultMap>
 	
 	<sql id="selectBdapFormQnVo">
         select id, version, form_id, form_sec_id, title, type, sequence, options, text_content, length, is_required, q.status, 
         created_by, created_time, updated_by, updated_time,
-        u.user_name as created_by_username, u.status as user_status
+        u.user_name as created_by_username, u.status as user_status,is_amendable
         from bdap_form_qn q
         	left join sys_user u on u.user_id = q.created_by
     </sql>
@@ -49,6 +50,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
              <if test="createdTime != null "> and created_time = #{createdTime}</if>
              <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
              <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+             <if test="isAmendable != null "> and is_amendable = #{isAmendable}</if>
          </where>
     </select>
     
@@ -56,7 +58,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectBdapFormQnVo"/>
         where id = #{id}
     </select>
-        
+
+    <select id="selectBdapFormQnBySecId" parameterType="Long" resultMap="BdapFormQnResult">
+        <include refid="selectBdapFormQnVo"/>
+        where form_sec_id = #{id}
+    </select>
+
     <insert id="insertBdapFormQn" parameterType="BdapFormQn">
         insert into bdap_form_qn
 		<trim prefix="(" suffix=")" suffixOverrides=",">
@@ -76,6 +83,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="createdTime != null  ">created_time,</if>
 			<if test="updatedBy != null  ">updated_by,</if>
 			<if test="updatedTime != null  ">updated_time,</if>
+            <if test="isAmendable != null ">is_amendable,</if>
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
 			<if test="id != null  ">#{id},</if>
@@ -94,6 +102,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="createdTime != null  ">#{createdTime},</if>
 			<if test="updatedBy != null  ">#{updatedBy},</if>
 			<if test="updatedTime != null  ">#{updatedTime},</if>
+            <if test="isAmendable != null ">#{isAmendable},</if>
          </trim>
     </insert>
 	 
@@ -115,6 +124,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="createdTime != null  ">created_time = #{createdTime},</if>
             <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
             <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+            <if test="isAmendable != null ">is_amendable = #{isAmendable},</if>
         </trim>
         where id = #{id}
     </update>

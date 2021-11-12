@@ -1,19 +1,26 @@
 package com.bocit.opwt.controller;
 
+import java.text.DateFormat;
 import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import com.bocit.common.core.text.Convert;
 import com.bocit.opwt.domain.OpwtTaskDetail;
 import com.bocit.opwt.domain.OpwtTaskType;
+import com.bocit.opwt.entity.vo.OpwtAppTaskVoExcel;
 import com.bocit.opwt.enums.OpwtAppStatus;
 import com.bocit.opwt.service.IOpwtTaskDetailService;
 import com.bocit.opwt.service.IOpwtTaskTypeService;
 import com.bocit.opwt.util.DateConvention;
 import com.bocit.system.domain.SysUser;
+import com.sun.org.apache.xerces.internal.impl.xpath.regex.Match;
 import org.apache.shiro.SecurityUtils;
-import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.ModelMap;
@@ -69,6 +76,8 @@ public class OpwtAppController extends BaseController
 	{
 	    return prefix + "/opwtApp";
 	}
+
+	private static Pattern FilePattern = Pattern.compile("[a-zA-Z0-9_\\-\\|\\.\\u4e00-\\u9fa5]+");
 	
 	/**
 	 * 查询列表
@@ -94,15 +103,69 @@ public class OpwtAppController extends BaseController
 	/**
 	 * 导出列表
 	 */
-    @PostMapping("/export")
+    @PostMapping("/export/{id}")
     @ResponseBody
-    public AjaxResult export(OpwtApp opwtApp)
+    public AjaxResult export(@PathVariable("id") Integer id,ModelMap mmap)
     {
-    	List<OpwtApp> list = opwtAppService.selectOpwtAppList(opwtApp);
-        ExcelUtil<OpwtApp> util = new ExcelUtil<OpwtApp>(OpwtApp.class);
-        return util.exportExcel(list, "opwtApp");
+		OpwtApp opwtApp = opwtAppService.selectOpwtAppById(id);
+		OpwtTaskType opwtTaskType = opwtTaskTypeService.selectOpwtTaskTypeById(opwtApp.getTaskTypeId());
+
+		List<OpwtAppTaskVo> list = opwtAppTaskService.listOpwtAppTaskVoByAppId(id);
+		List<OpwtAppTaskVoExcel> listExcel = addToOpwtAppTaskVoExcel(list);
+		ExcelUtil<OpwtAppTaskVoExcel> util = new ExcelUtil<OpwtAppTaskVoExcel>(OpwtAppTaskVoExcel.class);
+		//消除文件名特殊字符
+		/*Matcher match = FilePattern.matcher(opwtTaskType.getTitle());
+		String fileName = match.replaceAll("_");*/
+        return util.exportExcel(listExcel,"_TaskList"+opwtApp.getRefNo());
     }
-	
+
+    public List<OpwtAppTaskVoExcel> addToOpwtAppTaskVoExcel(List<OpwtAppTaskVo> opwtAppTaskVolist){
+		OpwtAppTaskVoExcel ope;
+		List<OpwtAppTaskVoExcel> list = new ArrayList<OpwtAppTaskVoExcel>();
+		StringBuilder str;
+		int ind = 0;
+		for(OpwtAppTaskVo op:opwtAppTaskVolist){
+			ope = new OpwtAppTaskVoExcel();
+
+			//组合开始时间和结束时间
+			String start = op.getStartTime()!=null?op.getStartTime().toLocalTime().toString():"";
+			String end = op.getEndTime()!=null?"-" + op.getEndTime().toLocalTime().toString():"";
+
+			//组合任务清单
+			str = new StringBuilder();
+			str.append(op.getDetail());
+			if (op.getInputField1() != null) {
+				str.append("\n").append(op.getInputField1()).append(":");
+				str.append(op.getInputValue1() != null ? op.getInputValue1() : "");
+			}
+			if (op.getInputField2() != null) {
+				str.append("\n").append(op.getInputField2()).append(":");
+				str.append(op.getInputValue2() != null ? op.getInputValue2() : "");
+			}
+			if (op.getInputField3() != null) {
+				str.append("\n").append(op.getInputField3()).append(":");
+				str.append(op.getInputValue3() != null ? op.getInputValue3() : "");
+			}
+
+			String doneBy = op.getDoneBy()!=null?op.getDoneBy():"";
+			DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd hh:mm");
+			String doneDt = op.getDoneTime()!=null?dateFormat.format(op.getDoneTime()):"";
+
+			//设置序列号
+			ind++;
+			ope.setIndex(ind);
+			ope.setTaskTime(start + end);
+			ope.setTaskDetails(str.toString());
+			ope.setDone(doneBy + '\n' + doneDt);
+			ope.setCheckedBy(op.getCheckedBy());
+			ope.setRemark(op.getRemark());
+			list.add(ope);
+			str = null;
+			ope = null;
+		}
+		return list;
+	}
+
 	/**
 	 * 新增
 	 */
