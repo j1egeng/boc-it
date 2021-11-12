@@ -383,7 +383,7 @@ public class BdapAppController extends BaseController {
         mmap.put("username", user.getUserName());
         mmap.put("userDept", user.getDept().getDeptName());
         mmap.put("script", form.getJavascript());
-        mmap.put("contactedWithUserList", userService.listUserByDeptIdAndRoleId(101L, 9L));
+        mmap.put("contactedWithUserList", userService.listUserByDeptNameAndRoleKey(AppConstants.ITD, AppConstants.DEVELOPER));
         return prefix + "/add";
     }
     
