@@ -64,7 +64,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="updatedBy != null  ">updated_by,</if>
 			<if test="updatedTime != null  ">updated_time,</if>
 			<if test="description != null  ">description,</if>
-            <if test="declDisable != null  ">decl_disable = #{declDisable},</if>
+            <if test="declDisable != null  ">decl_disable</if>
 			         </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
 			<if test="id != null  ">#{id},</if>
@@ -77,7 +77,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="updatedBy != null  ">#{updatedBy},</if>
 			<if test="updatedTime != null  ">#{updatedTime},</if>
 			<if test="description != null  ">#{description},</if>
-            <if test="declDisable != null  ">decl_disable = #{declDisable},</if>
+            <if test="declDisable != null  ">#{declDisable}</if>
          </trim>
     </insert>
 	 
