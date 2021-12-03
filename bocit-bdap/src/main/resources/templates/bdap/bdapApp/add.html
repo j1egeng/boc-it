@@ -64,6 +64,7 @@
       $.get( ctx + "bdap/bdapForm/render-app-form/" + formId, function(data){
         console.log(data);
         $("#form-bdapForm-submit").validate();
+        $("#contactedWith").validate();
         formRenderer.renderForm(data);
         loadScript(script);
 
@@ -77,13 +78,15 @@
             console.log("dateRange" + i + ": " + $(this).val());
           });
 
-          if ($("#form-bdapForm-submit").valid()) {
-            $.operate.submitApp(ctx + "bdap/bdapApp/add", $('#form-bdapApp-add').serialize(), function(appId){
+          $.modal.confirm("Are you sure to submit this application?",function() {
+            if ($("#form-bdapForm-submit").valid() && $("#contactedWith").valid()) {
+              $.operate.submitApp(ctx + "bdap/bdapApp/add", $('#form-bdapApp-add').serialize(), function (appId) {
                 var bdapForm = $("#form-bdapForm-submit")[0];
                 var formData = new FormData(bdapForm);
                 $.operate.saveFormQnAns(ctx + "bdap/bdapApp/save-qn-ans/" + appId + "/" + formId, formData);
-            });
-          }          
+              });
+            }
+          });
         });
       });
     });
