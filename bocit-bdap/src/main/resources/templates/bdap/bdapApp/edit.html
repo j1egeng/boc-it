@@ -43,7 +43,7 @@
 
     <div class="row">
         <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10 button-save">
-          <button type="button" class="btn btn-sm btn-primary" id="submit"><i class="fa fa-check"></i>Save</button>
+          <button type="button" class="btn btn-sm btn-primary" id="submit"><i class="fa fa-check"></i>Submit</button>
           <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
         </div>
         <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10 button-resubmit">
@@ -125,23 +125,27 @@
             console.log("dateRange" + i + ": " + $(this).val());
           });
 
-          if ($("#form-bdapForm-submit").valid()) {
-            $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "2", $('#form-bdapApp-add').serialize(), function(appId){
+          $.modal.confirm("Are you sure to submit this application?",function() {
+            if ($("#form-bdapForm-submit").valid()) {
+              $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "2", $('#form-bdapApp-add').serialize(), function (appId) {
                 var bdapForm = $("#form-bdapForm-submit")[0];
                 var formData = new FormData(bdapForm);
                 $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
-            });
-          }          
+              });
+            }
+          });
         });
 
         $("#resubmit").click(function(){
-          if ($("#form-bdapForm-submit").valid()) {
-            $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "3", $('#form-bdapApp-add').serialize(), function(appId){
-              var bdapForm = $("#form-bdapForm-submit")[0];
-              var formData = new FormData(bdapForm);
-              $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
-            });
-          }
+          $.modal.confirm("Are you sure to re-submit this application?",function() {
+            if ($("#form-bdapForm-submit").valid()) {
+              $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "3", $('#form-bdapApp-add').serialize(), function (appId) {
+                var bdapForm = $("#form-bdapForm-submit")[0];
+                var formData = new FormData(bdapForm);
+                $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
+              });
+            }
+          });
         });
       
       });
