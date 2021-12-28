@@ -16,148 +16,152 @@
   }
 </style>
 <body class="white-bg">
-  <div class="wrapper wrapper-content animated fadeInRight ibox-content">
-    <form class="form-horizontal m" id="form-bdapApp-add">
-      <div class="form-group">
-        <div class="col-sm-8">
-          <input type="hidden" id="id" name="id" th:value="${appId}">
-        </div>
+<div class="wrapper wrapper-content animated fadeInRight ibox-content">
+  <form class="form-horizontal m" id="form-bdapApp-add">
+    <div class="form-group">
+      <div class="col-sm-8">
+        <input type="hidden" id="id" name="id" th:value="${appId}">
       </div>
-    </form>
-
-    <!-- <div id="appForm">Application Form</div> -->
-    <!-- id of the rendered form-> id="form-bdapForm-submit" -->
-
-    <div class="wrapper wrapper-content animated fadeInRight ibox-content">
-      <div class="alert alert-warning alert-dismissible show" role="alert">
-        <strong>审核备注：</strong> <span th:text=${comment.remarks}>附件不完整，请重新提交。</span>  
-        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
-      </div>
-      <form class="form-horizontal m" id="form-bdapForm-submit" >
-        <div id="form-title" style="text-align: center">Loading form...</div>
-        <div id="form-body"></div>
-      </form>
     </div>
+  </form>
 
-    <div class="row">
-        <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10 button-save">
-          <button type="button" class="btn btn-sm btn-primary" id="submit"><i class="fa fa-check"></i>Save</button>
-          <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
-        </div>
-        <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10 button-resubmit">
-          <button type="button" class="btn btn-sm btn-primary" id="resubmit"><i class="fa fa-check"></i>Re-submit</button>
-          <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
-        </div>
+  <!-- <div id="appForm">Application Form</div> -->
+  <!-- id of the rendered form-> id="form-bdapForm-submit" -->
+
+  <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+    <div class="alert alert-warning alert-dismissible show" role="alert">
+      <strong>审核备注：</strong> <span th:text=${comment.remarks}>附件不完整，请重新提交。</span>
+      <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+    <form class="form-horizontal m" id="form-bdapForm-submit" >
+      <div id="form-title" style="text-align: center">Loading form...</div>
+      <div id="form-body"></div>
+    </form>
+  </div>
+
+  <div class="row">
+    <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10 button-save">
+      <button type="button" class="btn btn-sm btn-primary" id="submit"><i class="fa fa-check"></i>Submit</button>
+      <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
+    </div>
+    <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10 button-resubmit">
+      <button type="button" class="btn btn-sm btn-primary" id="resubmit"><i class="fa fa-check"></i>Re-submit</button>
+      <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
     </div>
   </div>
-  <div th:include="include::footer"></div>
-  <script th:src="@{/js/formRenderer.js}"></script>
-  <script type="text/javascript" th:inline="javascript">
-    var appId = [[${ appId }]];
-    var formId = [[${ formId }]];
-    var username = [[${ username }]];
-    var userDept = [[${ userDept }]];
-    var formQnAnsList = [[${ formQnAnsList }]];
-    var appStatus = [[${ appStatus }]];
+</div>
+<div th:include="include::footer"></div>
+<script th:src="@{/js/formRenderer.js}"></script>
+<script type="text/javascript" th:inline="javascript">
+  var appId = [[${ appId }]];
+  var formId = [[${ formId }]];
+  var username = [[${ username }]];
+  var userDept = [[${ userDept }]];
+  var formQnAnsList = [[${ formQnAnsList }]];
+  var appStatus = [[${ appStatus }]];
 
-    $( window ).on( "load", function() {
-      console.log( "window loaded" );
-      if(appStatus == "rt") {
-        $(".button-resubmit").css("display", "flex");
-      }else{
-        $(".button-save").css("display", "flex");
-      }
-    });
+  $( window ).on( "load", function() {
+    console.log( "window loaded" );
+    if(appStatus == "rt") {
+      $(".button-resubmit").css("display", "flex");
+    }else{
+      $(".button-save").css("display", "flex");
+    }
+  });
 
-    console.log(formQnAnsList);
-    $(function () {
+  console.log(formQnAnsList);
+  $(function () {
 
-      // $("#appForm").load(ctx + "bdap/bdapForm/getform/" + formId, function () {
+    // $("#appForm").load(ctx + "bdap/bdapForm/getform/" + formId, function () {
 
-      $.get( ctx + "bdap/bdapForm/render-app-form/" + formId, function(data){
-        console.log(data);
-        $("#form-bdapForm-submit").validate();
-        formRenderer.renderForm(data);
-        for(let ans of formQnAnsList){
-          if(ans.qnType == "dateRange"){
-            if((ans.ansValue).indexOf(" ~ ")>0){
-              let dateRange = (ans.ansValue).split(" ~ ");
-              $("#" + ans.qnName + "start").attr("value", dateRange[0]);
-              $("#" + ans.qnName + "start").text(dateRange[0]);
-              $("#" + ans.qnName + "end").attr("value", dateRange[1]);
-              $("#" + ans.qnName + "end").text(dateRange[1]);
-              //如果app状态是rt,根据isAmendable参数决定字段可编辑状态
-              if(appStatus == "rt" && ans.isAmendable == 'N' ) {
-                $("#"+ans.qnName +"start").attr("readonly", true);
-                $("#"+ans.qnName +"end").attr("readonly", true);
-              }
-            }
-          }else if(ans.qnType == "radio"){
-            $("[name="+ans.formQnId +"][value=" + ans.ansValue + "]").prop("checked", true);
+    $.get( ctx + "bdap/bdapForm/render-app-form/" + formId, function(data){
+      console.log(data);
+      $("#form-bdapForm-submit").validate();
+      formRenderer.renderForm(data);
+      for(let ans of formQnAnsList){
+        if(ans.qnType == "dateRange"){
+          if((ans.ansValue).indexOf(" ~ ")>0){
+            let dateRange = (ans.ansValue).split(" ~ ");
+            $("#" + ans.qnName + "start").attr("value", dateRange[0]);
+            $("#" + ans.qnName + "start").text(dateRange[0]);
+            $("#" + ans.qnName + "end").attr("value", dateRange[1]);
+            $("#" + ans.qnName + "end").text(dateRange[1]);
+            //如果app状态是rt,根据isAmendable参数决定字段可编辑状态
             if(appStatus == "rt" && ans.isAmendable == 'N' ) {
-              $("[name=" + ans.formQnId + "]").attr("disabled", true);
-            }
-          }else{
-            $("[name="+ans.formQnId +"]").attr("value", ans.ansValue);
-            $("[name="+ans.formQnId +"]").text(ans.ansValue);
-            if(appStatus == "rt" && ans.isAmendable == 'N' ) {
-              $("[name=" + ans.formQnId + "]").attr("readonly", true);
+              $("#"+ans.qnName +"start").attr("readonly", true);
+              $("#"+ans.qnName +"end").attr("readonly", true);
             }
           }
+        }else if(ans.qnType == "radio"){
+          $("[name="+ans.formQnId +"][value=" + ans.ansValue + "]").prop("checked", true);
+          if(appStatus == "rt" && ans.isAmendable == 'N' ) {
+            $("[name=" + ans.formQnId + "]").attr("disabled", true);
+          }
+        }else{
+          $("[name="+ans.formQnId +"]").attr("value", ans.ansValue);
+          $("[name="+ans.formQnId +"]").text(ans.ansValue);
+          if(appStatus == "rt" && ans.isAmendable == 'N' ) {
+            $("[name=" + ans.formQnId + "]").attr("readonly", true);
+          }
         }
-        //set username
-        $("#3").attr("readonly", true);
-        $("#3").attr("value", username);
-        $("#3").text(username);
-        //set dept
-        $("#19").attr("readonly", true);
-        $("#19").attr("value", userDept);
-        $("#19").text(userDept);
+      }
+      //set username
+      $("#3").attr("readonly", true);
+      $("#3").attr("value", username);
+      $("#3").text(username);
+      //set dept
+      $("#19").attr("readonly", true);
+      $("#19").attr("value", userDept);
+      $("#19").text(userDept);
 
-        $("#submit").click(function(){
-          //combine daterange input
-          $(".dateRange").each(function(i){
-            let start = $(this).siblings(".startDate").val();
-            let end = $(this).siblings(".endDate").val();
-            $(this).val(start + " ~ " + end);
-            console.log("dateRange" + i + ": " + $(this).val());
-          });
-
-          if ($("#form-bdapForm-submit").valid()) {
-            $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "2", $('#form-bdapApp-add').serialize(), function(appId){
-                var bdapForm = $("#form-bdapForm-submit")[0];
-                var formData = new FormData(bdapForm);
-                $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
-            });
-          }          
+      $("#submit").click(function(){
+        //combine daterange input
+        $(".dateRange").each(function(i){
+          let start = $(this).siblings(".startDate").val();
+          let end = $(this).siblings(".endDate").val();
+          $(this).val(start + " ~ " + end);
+          console.log("dateRange" + i + ": " + $(this).val());
         });
 
-        $("#resubmit").click(function(){
+        $.modal.confirm("Are you sure to submit this application?",function() {
           if ($("#form-bdapForm-submit").valid()) {
-            $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "3", $('#form-bdapApp-add').serialize(), function(appId){
+            $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "2", $('#form-bdapApp-add').serialize(), function (appId) {
               var bdapForm = $("#form-bdapForm-submit")[0];
               var formData = new FormData(bdapForm);
               $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
             });
           }
         });
-      
+      });
+
+      $("#resubmit").click(function(){
+        $.modal.confirm("Are you sure to re-submit this application?",function() {
+          if ($("#form-bdapForm-submit").valid()) {
+            $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "3", $('#form-bdapApp-add').serialize(), function (appId) {
+              var bdapForm = $("#form-bdapForm-submit")[0];
+              var formData = new FormData(bdapForm);
+              $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
+            });
+          }
+        });
       });
 
     });
 
-    $("#form-bdapApp-add").validate({
-      rules: {
-        xxxx: {
-          required: true,
-        },
-      },
-      focusCleanup: true
-    });
+  });
 
-  </script>
+  $("#form-bdapApp-add").validate({
+    rules: {
+      xxxx: {
+        required: true,
+      },
+    },
+    focusCleanup: true
+  });
+
+</script>
 </body>
 
 </html>
