@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:activiti="http://activiti.org/bpmn" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" typeLanguage="http://www.w3.org/2001/XMLSchema" expressionLanguage="http://www.w3.org/1999/XPath" targetNamespace="http://www.activiti.org/test">
-  <process id="it-COMMON" name="BOC-IT Common Workflow" isExecutable="true">
+  <process id="it-OPERATION" name="BOC-IT Workflow Opt" isExecutable="true">
+    <documentation>Application route : Developer - IT Manager - Operation team</documentation>
     <userTask id="usertask1" name="Submit Application (ITD)" activiti:assignee="developer" activiti:candidateGroups="ITD"></userTask>
     <userTask id="usertask2" name="Process Application (ITD)" activiti:assignee="checker" activiti:candidateGroups="ITD"></userTask>
     <exclusiveGateway id="exclusivegateway3" name="Exclusive Gateway"></exclusiveGateway>
@@ -32,8 +33,8 @@
       <conditionExpression xsi:type="tFormalExpression"><![CDATA[${Participant.check==false}]]></conditionExpression>
     </sequenceFlow>
   </process>
-  <bpmndi:BPMNDiagram id="BPMNDiagram_it-COMMON">
-    <bpmndi:BPMNPlane bpmnElement="it-COMMON" id="BPMNPlane_it-COMMON">
+  <bpmndi:BPMNDiagram id="BPMNDiagram_it-OPERATION">
+    <bpmndi:BPMNPlane bpmnElement="it-OPERATION" id="BPMNPlane_it-OPERATION">
       <bpmndi:BPMNShape bpmnElement="usertask1" id="BPMNShape_usertask1">
         <omgdc:Bounds height="91.0" width="131.0" x="316.0" y="122.0"></omgdc:Bounds>
       </bpmndi:BPMNShape>
