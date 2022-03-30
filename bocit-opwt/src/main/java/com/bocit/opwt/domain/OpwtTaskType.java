@@ -1,5 +1,6 @@
 package com.bocit.opwt.domain;
 
+import lombok.Data;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import com.bocit.common.core.domain.BaseEntity;
@@ -11,6 +12,7 @@ import java.util.Date;
  * @author Yumin
  * @date 2021-07-15
  */
+@Data
 public class OpwtTaskType extends BaseEntity
 {
 	private static final long serialVersionUID = 1L;
@@ -32,78 +34,8 @@ public class OpwtTaskType extends BaseEntity
 	/** $column.columnComment */
 	private Date updatedTime;
 
-	public void setId(Integer id) 
-	{
-		this.id = id;
-	}
-
-	public Integer getId() 
-	{
-		return id;
-	}
-	public void setVersion(Integer version) 
-	{
-		this.version = version;
-	}
-
-	public Integer getVersion() 
-	{
-		return version;
-	}
-	public void setTitle(String title) 
-	{
-		this.title = title;
-	}
-
-	public String getTitle() 
-	{
-		return title;
-	}
-	public void setStatus(String status) 
-	{
-		this.status = status;
-	}
-
-	public String getStatus() 
-	{
-		return status;
-	}
-	public void setCreatedBy(String createdBy) 
-	{
-		this.createdBy = createdBy;
-	}
-
-	public String getCreatedBy() 
-	{
-		return createdBy;
-	}
-	public void setCreatedTime(Date createdTime) 
-	{
-		this.createdTime = createdTime;
-	}
-
-	public Date getCreatedTime() 
-	{
-		return createdTime;
-	}
-	public void setUpdatedBy(String updatedBy) 
-	{
-		this.updatedBy = updatedBy;
-	}
-
-	public String getUpdatedBy() 
-	{
-		return updatedBy;
-	}
-	public void setUpdatedTime(Date updatedTime) 
-	{
-		this.updatedTime = updatedTime;
-	}
-
-	public Date getUpdatedTime() 
-	{
-		return updatedTime;
-	}
+	private String assign;
+	private boolean checkerReq;
 
     public String toString() {
         return new ToStringBuilder(this,ToStringStyle.MULTI_LINE_STYLE)
@@ -117,4 +49,5 @@ public class OpwtTaskType extends BaseEntity
             .append("updatedTime", getUpdatedTime())
             .toString();
     }
+
 }

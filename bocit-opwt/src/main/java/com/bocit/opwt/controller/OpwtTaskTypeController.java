@@ -2,6 +2,7 @@ package com.bocit.opwt.controller;
 
 import java.util.List;
 
+import com.bocit.common.enums.ConfigKey;
 import com.bocit.framework.util.ShiroUtils;
 import com.bocit.opwt.domain.OpwtTaskDetail;
 import com.bocit.opwt.service.IOpwtTaskDetailService;
@@ -97,7 +98,7 @@ public class OpwtTaskTypeController extends BaseController
 	@PostMapping("/add")
 	@ResponseBody
 	public AjaxResult addSave(OpwtTaskType opwtTaskType)
-	{		
+	{
 		return toAjax(opwtTaskTypeService.insertOpwtTaskType(opwtTaskType));
 	}
 

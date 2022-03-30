@@ -20,7 +20,7 @@
             <th width="6%">时间</th>
             <th width="45%">运维组日常监控及工作安排</th>
             <th width="20%">Done By</th>
-            <th width="15%">Checked By</th>
+            <th th:if="${opwtApp.checkerReq}" width="15%">Checked By <input th:if="${checkerPerms == true}" id="checkAll" type="checkbox"/></th>
             <th width="12%">REMARK</th>
           </tr>
         </thead>
@@ -73,7 +73,7 @@
                 </div>
               </div>
             </td>
-            <td width="15%">
+            <td th:if="${opwtApp.checkerReq}" width="15%">
               <div class="form-group">
                 <div class="col-sm-2">
                   <input th:if="${checkerPerms == false}" class="taskCheck" type="checkbox" readonly disabled/>
@@ -124,9 +124,11 @@
         if(this.checked){
           $(this).parent().next().children(".doneBy").val(userName);
           $(this).parent().next().children(".doneTime").val(getCurDateTime());
+          $(this).parent().parent().parent().prev().find("input[name^='inputValue']").val("正常");
         }else{
           $(this).parent().next().children(".doneBy").val("");
           $(this).parent().next().children(".doneTime").val("");
+          $(this).parent().parent().parent().prev().find("input[name^='inputValue']").val("");
         }
       });
 
@@ -166,7 +168,17 @@
 		    if (minutes.length < 2) minutes = '0' + minutes;
 		    
 		    return year + "-" + month + "-" + day + " " + hours + ":" + minutes;
-		}
+		};
+
+        $("#checkAll").change(function (){
+          if(this.checked) {
+            $(".taskCheck").prop("checked", true);
+            $(".checkedBy").val(userName)
+          }else{
+            $(".taskCheck").prop("checked",false);
+            $(".checkedBy").val("")
+          }
+        });
   </script>
 </body>
 

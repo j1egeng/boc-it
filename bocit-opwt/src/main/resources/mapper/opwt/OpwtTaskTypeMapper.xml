@@ -13,10 +13,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="createdTime"    column="created_time"    />
         <result property="updatedBy"    column="updated_by"    />
         <result property="updatedTime"    column="updated_time"    />
+        <result property="checkerReq"    column="checker_req"    />
     </resultMap>
 	
 	<sql id="selectOpwtTaskTypeVo">
-        select id, version, title, status, created_by, created_time, updated_by, updated_time from opwt_task_type
+        select id, version, title, status, created_by, created_time, updated_by, updated_time, assign, checker_req from opwt_task_type
     </sql>
 	
     <select id="selectOpwtTaskTypeList" parameterType="OpwtTaskType" resultMap="OpwtTaskTypeResult">
@@ -30,6 +31,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
              <if test="createdTime != null "> and created_time = #{createdTime}</if>
              <if test="updatedBy != null  and updatedBy != '' "> and updated_by = #{updatedBy}</if>
              <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
+             <if test="assign != null "> and assign = #{assign}</if>
          </where>
     </select>
     
@@ -49,6 +51,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="createdTime != null  ">created_time,</if>
 			<if test="updatedBy != null  and updatedBy != ''  ">updated_by,</if>
 			<if test="updatedTime != null  ">updated_time,</if>
+			<if test="assign != null  ">assign,</if>
+			<if test="checkerReq != null  ">checker_req,</if>
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
 			<if test="id != null  ">#{id},</if>
@@ -59,6 +63,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="createdTime != null  ">#{createdTime},</if>
 			<if test="updatedBy != null  and updatedBy != ''  ">#{updatedBy},</if>
 			<if test="updatedTime != null  ">#{updatedTime},</if>
+			<if test="assign != null  ">#{assign},</if>
+			<if test="checkerReq != null  ">#{checkerReq},</if>
          </trim>
     </insert>
 	 
@@ -72,6 +78,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="createdTime != null  ">created_time = #{createdTime},</if>
             <if test="updatedBy != null  and updatedBy != ''  ">updated_by = #{updatedBy},</if>
             <if test="updatedTime != null  ">updated_time = #{updatedTime},</if>
+            assign = #{assign},
+            checker_req = #{checkerReq},
         </trim>
         where id = #{id}
     </update>

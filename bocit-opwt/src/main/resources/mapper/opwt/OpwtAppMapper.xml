@@ -20,6 +20,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="params.assigneeDept"		column="assignee_dept"    />
         <result property="params.taskTitle"		column="task_title"    />
         <result property="params.createdTime"		column="created_time"    />
+        <result property="assign"		column="assign"    />
+        <result property="checkerReq"		column="checker_req"    />
     </resultMap>
 	
 	<sql id="selectOpwtAppVo">
@@ -28,11 +30,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <sql id="selectOpwtAppVo2">
         select o.id, o.version, o.status, o.ref_no, o.task_date, o.created_by,
          o.created_time, o.updated_by, o.updated_time, o.task_type_id,
-          u.user_name as applicant, t.title as task_title
+          u.user_name as applicant, t.title as task_title, t.assign, t.checker_req
           from opwt_app o
         left join sys_user u on u.user_id = o.created_by
-        left join opwt_task_type t on t.id = o.task_type_id 
-
+        left join opwt_task_type t on t.id = o.task_type_id
     </sql>
     <select id="selectOpwtAppList" parameterType="OpwtApp" resultMap="OpwtAppResult">
         <include refid="selectOpwtAppVo2"/>
@@ -47,13 +48,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
              <if test="updatedBy != null "> and updated_by = #{updatedBy}</if>
              <if test="updatedTime != null "> and updated_time = #{updatedTime}</if>
              <if test="taskTypeId != null "> and task_type_id = #{taskTypeId}</if>
+             <if test="assign != null "> and assign = #{assign}</if>
          </where>
          order by o.created_time desc
     </select>
     
     <select id="selectOpwtAppById" parameterType="Integer" resultMap="OpwtAppResult">
-        <include refid="selectOpwtAppVo"/>
-        where id = #{id}
+        <include refid="selectOpwtAppVo2"/>
+        where o.id = #{id}
     </select>
         
     <insert id="insertOpwtApp" parameterType="OpwtApp" keyProperty="id" useGeneratedKeys="true">

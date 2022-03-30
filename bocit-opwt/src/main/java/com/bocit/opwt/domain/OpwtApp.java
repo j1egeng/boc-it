@@ -37,5 +37,8 @@ public class OpwtApp extends BaseEntity
 
 	private Integer taskTypeId;
 
+	private String assign;
+
+	private boolean checkerReq;
 	
 }

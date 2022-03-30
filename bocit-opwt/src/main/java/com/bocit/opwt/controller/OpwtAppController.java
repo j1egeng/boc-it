@@ -9,8 +9,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import com.bocit.common.core.text.Convert;
+import com.bocit.common.enums.ConfigKey;
+import com.bocit.framework.web.service.ConfigService;
 import com.bocit.opwt.domain.OpwtTaskDetail;
 import com.bocit.opwt.domain.OpwtTaskType;
 import com.bocit.opwt.entity.vo.OpwtAppTaskVoExcel;
@@ -19,6 +22,7 @@ import com.bocit.opwt.service.IOpwtTaskDetailService;
 import com.bocit.opwt.service.IOpwtTaskTypeService;
 import com.bocit.opwt.util.DateConvention;
 import com.bocit.system.domain.SysUser;
+import com.bocit.system.service.ISysConfigService;
 import com.sun.org.apache.xerces.internal.impl.xpath.regex.Match;
 import org.apache.shiro.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +74,9 @@ public class OpwtAppController extends BaseController
 	
 	@Autowired
 	private UserRealm userRealm;
+
+	@Autowired
+	private ISysConfigService configService;
 	
 	@GetMapping()
 	public String opwtApp()
@@ -93,8 +100,13 @@ public class OpwtAppController extends BaseController
 			Date endTime = DateConvention.getTodayDateForCompare((String) opwtApp.getParams().get("endTime"));
 			list = opwtAppService.selectOpwtAppListByDate(startTime,endTime);
 		}else {
-			 list = opwtAppService.selectOpwtAppList(opwtApp);
-
+			SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
+			//2022-0329 运维任务清单优化
+			//查找当前用户是否具有运维零时角色，角色opwt_temp用户只能查看被指派的任务
+			boolean isOpwtTemp= user.getRoles().stream().filter(o -> o.getRoleKey().equals(configService.selectConfigByKey(ConfigKey.USER_OPWT_TEMP_ROLE.getInfo()))).findAny().isPresent();
+			if(isOpwtTemp)
+				opwtApp.setAssign(configService.selectConfigByKey(ConfigKey.USER_OPWT_TEMP_ROLE.getInfo()));
+			list = opwtAppService.selectOpwtAppList(opwtApp);
 		}
 		return getDataTable(list);
 	}
@@ -173,6 +185,10 @@ public class OpwtAppController extends BaseController
 	public String add(ModelMap map)
 	{
 		OpwtTaskType opwtTaskType=new OpwtTaskType();
+		SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
+		boolean isOpwtTemp= user.getRoles().stream().filter(o -> o.getRoleKey().equals(configService.selectConfigByKey(ConfigKey.USER_OPWT_TEMP_ROLE.getInfo()))).findAny().isPresent();
+		if(isOpwtTemp)
+			opwtTaskType.setAssign(configService.selectConfigByKey(ConfigKey.USER_OPWT_TEMP_ROLE.getInfo()));
 		List<OpwtTaskType> opwtTaskTypes = opwtTaskTypeService.selectOpwtTaskTypeList(opwtTaskType);
 		map.put("opwtTaskTypes", opwtTaskTypes);
 		return prefix + "/add";
