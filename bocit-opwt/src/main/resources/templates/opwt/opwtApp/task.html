@@ -40,7 +40,7 @@
               <!--additional input 1, if any -->
               <div th:if="${appTaskVo.inputField1!=null}" class="detail">
                 <label><span th:text="${appTaskVo.inputField1}"></span>: </label>
-                <input type="text" name="inputValue1" id="" th:value="${appTaskVo.inputValue1}">
+                <input type="text" name="inputValue1" id="" th:value="${appTaskVo.inputValue1!=null}?${appTaskVo.inputValue1}:${appTaskVo.inputValDefault1}">
               </div>
               <div th:if="${appTaskVo.inputField1==null}">
                 <input type="hidden" name="inputValue1" value="">
@@ -48,7 +48,7 @@
               <!--additional input 2, if any -->
               <div th:if="${appTaskVo.inputField2!=null}" class="detail">
                 <label><span th:text="${appTaskVo.inputField2}"></span>: </label>
-                <input type="text" name="inputValue2" id="" th:value="${appTaskVo.inputValue2}">
+                <input type="text" name="inputValue2" id="" th:value="${appTaskVo.inputValue2!=null}?${appTaskVo.inputValue2}:${appTaskVo.inputValDefault2}">
               </div>
               <div th:if="${appTaskVo.inputField2==null}">
                 <input type="hidden" name="inputValue2" value="">
@@ -56,7 +56,7 @@
               <!--additional input 3, if any -->
               <div th:if="${appTaskVo.inputField3!=null}" class="detail">
                 <label><span th:text="${appTaskVo.inputField3}"></span>: </label>
-                <input type="text" name="inputValue3" id="" th:value="${appTaskVo.inputValue3}">
+                <input type="text" name="inputValue3" id="" th:value="${appTaskVo.inputValue3!=null}?${appTaskVo.inputValue3}:${appTaskVo.inputValDefault3}">
               </div>
               <div th:if="${appTaskVo.inputField3==null}">
                 <input type="hidden" name="inputValue3" value="">
@@ -84,6 +84,7 @@
                 </div>
               </div>
             </td>
+            <input th:if="${!opwtApp.checkerReq}" type="hidden" name="checkedBy" value="">
             <td width="12%">
               <textarea name="remark" class="form-control" th:text="${appTaskVo.remark}"></textarea>
             </td>
@@ -124,11 +125,12 @@
         if(this.checked){
           $(this).parent().next().children(".doneBy").val(userName);
           $(this).parent().next().children(".doneTime").val(getCurDateTime());
-          $(this).parent().parent().parent().prev().find("input[name^='inputValue']").val("正常");
+          //自动填充所有inputValue字段
+          //$(this).parent().parent().parent().prev().find("input[name^='inputValue']").val("正常");
         }else{
           $(this).parent().next().children(".doneBy").val("");
           $(this).parent().next().children(".doneTime").val("");
-          $(this).parent().parent().parent().prev().find("input[name^='inputValue']").val("");
+          //$(this).parent().parent().parent().prev().find("input[name^='inputValue']").val("");
         }
       });
 

@@ -46,6 +46,12 @@ public class OpwtAppTaskVo
 
 	/**task inputValue3*/
 	private String inputValue3;
+
+	private String inputValDefault1;
+
+	private String inputValDefault2;
+
+	private String inputValDefault3;
 	
 	private String createdBy;
 

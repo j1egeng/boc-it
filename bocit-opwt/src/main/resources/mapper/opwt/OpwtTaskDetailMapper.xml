@@ -20,10 +20,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="startTime"    column="start_time"    />
         <result property="detail"    column="detail"    />
         <result property="endTime"    column="end_time"    />
+        <result property="inputValDefault1"    column="input_default1"    />
+        <result property="inputValDefault2"    column="input_default2"    />
+        <result property="inputValDefault3"    column="input_default3"    />
     </resultMap>
 	
 	<sql id="selectOpwtTaskDetailVo">
-        select id, version, task_type_id, status, remark, input_field1, input_field2, input_field3, created_by, created_time, updated_by, updated_time, detail, start_time, end_time from opwt_task_detail
+        select id, version, task_type_id, status, remark, input_field1, input_field2, input_field3, created_by, created_time,
+               updated_by, updated_time, detail, start_time, end_time, input_default1, input_default2, input_default3 from opwt_task_detail
     </sql>
 	
     <select id="selectOpwtTaskDetailList" parameterType="OpwtTaskDetail" resultMap="OpwtTaskDetailResult">
@@ -77,6 +81,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="startTime != null  ">start_time,</if>
 			<if test="endTime != null  ">end_time,</if>
 			<if test="detail != null  ">detail,</if>
+			<if test="inputValDefault1 != null  ">input_default1,</if>
+			<if test="inputValDefault2 != null  ">input_default2,</if>
+			<if test="inputValDefault3 != null  ">input_default3,</if>
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
 			<if test="id != null  ">#{id},</if>
@@ -94,6 +101,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="startTime != null  ">#{startTime},</if>
 			<if test="endTime != null  ">#{endTime},</if>
 			<if test="detail != null  ">#{detail},</if>
+			<if test="inputValDefault1 != null  ">#{inputValDefault1},</if>
+			<if test="inputValDefault2 != null  ">#{inputValDefault2},</if>
+			<if test="inputValDefault3 != null  ">#{inputValDefault3},</if>
          </trim>
     </insert>
 	 
@@ -114,6 +124,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="startTime != null  ">start_time = #{startTime},</if>
             <if test="endTime != null  ">end_time = #{endTime},</if>
             <if test="detail != null  ">detail = #{detail},</if>
+            <if test="inputValDefault1 != null  ">input_default1 = #{inputValDefault1},</if>
+            <if test="inputValDefault2 != null  ">input_default2 = #{inputValDefault2},</if>
+            <if test="inputValDefault3 != null  ">input_default3 = #{inputValDefault3},</if>
         </trim>
         where id = #{id}
     </update>

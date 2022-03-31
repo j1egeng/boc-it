@@ -35,6 +35,12 @@ public class OpwtTaskDetail extends BaseEntity
 	/** $column.columnComment */
 	private String inputField3;
 	/** $column.columnComment */
+	private String inputValDefault1;
+	/** $column.columnComment */
+	private String inputValDefault2;
+	/** $column.columnComment */
+	private String inputValDefault3;
+	/** $column.columnComment */
 	private Long createdBy;
 	/** $column.columnComment */
 	private Date createdTime;

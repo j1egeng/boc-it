@@ -43,6 +43,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="updatedBy"    column="updated_by"    />
         <result property="updatedTime"    column="updated_time"    />
         <result property="doneTime"    column="done_time"    />
+        <result property="inputValDefault1"    column="input_default1"    />
+        <result property="inputValDefault2"    column="input_default2"    />
+        <result property="inputValDefault3"    column="input_default3"    />
     </resultMap>
 	
 	<sql id="selectOpwtAppTaskVo">
@@ -148,7 +151,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="listOpwtAppTaskVoByAppId" parameterType="Integer" resultMap="OpwtAppTaskVoResult">
         select t.id, task_detail_id, t.app_id, t.done_by, t.checked_by, t.remark, t.done_time, t.input_value1, t.input_value2, t.input_value3,
         d.input_field1, d.input_field2, d.input_field3, d.detail, d.start_time, d.end_time, 
-        t.created_by, t.created_time, t.updated_by, t.updated_time 
+        t.created_by, t.created_time, t.updated_by, t.updated_time,d.input_default1, d.input_default2, d.input_field3
         from opwt_app_task t
         	left join opwt_task_detail d on d.id = t.task_detail_id
         where t.app_id = #{appId} and d.status='A'
