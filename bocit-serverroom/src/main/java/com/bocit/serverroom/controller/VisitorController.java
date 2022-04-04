@@ -4,6 +4,14 @@ import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+
+import com.bocit.common.enums.ConfigKey;
+import com.bocit.framework.web.service.ConfigService;
+import com.bocit.framework.web.service.DictService;
+import com.bocit.system.domain.SysUser;
+import com.bocit.system.service.ISysConfigService;
+import com.bocit.system.service.ISysDictDataService;
+import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -40,7 +48,7 @@ public class VisitorController extends BaseController
 	
 	@Autowired
 	private IVisitorService visitorService;
-	
+
 	@RequiresPermissions("serverroom:visitor:view")
 	@GetMapping()
 	public String visitor()
@@ -85,7 +93,14 @@ public class VisitorController extends BaseController
 		visitor.getParams().put("endTime", 
 				LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
 		visitor.getParams().put("checkinFlag", "1");
-		
+		SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
+		//2022-0329 运维任务清单优化
+		//2022-0404 server room visiting管理
+		//查找当前用户是否具有运维零时角色，角色opwt_temp用户只能查看Katong机房,
+		boolean isOpwtTemp= user.getRoles().stream().filter(o -> o.getRoleKey().equals("opwt_temp")).findAny().isPresent();
+		if(isOpwtTemp)
+			visitor.setLocation("KT");
+
         List<Visitor> list = visitorService.selectVisitorList(visitor);
 		return getDataTable(list);
 	}
