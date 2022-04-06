@@ -1,16 +1,9 @@
 package com.bocit.serverroom.controller;
 
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-
-import com.bocit.common.enums.ConfigKey;
-import com.bocit.framework.web.service.ConfigService;
-import com.bocit.framework.web.service.DictService;
 import com.bocit.system.domain.SysUser;
-import com.bocit.system.service.ISysConfigService;
-import com.bocit.system.service.ISysDictDataService;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,7 +71,7 @@ public class VisitorController extends BaseController
 	{
 		return prefix + "/checkIn";
 	}
-	
+
 	/**
 	 * 查询列表
 	 */
