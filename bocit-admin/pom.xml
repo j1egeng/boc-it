@@ -23,6 +23,7 @@
 	</properties>
 	
 	<profiles>
+        <profile><id>local</id><properties><profile.active>local</profile.active></properties></profile>
 	    <profile>
 	        <id>sit</id>
 	        <activation>

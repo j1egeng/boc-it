@@ -1,0 +1,39 @@
+server:
+  address: 127.0.0.1
+  port: 8082
+bocit:
+  profile: ./.local/files/
+  addressEnabled: false
+logging:
+  config: file:./local/logback.xml
+  level:
+    com.bocit: info
+spring:
+  cloud:
+    discovery:
+      enabled: false
+    nacos:
+      discovery:
+        enabled: false
+  datasource:
+    driverClassName: com.mysql.cj.jdbc.Driver
+    druid:
+      master:
+        driverClassName: com.mysql.cj.jdbc.Driver
+        url: jdbc:mysql://127.0.0.1:13306/bocit_local?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8
+        username: bocit
+        password: ${BOCIT_LOCAL_DB_PASSWORD}
+      initialSize: 1
+      minIdle: 1
+      maxWait: 5000
+      statViewServlet:
+        enabled: false
+  devtools:
+    restart:
+      enabled: false
+pagehelper:
+  helperDialect: mysql
+mybatis:
+  mapperLocations: file:./.local/mapper/**/*Mapper.xml
+interface:
+  url: http://127.0.0.1:1

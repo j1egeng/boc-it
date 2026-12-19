@@ -296,7 +296,7 @@ public class BdapAppController extends BaseController {
             bdapApp.setTask(null);
             bdapAppService.updateBdapApp(bdapApp);
         } else {
-            if (AppActionType.REJECT_INDEX.getCode().equals(action + "")) {
+            if (AppActionType.REJECT_INDEX.getCode().equals(action + "") && !"review".equals(workflowInfo.getStatus())) {
                 bdapApp.setStatus(AppStatus.RESET_INDEX.getCode());
             } else if (AppActionType.RETURN_INDEX.getCode().equals(action + "")) {
                 bdapApp.setStatus(AppStatus.RETURN_INDEX.getCode());
@@ -812,7 +812,9 @@ public class BdapAppController extends BaseController {
         workflowInfoDto.setCheck(AppActionType.REJECT_INDEX.getCode());
         workflowService.completeTask(workflowInfoDto);
         bdapApp.setStatus(AppStatus.CLOSE_INDEX.getCode());
-        bdapAppService.updateBdapApp(bdapApp);
+        bdapApp.setOwner(null);
+        bdapApp.setAssignee(null);
+        bdapApp.setAssignGroup(null);
         bdapApp.setAppUpdatedTime(new Date());
         bdapApp.setAppUpdatedBy(userId);
         bdapApp.setFinishedDep(bdapSysDept.getDeptName());
@@ -824,7 +826,7 @@ public class BdapAppController extends BaseController {
     /**
      * 查看workflow diagram
      */
-    @RequestMapping(value = "/workflow-diagram/{executionId}", method = RequestMethod.GET, produces = MediaType.IMAGE_JPEG_VALUE)
+    @RequestMapping(value = "/workflow-diagram/{executionId}", method = RequestMethod.GET, produces = MediaType.IMAGE_PNG_VALUE)
     public ResponseEntity<byte[]> getWorkflowDiagram(@PathVariable("executionId") String executionId) throws IOException {
         String filePath = FilePathConstants.outputPath + File.separator + executionId + ".png";
         BufferedImage image = ImageIO.read(new File(filePath));
@@ -832,7 +834,7 @@ public class BdapAppController extends BaseController {
         ImageIO.write(image, "png", baos);
         byte[] res = baos.toByteArray();
 
-        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).body(res);
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(res);
     }
 
     /**
