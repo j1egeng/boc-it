@@ -9,6 +9,8 @@ import com.bocit.bdap.entity.dto.WorkflowInfoDto;
 import com.bocit.bdap.service.IBdapCommentService;
 import com.bocit.bdap.service.IBdapWorkflowService;
 import com.bocit.common.core.domain.AjaxResult;
+import com.bocit.common.core.page.PageDomain;
+import com.github.pagehelper.PageHelper;
 import com.bocit.framework.shiro.realm.UserRealm;
 import com.bocit.framework.util.ShiroUtils;
 import com.bocit.system.domain.SysUser;
@@ -128,41 +130,58 @@ public class BdapAppServiceImpl implements IBdapAppService {
         return bdapAppMapper.countAppByDeptStatus(submittedDep, status);
     }
 
-    @Override
-    public List<BdapApp> listAppByAssignee(BdapApp bdapApp) {
-        Set<String> roles = userRealm.geAuthorizationInfo(SecurityUtils.getSubject().getPrincipals());
-        String[] rolesArr = new String[roles.size()];
-        int index = 0;
-        for (String role : roles) {
-            rolesArr[index] = role;
-            index++;
+    private String[] currentRoles() {
+        return userRealm.geAuthorizationInfo(SecurityUtils.getSubject().getPrincipals()).toArray(new String[0]);
+    }
+
+    // PageHelper intercepts the next SELECT, so resolve Shiro roles before starting it.
+    private void startTaskPage(PageDomain page, boolean processed) {
+        if (page.getPageNum() == null || page.getPageSize() == null) {
+            return;
         }
-        return bdapAppMapper.listAppByAssignee(bdapApp.getAssignGroup(), rolesArr);
+        String column = "a.submitted_time";
+        if ("refNo".equals(page.getOrderByColumn())) {
+            column = "a.ref_no";
+        } else if ("params.bizName".equals(page.getOrderByColumn()) || "bizName".equals(page.getOrderByColumn())) {
+            column = "b.biz_name";
+        }
+        String direction = "asc".equalsIgnoreCase(page.getIsAsc()) ? " ASC" : " DESC";
+        String order = column + direction + ", a.id" + direction;
+        // Two approvals of the same application are distinct events.
+        PageHelper.startPage(page.getPageNum(), page.getPageSize(), processed ? order + ", m.id" + direction : order);
     }
 
     @Override
-    public List<BdapApp> listAppByOwner(BdapApp bdapApp) {
-        Set<String> roles = userRealm.geAuthorizationInfo(SecurityUtils.getSubject().getPrincipals());
-        String[] rolesArr = new String[roles.size()];
-        int index = 0;
-        for (String role : roles) {
-            rolesArr[index] = role;
-            index++;
+    public List<BdapApp> listAppByAssignee(PageDomain page) {
+        SysUser user = ShiroUtils.getSysUser();
+        String[] roles = currentRoles();
+        if (roles.length == 0) {
+            return Collections.emptyList();
         }
-        return bdapAppMapper.listAppByOwner(bdapApp.getAssignGroup(), rolesArr);
+        startTaskPage(page, false);
+        return bdapAppMapper.listAppByAssignee(user.getDept().getDeptName(), roles, user.getUserId());
     }
 
     @Override
-    public List<BdapApp> listProcessedApp(BdapApp bdapApp) {
-        Set<String> roles = userRealm.geAuthorizationInfo(SecurityUtils.getSubject().getPrincipals());
-        String[] rolesArr = new String[roles.size()];
-        int index = 0;
-        for (String role : roles) {
-            rolesArr[index] = role;
-            index++;
+    public List<BdapApp> listAppByOwner(PageDomain page) {
+        SysUser user = ShiroUtils.getSysUser();
+        String[] roles = currentRoles();
+        if (roles.length == 0) {
+            return Collections.emptyList();
         }
-        List<BdapApp> apps = bdapAppMapper.listProcessedApp(bdapApp.getAssignGroup(), rolesArr);
-        return apps;
+        startTaskPage(page, false);
+        return bdapAppMapper.listAppByOwner(user.getDept().getDeptName(), roles);
+    }
+
+    @Override
+    public List<BdapApp> listProcessedApp(PageDomain page) {
+        SysUser user = ShiroUtils.getSysUser();
+        String[] roles = currentRoles();
+        if (roles.length == 0) {
+            return Collections.emptyList();
+        }
+        startTaskPage(page, true);
+        return bdapAppMapper.listProcessedApp(user.getDept().getDeptName(), roles);
     }
 
     @Override

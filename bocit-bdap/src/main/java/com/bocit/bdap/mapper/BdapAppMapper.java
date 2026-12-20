@@ -85,7 +85,9 @@ public interface BdapAppMapper {
 
     public BdapApp selectBdapAppByInstanceId(String id);
 
-    public List<BdapApp> listAppByAssignee(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles);
+    public List<BdapApp> listAppByAssignee(@Param("assignGroup") String assignGroup,
+                                           @Param("roles") String[] roles,
+                                           @Param("viewerId") Long viewerId);
 
     public List<BdapApp> listAppByOwner(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles);
 

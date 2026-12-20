@@ -11,7 +11,7 @@ import java.io.OutputStream;
 import java.net.URISyntaxException;
 import java.util.*;
 import java.util.Map.Entry;
-import java.util.stream.Collectors;
+import com.bocit.common.core.page.TableSupport;
 
 import javax.imageio.ImageIO;
 import javax.servlet.ServletException;
@@ -29,7 +29,6 @@ import com.bocit.bdap.entity.vo.BdapCommentVo;
 import com.bocit.bdap.entity.vo.BdapFormQnAnsVo;
 import com.bocit.bdap.service.*;
 import com.bocit.bdap.util.DateConventionUtil;
-import com.bocit.framework.shiro.realm.UserRealm;
 import com.bocit.system.domain.SysRole;
 import com.bocit.system.domain.SysUser;
 import com.bocit.system.service.ISysRoleService;
@@ -107,8 +106,6 @@ public class BdapAppController extends BaseController {
     @Autowired
     private IBdapAttachmentService bdapAttachmentService;
 
-    @Autowired
-    private UserRealm userRealm;
 
     @Autowired
     private IBdapCommentService bdapCommentService;
@@ -148,14 +145,8 @@ public class BdapAppController extends BaseController {
 
     @RequestMapping("/listPending")
     @ResponseBody
-    public TableDataInfo listPending(BdapApp bdapApp, String bizName) {
-        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        startPage();
-        bdapApp.setAssignGroup(user.getDept().getDeptName());
-        List<BdapApp> bdapApps = bdapAppService.listAppByAssignee(bdapApp);
-        //过滤掉由自己创建的App，不可以又是创建人又是处理人
-        List<BdapApp> bdapAppList = bdapApps.stream().filter(u -> !u.getAppCreatedBy().equals(user.getUserId())).collect(Collectors.toList());
-        return getDataTable(bdapAppList);
+    public TableDataInfo listPending() {
+        return getDataTable(bdapAppService.listAppByAssignee(TableSupport.buildPageRequest()));
     }
 
     @RequiresPermissions("bdap:bdapApp:view")
@@ -181,12 +172,8 @@ public class BdapAppController extends BaseController {
 
     @RequestMapping("/listProcessing")
     @ResponseBody
-    public TableDataInfo listProcessing(BdapApp bdapApp, String bizName) {
-        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        startPage();
-        bdapApp.setAssignGroup(user.getDept().getDeptName());
-        List<BdapApp> bdapApps = bdapAppService.listAppByOwner(bdapApp);
-        return getDataTable(bdapApps);
+    public TableDataInfo listProcessing() {
+        return getDataTable(bdapAppService.listAppByOwner(TableSupport.buildPageRequest()));
     }
 
 
@@ -199,18 +186,8 @@ public class BdapAppController extends BaseController {
 
     @RequestMapping("/listProcessed")
     @ResponseBody
-    public TableDataInfo listProcessed(BdapApp bdapApp, String bizName) {
-        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        bdapApp.setAssignGroup(user.getDept().getDeptName());
-        startPage();
-        List<BdapApp> apps = bdapAppService.listProcessedApp(bdapApp);
-        for (BdapApp app : apps) {
-            SysUser checker = userService.selectUserById((Long) app.getParams().get("checker"));
-            Map<String, Object> params = app.getParams();
-            params.put("checker",checker.getUserName());
-            app.setParams(params);
-        }
-        return getDataTable(apps);
+    public TableDataInfo listProcessed() {
+        return getDataTable(bdapAppService.listProcessedApp(TableSupport.buildPageRequest()));
     }
 
 

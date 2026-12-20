@@ -20,7 +20,7 @@ spring:
     druid:
       master:
         driverClassName: com.mysql.cj.jdbc.Driver
-        url: jdbc:mysql://127.0.0.1:13306/bocit_local?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8
+        url: jdbc:mysql://127.0.0.1:${BOCIT_DB_PORT:13306}/bocit_local?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8
         username: bocit
         password: ${BOCIT_LOCAL_DB_PASSWORD}
       initialSize: 1

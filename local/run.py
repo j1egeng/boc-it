@@ -7,7 +7,8 @@ os.chdir(ROOT)
 DATA = ROOT / '.local'
 DATA.mkdir(exist_ok=True)
 URL = 'http://127.0.0.1:8082/it/login'
-DBPORT = 13306
+PORT_FILE = DATA/'mysql.port'
+DBPORT = int(PORT_FILE.read_text()) if PORT_FILE.exists() else 13306
 
 def listening(port):
     with socket.socket() as s:
@@ -21,7 +22,7 @@ def launch(name, args, env=None):
     return p
 
 def sql(query, database=None):
-    cmd = ['mysql','--no-defaults','-h127.0.0.1','-P13306',
+    cmd = ['mysql','--no-defaults','-h127.0.0.1',f'-P{DBPORT}',
            '-uroot','--default-character-set=utf8mb4','-BN']
     if database:
         cmd.append(database)
@@ -31,7 +32,18 @@ def sql(query, database=None):
         raise RuntimeError(result.stderr.decode('utf8','replace')[:500])
     return result.stdout.decode().strip()
 
-def database():
+def database(*, benchmark=False):
+    global DBPORT
+    # Windows can reserve 13306 after a restart. Keep all local clients on the same port.
+    if not listening(DBPORT):
+        with socket.socket() as probe:
+            try:
+                probe.bind(('127.0.0.1', DBPORT))
+            except OSError:
+                probe.bind(('127.0.0.1', 0))
+                DBPORT = probe.getsockname()[1]
+        PORT_FILE.write_text(str(DBPORT))
+    print('Local MySQL port:', DBPORT)
     base = Path(shutil.which('mysqld')).parent.parent
     # MySQL 8 on Windows can truncate non-ASCII datadir names.
     import _winapi
@@ -43,8 +55,10 @@ def database():
     db = link/'mysql'
     cmd = [str(base/'bin/mysqld.exe'),'--no-defaults','--console',
            '--basedir='+str(base),'--datadir='+str(db),'--mysqlx=OFF',
-           '--bind-address=127.0.0.1','--port=13306','--skip-log-bin',
+           '--bind-address=127.0.0.1',f'--port={DBPORT}','--skip-log-bin',
            '--secure-file-priv=NULL','--innodb-buffer-pool-size=64M']
+    if benchmark:
+        cmd.append('--performance-schema-max-sql-text-length=4096')
     init = link/'first.sql'
     if not listening(DBPORT):
         if not db.exists():
@@ -63,7 +77,7 @@ def database():
                 break
             time.sleep(.25)
     if Path(sql('SELECT @@datadir')).resolve() != db.resolve():
-        raise RuntimeError('Port 13306 is in use by a different MySQL instance.')
+        raise RuntimeError(f'Port {DBPORT} is in use by a different MySQL instance.')
     init.unlink(missing_ok=True)
     if not sql("SHOW DATABASES LIKE 'bocit_local'"):
         print("Installing the local demo database...")
@@ -76,10 +90,18 @@ def database():
     if not (DATA/'ready').exists():
         raise RuntimeError('Incomplete database setup. Existing data was preserved.')
 
-def mappers():
+def ensure_task_indexes(db):
+    for statement in Path('local/task_indexes.sql').read_text(encoding='utf8').splitlines():
+        if not statement.startswith('CREATE INDEX '):
+            continue
+        _, _, index, _, table, *_ = statement.split()
+        if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
+            sql(statement, db)
+
+def mappers(destination=DATA/'mapper', source=ROOT):
     # Adapt only generated local copies. Production SQL Server mappers stay intact.
-    for path in ROOT.glob('bocit-*/src/main/resources/mapper/**/*Mapper.xml'):
-        out = DATA/'mapper'/path.parent.name/path.name
+    for path in source.glob('bocit-*/src/main/resources/mapper/**/*Mapper.xml'):
+        out = destination/path.parent.name/path.name
         out.parent.mkdir(parents=True,exist_ok=True)
         s = path.read_text(encoding='utf-8-sig')
         s = re.sub(r'GETDATE\(\)', 'NOW()', s, flags=re.I)
@@ -102,7 +124,7 @@ def workflow(jar):
         "GRANT ALL ON bocit_workflow.* TO 'bocit_engine'@'localhost';")
     token = secrets.token_hex(32)
     proc = launch('engine',['java','-Xmx384m','-Dfile.encoding=UTF-8','-Djava.awt.headless=true',
-                            '-jar',str(jar)],dict(os.environ,BOCIT_ENGINE_PASSWORD=key.read_text(),
+                            '-jar',str(jar)],dict(os.environ,BOCIT_DB_PORT=str(DBPORT),BOCIT_ENGINE_PASSWORD=key.read_text(),
                                                    BOCIT_WORKFLOW_TOKEN=token))
     for _ in range(100):
         if proc.poll() is not None:
@@ -129,13 +151,14 @@ def start():
     if not jar.exists() or '--build' in sys.argv:
         sp.run([shutil.which('mvn.cmd'),'-B','-ntp','-f','boc-core-workflow/pom.xml','clean','package'],check=True)
     database()
+    ensure_task_indexes('bocit_local')
     mappers()
     token = workflow(jar)
     args = ['java','-Xmx512m','-Dfile.encoding=UTF-8','-Dspring.profiles.active=local']
     for name in ['workflowPath','outputPath','attachmentPath']:
         (DATA/name).mkdir(exist_ok=True)
         args.append('-Dbocit.'+name+'=.local/'+name)
-    proc = launch('app',args+['-jar',str(wars[-1])],dict(os.environ,BOCIT_LOCAL_DB_PASSWORD=(DATA/'app.key').read_text(),
+    proc = launch('app',args+['-jar',str(wars[-1])],dict(os.environ,BOCIT_DB_PORT=str(DBPORT),BOCIT_LOCAL_DB_PASSWORD=(DATA/'app.key').read_text(),
                                                          BOCIT_WORKFLOW_TOKEN=token))
     for _ in range(120):
         if proc.poll() is not None:

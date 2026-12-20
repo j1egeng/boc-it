@@ -57,7 +57,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select a.id, a.version, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
         a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep,a.task,
         a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
-        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.created_time as comment_created_time, m.created_by as checker, m.action_type as action_type,
+        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type,
         m.assign_group as checker_dept,
         u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
         from bdap_app a
@@ -66,7 +66,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         	left join sys_user s on s.user_id = a.assignee_id
         	left join sys_dept d on d.dept_id = u.dept_id
         	left join sys_dept f on f.dept_id = s.dept_id
-            left join bdap_comment m on a.id=m.app_id
+            inner join bdap_comment m on a.id=m.app_id
+            left join sys_user reviewer on reviewer.user_id=m.created_by
     </sql>
     <select id="selectBdapAppList" parameterType="BdapApp" resultMap="BdapAppResult">
         <include refid="selectBdapAppVo"/>
@@ -202,21 +203,40 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
 
-    <select id="listProcessedApp" parameterType = "String" resultMap="BdapAppResult">
-        <include refid="selectBdapAppVo3"/>
+    <sql id="processedFilter">
          where m.assign_group=#{assignGroup} and m.action_event='check' and m.assignee in
             <foreach item="role" collection="roles" open="(" separator="," close=")">
                 #{role}
             </foreach>
+    </sql>
+
+    <!-- PageHelper manual counts: do not load the display-only joins. -->
+    <select id="listProcessedApp_COUNT" resultType="long">
+        select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id
+        <include refid="processedFilter"/>
     </select>
 
+    <select id="listProcessedApp" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo3"/>
+        <include refid="processedFilter"/>
+    </select>
 
-    <select id="listAppByAssignee" parameterType = "BdapApp" resultMap="BdapAppResult">
-        <include refid="selectBdapAppVo"/>
-        where a.assign_group=#{assignGroup} and a.owner is null and a.assignee in
+    <sql id="pendingFilter">
+        where a.assign_group=#{assignGroup} and a.owner is null
+          and a.app_created_by &lt;&gt; #{viewerId} and a.assignee in
         <foreach item="role" collection="roles" open="(" separator="," close=")">
             #{role}
         </foreach>
+    </sql>
+
+    <select id="listAppByAssignee_COUNT" resultType="long">
+        select count(*) from bdap_app a
+        <include refid="pendingFilter"/>
+    </select>
+
+    <select id="listAppByAssignee" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        <include refid="pendingFilter"/>
     </select>
 
 

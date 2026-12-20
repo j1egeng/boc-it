@@ -3,6 +3,7 @@ package com.bocit.bdap.service;
 import java.util.List;
 
 import com.bocit.common.core.domain.AjaxResult;
+import com.bocit.common.core.page.PageDomain;
 import org.apache.ibatis.annotations.Param;
 
 import com.bocit.bdap.domain.BdapApp;
@@ -74,11 +75,11 @@ public interface IBdapAppService {
 
     public Integer countAppByDeptStatus(@Param("submittedDep") Long submittedDep, @Param("status") String status);
 
-    public List<BdapApp> listAppByAssignee(BdapApp bdapApp);
+    public List<BdapApp> listAppByAssignee(PageDomain page);
 
-    public List<BdapApp> listAppByOwner(BdapApp bdapApp);
+    public List<BdapApp> listAppByOwner(PageDomain page);
 
-    public List<BdapApp> listProcessedApp(BdapApp bdapApp);
+    public List<BdapApp> listProcessedApp(PageDomain page);
 
     public AjaxResult processAppByIds(String ids, String actionStatus);
 

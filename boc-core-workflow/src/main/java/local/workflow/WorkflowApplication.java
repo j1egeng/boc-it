@@ -14,10 +14,11 @@ public class WorkflowApplication {
     }
 
     @Bean(destroyMethod = "close")
-    ProcessEngine engine(@Value("${BOCIT_ENGINE_PASSWORD}") String password) {
+    ProcessEngine engine(@Value("${BOCIT_ENGINE_PASSWORD}") String password,
+                         @Value("${BOCIT_DB_PORT:13306}") int port) {
         return ProcessEngineConfiguration.createStandaloneProcessEngineConfiguration()
             .setJdbcDriver("com.mysql.cj.jdbc.Driver")
-            .setJdbcUrl("jdbc:mysql://127.0.0.1:13306/bocit_workflow?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&nullCatalogMeansCurrent=true")
+            .setJdbcUrl("jdbc:mysql://127.0.0.1:" + port + "/bocit_workflow?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&nullCatalogMeansCurrent=true")
             .setJdbcUsername("bocit_engine").setJdbcPassword(password)
             .setDatabaseSchemaUpdate("true").setHistory("audit")
             .setAsyncExecutorActivate(false).buildProcessEngine();

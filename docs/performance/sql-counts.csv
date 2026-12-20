@@ -1,0 +1,17 @@
+﻿phase,apps,kind,pageSize,returned,total,selects,rowsExamined
+before,10000,Pending,20,16,16,2,29023
+before,10000,Pending,50,40,40,2,29053
+before,10000,Processed,20,20,1000,22,43063
+before,10000,Processed,50,50,1000,52,43153
+before,100000,Pending,20,16,16,2,290023
+before,100000,Pending,50,40,40,2,290053
+before,100000,Processed,20,20,10000,22,430063
+before,100000,Processed,50,50,10000,52,430153
+after,10000,Pending,20,20,800,2,5023
+after,10000,Pending,50,50,800,2,5053
+after,10000,Processed,20,20,1000,2,9023
+after,10000,Processed,50,50,1000,2,9053
+after,100000,Pending,20,20,8000,2,50023
+after,100000,Pending,50,50,8000,2,50053
+after,100000,Processed,20,20,10000,2,90023
+after,100000,Processed,50,50,10000,2,90053
