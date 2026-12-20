@@ -46,7 +46,8 @@
 <div th:include="include::footer"></div>
 <script th:src="@{/js/formRenderer.js}"></script>
 <th:block th:include="include :: select2-js" />
-<script type="text/javascript" th:inline="javascript">
+<script th:src="@{/js/approval.js}"></script>
+  <script type="text/javascript" th:inline="javascript">
   var formId = [[${ formId }]];
   var username = [[${ username }]];
   var userDept = [[${ userDept }]];
@@ -89,11 +90,7 @@
 
         $.modal.confirm("Are you sure to submit this application?",function() {
           if ($("#form-bdapForm-submit").valid() && checkOption) {
-            $.operate.submitApp(ctx + "bdap/bdapApp/add", $('#form-bdapApp-add').serialize(), function (appId) {
-              var bdapForm = $("#form-bdapForm-submit")[0];
-              var formData = new FormData(bdapForm);
-              $.operate.saveFormQnAns(ctx + "bdap/bdapApp/save-qn-ans/" + appId + "/" + formId, formData);
-            });
+            approval.application("add", {formId: formId, bizId: $("#bizId").val()});
           }
         });
       });

@@ -1,0 +1,51 @@
+python -X utf8 local/verify_workflow.py
+Application 40 status r role developer
+Application 40 status c role None
+Action history: ['0', '1', '3', '2']
+Application 41 status x role None
+Application 42 status p role opwt_maker
+Application 42 status rt role developer
+Application 42 status p role opwt_maker
+Application 42 status c role None
+Action history: ['0', '2', '6', '3', '5']
+Application 43 status r role developer
+Application 43 status p role checker
+Application 43 status p role lead
+Application 43 status c role None
+Action history: ['0', '1', '3', '2', '1', '2', '2', '5']
+PASS
+
+python -X utf8 local/verify_approval.py
+PASS role/department/applicant, release and reclaim, close and resubmit permissions
+#45 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#46 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#47 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#48 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#49 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#50 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#51 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#52 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#53 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#54 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+Action history: ['0', '2', '1', '2', '2', '5']
+PASS repeated lead node, different keys racing to approve, engine and comments
+PASS batch ownership and duplicate approval
+PASS
+
+python -X utf8 local/trace_workflow.py 55
+Application 55 | it-OPERATION-PLUS | instance 13096 | status c
+Engine tasks (role, state)
+  1. usertask1 developer ended
+  2. usertask2 lead ended
+  3. usertask3 checker ended
+  4. usertask2 lead ended
+  5. usertask3 checker ended
+  6. opwttask opwt_maker ended
+Application events (actor, action)
+  1. admin submit
+  2. lead approve
+  3. reviewer reject
+  4. lead approve
+  5. reviewer approve
+  6. operator finish
+Current task matches the application.

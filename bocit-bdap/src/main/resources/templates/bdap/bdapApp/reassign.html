@@ -18,9 +18,9 @@
       <div class="form-group">
         <label class="col-sm-4 control-label"><span class="text-danger">*</span>科创部经办人：</label>
         <div class="col-sm-5">
-          <select id="contactedWith" name="contactedWith" class="form-control select2-hidden-accessible" required>
+          <select id="contactedWith" name="targetId" class="form-control select2-hidden-accessible" required>
 
-            <option th:each="user:${contactedWithUserList}" th:value="${user.userName}" th:text="${user.userName}" th:disabled="${user.status == '1'}"></option>
+            <option th:each="user:${contactedWithUserList}" th:value="${user.userId}" th:text="${user.userName}" th:disabled="${user.status == '1'}"></option>
           </select>
         </div>
       </div>
@@ -29,11 +29,12 @@
   </div>
   <div th:include="include::footer"></div>
   <th:block th:include="include :: select2-js" />
+  <script th:src="@{/js/approval.js}"></script>
   <script type="text/javascript" th:inline="javascript">
 		var prefix = ctx + "bdap/bdapApp";
     $("#form-bdapApp-add").validate({
 			rules:{
-				contactedWith:{
+				targetId:{
 					required:true,
 				},
 			},
@@ -42,7 +43,9 @@
 		
 		function submitHandler() {
 	        if ($.validate.form()) {
-	            $.operate.save(prefix + "/reassign", $('#form-bdapApp-add').serialize());
+	            approval.submit("reassign", {appId: [[${appId}]], targetId: $("#contactedWith").val(),
+                    taskId: [[${snapshot.taskId}]], version: [[${snapshot.version}]],
+                    requestId: approval.operation("transfer")}, $.operate.successCallback);
 	        }
 	    }
 

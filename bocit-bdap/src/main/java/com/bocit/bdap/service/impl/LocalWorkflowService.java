@@ -50,6 +50,7 @@ public class LocalWorkflowService extends BdapWorkflowServiceImpl {
         body.put("roles", user.getRoles().stream().map(r -> r.getRoleKey()).collect(Collectors.toList()));
         body.put("deploymentId", request.getDeploymentId());
         body.put("executionId", request.getExecutionId());
+        body.put("taskId", request.getTaskId());
         body.put("check", request.getCheck());
         Reply reply = http.postForObject("http://127.0.0.1:18083/boc-core/workflow/" + action,
             new HttpEntity<>(body, headers), Reply.class);

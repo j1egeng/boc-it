@@ -2,7 +2,6 @@ package com.bocit.bdap.service;
 
 import java.util.List;
 
-import com.bocit.common.core.domain.AjaxResult;
 import com.bocit.common.core.page.PageDomain;
 import org.apache.ibatis.annotations.Param;
 
@@ -42,14 +41,6 @@ public interface IBdapAppService {
     public int insertBdapApp(BdapApp bdapApp);
 
     /**
-     * 修改
-     *
-     * @param bdapApp 信息
-     * @return 结果
-     */
-    public int updateBdapApp(BdapApp bdapApp);
-
-    /**
      * 删除信息
      *
      * @param ids 需要删除的数据ID
@@ -81,7 +72,6 @@ public interface IBdapAppService {
 
     public List<BdapApp> listProcessedApp(PageDomain page);
 
-    public AjaxResult processAppByIds(String ids, String actionStatus);
 
     public String getRefNo();
 

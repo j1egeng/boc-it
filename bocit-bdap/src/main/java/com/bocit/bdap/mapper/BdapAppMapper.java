@@ -38,13 +38,16 @@ public interface BdapAppMapper {
      */
     public int insertBdapApp(BdapApp bdapApp);
 
-    /**
-     * 修改
-     *
-     * @param bdapApp 信息
-     * @return 结果
-     */
-    public int updateBdapApp(BdapApp bdapApp);
+    int reserveTask(BdapApp app);
+    int saveTask(BdapApp app);
+    void beginOperation(@Param("requestId") String requestId, @Param("actor") Long actor,
+                        @Param("fingerprint") String fingerprint, @Param("action") String action,
+                        @Param("taskId") String taskId, @Param("version") Integer version);
+    String operationFingerprint(String requestId);
+    Integer operationResult(String requestId);
+    int finishOperation(@Param("requestId") String requestId, @Param("appId") Integer appId);
+    int hasHistory(@Param("appId") Integer appId, @Param("dept") String dept,
+                   @Param("roles") List<String> roles);
 
     /**
      * 删除
@@ -89,7 +92,8 @@ public interface BdapAppMapper {
                                            @Param("roles") String[] roles,
                                            @Param("viewerId") Long viewerId);
 
-    public List<BdapApp> listAppByOwner(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles);
+    public List<BdapApp> listAppByOwner(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles,
+                                        @Param("viewerId") Long viewerId);
 
     public List<BdapApp> listProcessedApp(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles);
 

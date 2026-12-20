@@ -24,6 +24,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="assignee"    column="assignee"    />
         <result property="assignGroup"    column="assign_group"    />
         <result property="owner"    column="owner"    />
+        <result property="taskId" column="task_id" />
+        <result property="ownerId" column="owner_id" />
         <result property="task"    column="task"    />
         <result property="contactedWith"    column="contacted_with"    />
         <result property="params.bizName"    column="biz_name"    />
@@ -39,7 +41,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 	
 	<sql id="selectBdapAppVo">
-        select a.id, a.version, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
+        select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
         a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task,
         a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
         b.biz_name as biz_name, b.form_id, b.wf_model_id, 
@@ -54,7 +56,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </sql>
 
     <sql id="selectBdapAppVo3">
-        select a.id, a.version, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
+        select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
         a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep,a.task,
         a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
         b.biz_name as biz_name, b.form_id, b.wf_model_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type,
@@ -130,6 +132,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="contactedWith != null  ">contacted_with,</if>
             assignee,
             assign_group,
+            task_id,
             task,
             owner
 
@@ -154,37 +157,53 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="contactedWith != null  ">#{contactedWith},</if>
             #{assignee},
             #{assignGroup},
+            #{taskId},
             #{task},
             #{owner}
         </trim>
     </insert>
 
-    <update id="updateBdapApp" parameterType="BdapApp">
-        update bdap_app
-        <trim prefix="SET" suffixOverrides=",">
-            <if test="version != null  ">version = #{version},</if>
-            <if test="bizId != null  ">biz_id = #{bizId},</if>
-            <if test="workflowId != null  ">workflow_id = #{workflowId},</if>
-            <if test="executionId != null  ">execution_id = #{executionId},</if>
-            <if test="refNo != null  and refNo != ''  ">ref_no = #{refNo},</if>
-            <if test="assigneeId != null  ">assignee_id = #{assigneeId},</if>
-            <if test="status != null  and status != ''  ">status = #{status},</if>
-            <if test="submittedTime != null  ">submitted_time = #{submittedTime},</if>
-            <if test="submittedDep != null  and submittedDep != ''  ">submitted_dep = #{submittedDep},</if>
-            <if test="finishedTime != null  ">finished_time = #{finishedTime},</if>
-            <if test="finishedDep != null  and finishedDep != ''  ">finished_dep = #{finishedDep},</if>
-            <if test="appCreatedBy != null  ">app_created_by = #{appCreatedBy},</if>
-            <if test="appCreatedTime != null  ">app_created_time = #{appCreatedTime},</if>
-            <if test="appUpdatedBy != null  ">app_updated_by = #{appUpdatedBy},</if>
-            <if test="appUpdatedTime != null  ">app_updated_time = #{appUpdatedTime},</if>
-            <if test="contactedWith != null  ">contacted_with = #{contactedWith},</if>
-            assignee = #{assignee},
-            assign_group = #{assignGroup},
-            task = #{task},
-            owner = #{owner}
-        </trim>
-        where id = #{id}
+    <!-- Acquire the write lock before calling Activiti. A stale writer affects zero rows. -->
+    <update id="reserveTask">
+        update bdap_app set version=version+1
+        where id=#{id} and version=#{version} and task_id=#{taskId} and status=#{status}
+          and task=#{task} and execution_id=#{executionId} and app_created_by=#{appCreatedBy}
+          and assign_group=#{assignGroup} and assignee=#{assignee}
+        <choose>
+            <when test="ownerId != null">and owner_id=#{ownerId}</when>
+            <otherwise>and owner_id is null and owner is null</otherwise>
+        </choose>
     </update>
+
+    <update id="saveTask">
+        update bdap_app set status=#{status}, owner_id=#{ownerId}, owner=#{owner},
+          assignee=#{assignee}, assign_group=#{assignGroup}, task=#{task}, task_id=#{taskId},
+          contacted_with=#{contactedWith}, finished_time=#{finishedTime}, finished_dep=#{finishedDep},
+          app_updated_by=#{appUpdatedBy}, app_updated_time=#{appUpdatedTime}
+        where id=#{id} and version=#{version}
+    </update>
+
+    <!-- Concurrent retries wait for the original transaction to commit or roll back. -->
+    <insert id="beginOperation">
+        insert into bdap_operation(request_id,actor_id,fingerprint,action,task_id,expected_version)
+        values(#{requestId},#{actor},#{fingerprint},#{action},#{taskId},#{version})
+        on duplicate key update request_id=request_id
+    </insert>
+    <!-- Current reads see the winning commit even if an earlier role lookup opened a repeatable-read snapshot. -->
+    <select id="operationFingerprint" resultType="string">
+        select fingerprint from bdap_operation where request_id=#{requestId} for update
+    </select>
+    <select id="operationResult" resultType="int">
+        select app_id from bdap_operation where request_id=#{requestId} for update
+    </select>
+    <update id="finishOperation">
+        update bdap_operation set app_id=#{appId} where request_id=#{requestId} and app_id is null
+    </update>
+    <select id="hasHistory" resultType="int">
+        select count(*) from bdap_comment where app_id=#{appId} and assign_group=#{dept}
+          and action_event in ('check','operate','reassign') and assignee in
+        <foreach item="role" collection="roles" open="(" separator="," close=")">#{role}</foreach>
+    </select>
 
 	<delete id="deleteBdapAppById" parameterType="Integer">
         delete from bdap_app where id = #{id}
@@ -222,7 +241,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <sql id="pendingFilter">
-        where a.assign_group=#{assignGroup} and a.owner is null
+        where a.assign_group=#{assignGroup} and a.owner is null and a.status='p'
           and a.app_created_by &lt;&gt; #{viewerId} and a.assignee in
         <foreach item="role" collection="roles" open="(" separator="," close=")">
             #{role}
@@ -242,7 +261,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="listAppByOwner" parameterType = "BdapApp" resultMap="BdapAppResult">
         <include refid="selectBdapAppVo"/>
-        where a.assign_group=#{assignGroup} and a.owner is not null and a.assignee in
+        where a.assign_group=#{assignGroup} and a.owner_id=#{viewerId} and a.status='p' and a.assignee in
         <foreach item="role" collection="roles" open="(" separator="," close=")">
             #{role}
         </foreach>

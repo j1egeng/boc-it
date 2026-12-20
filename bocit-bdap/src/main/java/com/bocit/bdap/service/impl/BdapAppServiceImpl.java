@@ -2,20 +2,12 @@ package com.bocit.bdap.service.impl;
 
 import java.util.*;
 
-import com.bocit.bdap.Enums.AppStatus;
 import com.bocit.bdap.constants.AppConstants;
-import com.bocit.bdap.domain.BdapComment;
-import com.bocit.bdap.entity.dto.WorkflowInfoDto;
-import com.bocit.bdap.service.IBdapCommentService;
-import com.bocit.bdap.service.IBdapWorkflowService;
-import com.bocit.common.core.domain.AjaxResult;
 import com.bocit.common.core.page.PageDomain;
 import com.github.pagehelper.PageHelper;
 import com.bocit.framework.shiro.realm.UserRealm;
 import com.bocit.framework.util.ShiroUtils;
 import com.bocit.system.domain.SysUser;
-import com.bocit.system.service.ISysUserService;
-import org.apache.ibatis.annotations.Param;
 import org.apache.shiro.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -24,7 +16,6 @@ import com.bocit.bdap.domain.BdapApp;
 import com.bocit.bdap.mapper.BdapAppMapper;
 import com.bocit.bdap.service.IBdapAppService;
 import com.bocit.common.core.text.Convert;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 服务层实现
@@ -38,20 +29,8 @@ public class BdapAppServiceImpl implements IBdapAppService {
     private BdapAppMapper bdapAppMapper;
 
     @Autowired
-    private IBdapCommentService bdapCommentService;
-
-    @Autowired
-    private IBdapWorkflowService workflowService;
-
-    @Autowired
-    private IBdapAppService bdapAppService;
-
-    @Autowired
     private UserRealm userRealm;
 
-
-    @Autowired
-    private ISysUserService userService;
 
     /**
      * 查询信息
@@ -90,17 +69,6 @@ public class BdapAppServiceImpl implements IBdapAppService {
     @Override
     public int insertBdapApp(BdapApp bdapApp) {
         return bdapAppMapper.insertBdapApp(bdapApp);
-    }
-
-    /**
-     * 修改
-     *
-     * @param bdapApp 信息
-     * @return 结果
-     */
-    @Override
-    public int updateBdapApp(BdapApp bdapApp) {
-        return bdapAppMapper.updateBdapApp(bdapApp);
     }
 
     /**
@@ -170,7 +138,7 @@ public class BdapAppServiceImpl implements IBdapAppService {
             return Collections.emptyList();
         }
         startTaskPage(page, false);
-        return bdapAppMapper.listAppByOwner(user.getDept().getDeptName(), roles);
+        return bdapAppMapper.listAppByOwner(user.getDept().getDeptName(), roles, user.getUserId());
     }
 
     @Override
@@ -183,72 +151,6 @@ public class BdapAppServiceImpl implements IBdapAppService {
         startTaskPage(page, true);
         return bdapAppMapper.listProcessedApp(user.getDept().getDeptName(), roles);
     }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public AjaxResult processAppByIds(String ids, String actionStatus) {
-        Integer[] apps = Convert.toIntArray(ids);
-        int len = apps.length;
-        int count = 0;
-        try {
-            for (Integer id : apps) {
-                SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-                Long userId = ShiroUtils.getUserId();
-                BdapComment bdapComment = new BdapComment();
-                bdapComment.setAppId(id);
-                bdapComment.setVersion(1);
-                bdapComment.setCreatedBy(userId);
-//		bdapComment.setRemarks(remark);
-                bdapComment.setCreatedTime(new Date());
-                bdapComment.setActionEvent(AppConstants.CHECK);
-                bdapComment.setActionType(actionStatus);
-                BdapApp bdapApp = bdapAppService.selectBdapAppById(id);
-                String executionId = bdapApp.getExecutionId();
-                WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
-                workflowInfoDto.setExecutionId(executionId);
-                workflowInfoDto.setCheck(actionStatus);
-                workflowService.completeTask(workflowInfoDto);
-                WorkflowInfoDto workflowInfo = workflowService.searchInstanceStatus(workflowInfoDto);
-                bdapComment.setAssignee(bdapApp.getAssignee());
-                bdapComment.setAssignGroup(bdapApp.getAssignGroup());
-                bdapCommentService.insertBdapComment(bdapComment);
-                if (workflowInfo.isCompleted()) {
-                    bdapApp.setStatus(AppStatus.COMPLETE_INDEX.getCode());
-                    bdapApp.setFinishedTime(new Date());
-                    bdapApp.setAppUpdatedTime(new Date());
-                    bdapApp.setFinishedDep(bdapApp.getAssignGroup());
-                    bdapApp.setAssignee(null);
-                    bdapApp.setAssignGroup(null);
-                    bdapApp.setOwner(null);
-                    bdapApp.setTask(null);
-                    bdapAppService.updateBdapApp(bdapApp);
-                } else {
-                    String assignee = workflowInfo.getAssignee();
-                    String assignGroup = workflowInfo.getAssignGroup();
-                    bdapApp.setAssignee(assignee);
-                    bdapApp.setAssignGroup(assignGroup);
-                    bdapApp.setAppUpdatedTime(new Date());
-                    bdapApp.setTask(workflowInfo.getTask());
-                    if (!"".equals(bdapApp.getContactedWith()) && AppConstants.DEVELOPER.equals(assignee) && AppConstants.ITD.equals(assignGroup)) {
-                        bdapApp.setOwner(bdapApp.getContactedWith());
-                    } else {
-                        bdapApp.setOwner(null);
-                    }
-                    bdapAppService.updateBdapApp(bdapApp);
-                }
-                count++;
-
-            }
-        } catch (Exception e) {
-        }
-        if (count == len) {
-            return new AjaxResult(AjaxResult.Type.SUCCESS, "Successful");
-        } else {
-            return new AjaxResult(AjaxResult.Type.ERROR, "Failed");
-        }
-
-    }
-
 
     @Override
     public synchronized String getRefNo() {

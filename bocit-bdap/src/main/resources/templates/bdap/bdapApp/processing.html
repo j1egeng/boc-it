@@ -31,8 +31,8 @@
         </div>
         <div class="btn-group-sm" id="toolbar" role="group">
 
-            <a class="btn btn-primary btn-del disabled" onclick="$.operate.processAllApp('approve', '2')">
-                <i class="fa fa-edit"></i> 一键通过
+            <a class="btn btn-primary btn-del disabled" onclick="approval.batch('processAll')">
+                <i class="fa fa-edit"></i> 批量通过
             </a>
         </div>
         <div class="col-sm-12 select-table table-striped">
@@ -41,7 +41,8 @@
     </div>
 </div>
 <div th:include="include :: footer"></div>
-<script th:inline="javascript">
+<script th:src="@{/js/approval.js}"></script>
+    <script th:inline="javascript">
     var editFlag = [[${@permission.hasPermi('bdap:bdapBusiness:edit')}]];
     var removeFlag = [[${@permission.hasPermi('bdap:bdapBusiness:remove')}]];
     var reAssignFlag = [[${reAssignFlag}]];
@@ -53,10 +54,8 @@
             createUrl: prefix + "/add",
             processUrl: prefix + "/process",
             quickViewUrl: prefix + "/quick-view/{id}",
-            processAllUrl: prefix + "/processAll",
             detailViewUrl: prefix + "/detail-view/{id}",
             detailUrl: prefix + "/detail/{id}",
-            releaselUrl: prefix + "/release/{id}",
             reAssignUrl: prefix + "/reassign/{id}",
             modalName: "",
             sortName: 'submittedTime',
@@ -113,15 +112,15 @@
                     align: 'center',
                     formatter: function (value, row, index) {
                         var actions = [];
-                        var userName = [[${userName}]];
+                        var userId = [[${userId}]];
                         actions.push('<a class="btn btn-primary btn-xs" href="#" onclick="$.operate.quickView(\'' + row.id + '\')"><i class="fa fa-search"></i>查看</a> ');
-                        if (row.owner == userName) {
+                        if (row.ownerId == userId) {
                             if (reAssignFlag === true) {
                                 actions.push('<a class="btn btn-success btn-xs" href="#" onclick="$.operate.reAssign(\'' + row.id + '\')"><i class="fa fa-user"></i>重新分配</a> ');
                             }
                             actions.push('<a class="btn btn-warning btn-xs process" href="#" onclick="$.operate.process(\'' + row.id + '\')"><i class="fa fa-edit"></i>处理</a> ');
                         }
-                        actions.push('<a class="btn btn-info btn-xs" href="#" onclick="$.operate.processWorkflow(\'' + row.id + '\')"><i class="fa fa-refresh"></i>释放</a> ');
+                        actions.push('<a class="btn btn-info btn-xs" href="#" onclick="approval.change(' + row.id + ', \'release\')"><i class="fa fa-refresh"></i>释放</a> ');
 
                         return actions.join('');
                     }

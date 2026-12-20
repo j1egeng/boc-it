@@ -59,4 +59,6 @@ public class BdapApp extends BaseEntity
 	private String contactedWith;
 
 	private String task;
+	private String taskId;
+	private Long ownerId;
 }

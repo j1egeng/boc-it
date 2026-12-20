@@ -2,66 +2,49 @@ package com.bocit.bdap.controller;
 
 import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.net.URISyntaxException;
 import java.util.*;
-import java.util.Map.Entry;
 import com.bocit.common.core.page.TableSupport;
 
 import javax.imageio.ImageIO;
-import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.Part;
 
 import com.bocit.bdap.Enums.AppActionType;
 import com.bocit.bdap.Enums.AppStatus;
 import com.bocit.bdap.constants.AppConstants;
 import com.bocit.bdap.constants.FilePathConstants;
 import com.bocit.bdap.domain.*;
-import com.bocit.bdap.entity.dto.WorkflowInfoDto;
 import com.bocit.bdap.entity.vo.BdapCommentVo;
 import com.bocit.bdap.entity.vo.BdapFormQnAnsVo;
 import com.bocit.bdap.service.*;
-import com.bocit.bdap.util.DateConventionUtil;
+import static com.bocit.bdap.service.ApprovalCommand.Type.*;
+import com.bocit.common.exception.BusinessException;
 import com.bocit.system.domain.SysRole;
 import com.bocit.system.domain.SysUser;
 import com.bocit.system.service.ISysRoleService;
-import com.sun.jna.platform.win32.Netapi32Util;
 
-import ch.qos.logback.core.spi.FilterAttachable;
 
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
-import org.bocit.bdap.App;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.ModelMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
-import com.bocit.bdap.service.IBdapAppService;
-import com.bocit.bdap.service.IBdapAttachmentService;
-import com.bocit.bdap.service.IBdapBusinessService;
-import com.bocit.bdap.service.IBdapFormQnAnsService;
-import com.bocit.common.annotation.Log;
-import com.bocit.common.enums.BusinessType;
 import com.bocit.common.core.controller.BaseController;
 import com.bocit.common.core.page.TableDataInfo;
 import com.bocit.common.core.domain.AjaxResult;
@@ -86,10 +69,13 @@ public class BdapAppController extends BaseController {
     private ISysUserService userService;
 
     @Autowired
-    private IBdapWorkflowService workflowService;
+    private IBdapCommentService bdapCommentService;
 
     @Autowired
-    private IBdapSysDeptService deptService;
+    private ApprovalAccess access;
+
+    @Autowired
+    private ApprovalService approvals;
 
     @Autowired
     private ISysRoleService roleService;
@@ -106,9 +92,6 @@ public class BdapAppController extends BaseController {
     @Autowired
     private IBdapAttachmentService bdapAttachmentService;
 
-
-    @Autowired
-    private IBdapCommentService bdapCommentService;
 
     @RequiresPermissions("bdap:bdapApp:view")
     @GetMapping()
@@ -164,7 +147,7 @@ public class BdapAppController extends BaseController {
         if (user.getDeptId() != 101L) {
             reAssignFlag = false;
         }
-        mmap.put("userName", user.getUserName());
+        mmap.put("userId", user.getUserId());
         mmap.put("reAssignFlag", reAssignFlag);
         return prefix + "/processing";
     }
@@ -191,33 +174,30 @@ public class BdapAppController extends BaseController {
     }
 
 
-    @GetMapping("/release/{id}")
+    @PostMapping("/claim/{id}")
     @ResponseBody
-    public AjaxResult release(@PathVariable("id") Integer id, ModelMap mmap) {
-        BdapApp bdapApp = bdapAppService.selectBdapAppById(id);
-        bdapApp.setOwner(null);
-        bdapAppService.updateBdapApp(bdapApp);
-        return new AjaxResult(AjaxResult.Type.SUCCESS, "Successful");
+    public AjaxResult claim(@PathVariable("id") Integer id, ApprovalCommand.Snapshot snapshot) throws Exception {
+        snapshot.appId = id;
+        return AjaxResult.success(approvals.execute(new ApprovalCommand(CLAIM, snapshot)));
     }
-    
-    /**
-     * 进入处理
-     */
-    @GetMapping("/detail/{id}")
-    public String detail(@PathVariable("id") Integer appId, ModelMap mmap) {
-        BdapApp bdapApp = bdapAppService.selectBdapAppById(appId);
-        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        String userName = user.getUserName();
-        //设置owner
-        bdapApp.setOwner(userName);
-        bdapAppService.updateBdapApp(bdapApp);
 
+    @PostMapping("/release/{id}")
+    @ResponseBody
+    public AjaxResult release(@PathVariable("id") Integer id, ApprovalCommand.Snapshot snapshot) throws Exception {
+        snapshot.appId = id;
+        return AjaxResult.success(approvals.execute(new ApprovalCommand(RELEASE, snapshot)));
+    }
+
+    @GetMapping({"/detail/{id}", "/detail-view/{id}"})
+    public String detail(@PathVariable("id") Integer appId, ModelMap mmap) {
+        BdapApp bdapApp = access.readable(appId);
+        mmap.put("canReview", access.owns(bdapApp, access.actor()));
+        mmap.put("snapshot", bdapApp);
         mmap.put("appId", appId);
         mmap.put("appStatus", bdapApp.getStatus());
         mmap.put("appTask", bdapApp.getTask());
         mmap.put("refNo", bdapApp.getRefNo());
-        //Long formId = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId()).getFormId();
-        BdapBusiness bdapBusiness = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId());
+        BdapBusiness bdapBusiness = bdapBusinessService.selectBdapBusinessById(bdapApp.getBizId());
         mmap.put("formId", bdapBusiness.getFormId());
         mmap.put("bizName", bdapBusiness.getBizName());
         List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(appId);
@@ -236,96 +216,48 @@ public class BdapAppController extends BaseController {
      */
     @PostMapping("/submit-check-form/{appId}/{formId}/{action}")
     @ResponseBody
-    public AjaxResult submitCheckForm(HttpServletRequest request, @PathVariable("appId") Integer appId, @PathVariable("formId") Long formId, @PathVariable("action") Integer action) throws URISyntaxException {
-        Long userId = ShiroUtils.getUserId();
-        BdapComment bdapComment = new BdapComment();
-        bdapComment.setAppId(appId);
-        bdapComment.setVersion(1);
-        bdapComment.setCreatedBy(userId);
-        bdapComment.setCreatedTime(new Date());
-        if(AppActionType.RETURN_INDEX.getCode().equals(action+"")) {
-            bdapComment.setActionEvent(AppConstants.OPERATE);
-        }else{
-            bdapComment.setActionEvent(AppConstants.CHECK);
-        }
-        bdapComment.setActionType(action + "");
-        BdapApp bdapApp = bdapAppService.selectBdapAppById(appId);
-        String executionId = bdapApp.getExecutionId();
-        WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
-        workflowInfoDto.setExecutionId(executionId);
-        if(AppActionType.FINISH_INDEX.getCode().equals(action+"")){
-            //change action to 2 to make workflow participant.setCheck(true) -> EndEvent config
-            action = 2;
-        }
-        workflowInfoDto.setCheck(action + "");
-        workflowService.completeTask(workflowInfoDto);
-        WorkflowInfoDto workflowInfo = workflowService.searchInstanceStatus(workflowInfoDto);
-        bdapComment.setAssignee(bdapApp.getAssignee());
-        bdapComment.setAssignGroup(bdapApp.getAssignGroup());
-        if (workflowInfo.isCompleted()) {
-            bdapApp.setStatus(AppStatus.COMPLETE_INDEX.getCode());
-            bdapApp.setFinishedTime(new Date());
-            bdapApp.setAppUpdatedTime(new Date());
-            bdapApp.setFinishedDep(bdapApp.getAssignGroup());
-            bdapApp.setAssignee(null);
-            bdapApp.setAssignGroup(null);
-            bdapApp.setOwner(null);
-            bdapApp.setTask(null);
-            bdapAppService.updateBdapApp(bdapApp);
-        } else {
-            if (AppActionType.REJECT_INDEX.getCode().equals(action + "") && !"review".equals(workflowInfo.getStatus())) {
-                bdapApp.setStatus(AppStatus.RESET_INDEX.getCode());
-            } else if (AppActionType.RETURN_INDEX.getCode().equals(action + "")) {
-                bdapApp.setStatus(AppStatus.RETURN_INDEX.getCode());
-            } else {
-                bdapApp.setStatus(AppStatus.PROCESSING_INDEX.getCode());
-            }
-            String assignee = workflowInfo.getAssignee();
-            String assignGroup = workflowInfo.getAssignGroup();
-            bdapApp.setAssignee(assignee);
-            bdapApp.setAssignGroup(assignGroup);
-            bdapApp.setAppUpdatedTime(new Date());
-            bdapApp.setTask(workflowInfo.getTask());
-            if (!"".equals(bdapApp.getContactedWith()) && AppConstants.DEVELOPER.equals(assignee) && AppConstants.ITD.equals(assignGroup)) {
-                bdapApp.setOwner(bdapApp.getContactedWith());
-            } else {
-                bdapApp.setOwner(null);
-                bdapApp.setContactedWith(null);
-            }
-            bdapAppService.updateBdapApp(bdapApp);
-        }
-        Map<String, String[]> formData = request.getParameterMap();
-        for (Entry<String, String[]> entry : formData.entrySet()) {
-            String qnId = entry.getKey();
-            Long formQnId = Long.parseLong(qnId);
-            //save new formQnAns
-            BdapFormQnAns formQnAns = new BdapFormQnAns();
-            String qnAns = entry.getValue()[0];
-            bdapComment.setRemarks(qnAns);
-            formQnAns.setAnsValue(qnAns);
-            formQnAns.setFormId(formId);
-            formQnAns.setFormQnId(formQnId);
-            formQnAns.setVersion(1);
-            formQnAns.setAppId(appId);
-            formQnAns.setCreatedBy(userId);
-            formQnAns.setCreatedTime(new Date());
-            int result = bdapFormQnAnsService.insertBdapFormQnAns(formQnAns);
-            if (!AjaxResult.success().equals(toAjax(result))) {
-                return toAjax(result);
-            }
-        }
-        bdapCommentService.insertBdapComment(bdapComment);
-
-        return AjaxResult.success();
+    public AjaxResult submitCheckForm(HttpServletRequest request, @PathVariable("appId") Integer appId,
+            @PathVariable("formId") Long formId, @PathVariable("action") Integer action,
+            ApprovalCommand.Snapshot snapshot) throws Exception {
+        snapshot.appId = appId;
+        ApprovalCommand cmd = new ApprovalCommand(REVIEW, snapshot);
+        cmd.formId = formId;
+        cmd.action = action;
+        cmd.readAnswers(request.getParameterMap());
+        return AjaxResult.success(approvals.execute(cmd));
     }
 
-
-    @Log(title = "", businessType = BusinessType.UPDATE)
     @PostMapping("/processAll")
     @ResponseBody
-    public AjaxResult processAll(String ids, String actionStatus) {
-        AjaxResult ajaxResult = bdapAppService.processAppByIds(ids, actionStatus);
-        return ajaxResult;
+    public AjaxResult processAll(@RequestBody List<ApprovalCommand.Snapshot> items) throws Exception {
+        return batch(items, BATCH_APPROVE);
+    }
+
+    @PostMapping("/claimAll")
+    @ResponseBody
+    public AjaxResult claimAll(@RequestBody List<ApprovalCommand.Snapshot> items) throws Exception {
+        return batch(items, CLAIM);
+    }
+
+    private AjaxResult batch(List<ApprovalCommand.Snapshot> items, ApprovalCommand.Type type) throws Exception {
+        if (items == null || items.isEmpty() || items.size() > 100) return AjaxResult.error("请选择 1 至 100 条申请");
+        Set<Integer> ids = new HashSet<>();
+        Set<String> requests = new HashSet<>();
+        for (ApprovalCommand.Snapshot item : items) {
+            if (item == null || item.appId == null || !ids.add(item.appId) || !requests.add(item.requestId))
+                return AjaxResult.error("批次中存在重复或无效的申请或操作号");
+        }
+        Map<Integer,String> failures = new LinkedHashMap<>();
+        for (ApprovalCommand.Snapshot item : items) {
+            ApprovalCommand cmd = new ApprovalCommand(type, item);
+            if (type == BATCH_APPROVE) cmd.action = 2;
+            try {
+                approvals.execute(cmd);
+            } catch (BusinessException e) {
+                failures.put(item.appId, e.getMessage());
+            }
+        }
+        return failures.isEmpty() ? AjaxResult.success() : AjaxResult.error("以下申请操作失败 " + failures, failures);
     }
 
     /**
@@ -355,6 +287,7 @@ public class BdapAppController extends BaseController {
     public String add(@PathVariable("bizId") Integer bizId, ModelMap mmap) {
         BdapBusiness biz = bdapBusinessService.selectBdapBusinessById(bizId);
         BdapForm form = bdapFormService.selectBdapFormById(biz.getFormId());
+        mmap.put("bizId", bizId);
         mmap.put("formId", form.getId());
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         mmap.put("username", user.getUserName());
@@ -405,7 +338,7 @@ public class BdapAppController extends BaseController {
     @GetMapping("/quick-view/{appId}")
     public String quickView(@PathVariable("appId") Integer appId, ModelMap mmap) {
         mmap.put("appId", appId);
-        BdapApp app = bdapAppService.selectBdapAppById(appId);
+        BdapApp app = access.readable(appId);
         mmap.put("refNo", app.getRefNo());
         List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(appId);
         mmap.put("formQnAnsList", formQnAnsList);
@@ -414,34 +347,12 @@ public class BdapAppController extends BaseController {
     }
     
     /**
-     * 申请详情
-     */
-    @GetMapping("/detail-view/{appId}")
-    public String detailView(@PathVariable("appId") Integer appId, ModelMap mmap) {
-        BdapApp bdapApp = bdapAppService.selectBdapAppById(appId);
-        mmap.put("appId", appId);
-        mmap.put("appStatus", bdapApp.getStatus());
-        mmap.put("appTask", bdapApp.getTask());
-        mmap.put("refNo", bdapApp.getRefNo());
-        Long formId = bdapBusinessService.selectBdapBusinessById(bdapAppService.selectBdapAppById(appId).getBizId()).getFormId();
-        mmap.put("formId", formId);
-        List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(appId);
-        mmap.put("formQnAnsList", formQnAnsList);
-        if (bdapApp.getAssignGroup() != null && bdapApp.getAssignee() != null) {
-            mmap.put("assigneeLabel", bdapApp.getAssignGroup() + "\u003A" + bdapApp.getAssignee());
-        } else {
-            mmap.put("assigneeLabel", userService.selectUserById(bdapApp.getAppCreatedBy()).getUserName());
-        }
-        return prefix + "/detailview";
-    }
-    
-    /**
      * 查看进度
      */
     @GetMapping("/check-progress/{appId}")
     public String checkProgress(@PathVariable("appId") Integer appId, ModelMap mmap) {
         mmap.put("appId", appId);
-        mmap.put("executionId", bdapAppService.selectBdapAppById(appId).getExecutionId());
+        mmap.put("executionId", access.readable(appId).getExecutionId());
         return prefix + "/checkProgress";
     }
     
@@ -452,7 +363,9 @@ public class BdapAppController extends BaseController {
     public String reAssign(@PathVariable("appId") Integer appId, ModelMap mmap) {
         mmap.put("appId", appId);
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        BdapApp app = bdapAppService.selectBdapAppById(appId);
+        BdapApp app = access.readable(appId);
+        if (!access.canTransfer(app, access.actor())) throw new BusinessException("无权重新分配");
+        mmap.put("snapshot", app);
         SysRole sysRole = roleService.selectRoleByRoleKey(app.getAssignee());
         mmap.put("contactedWithUserList", userService.listUserByDeptIdAndRoleId(user.getDeptId(), sysRole.getRoleId()));
         return prefix + "/reassign";
@@ -460,258 +373,39 @@ public class BdapAppController extends BaseController {
 
     @PostMapping("/reassign")
     @ResponseBody
-    public AjaxResult reAssignSave(Integer appId, String contactedWith) {
-        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        BdapApp app = bdapAppService.selectBdapAppById(appId);
-        app.setOwner(contactedWith);
-        app.setContactedWith(contactedWith);
-        bdapAppService.updateBdapApp(app);
-        BdapComment bdapComment = new BdapComment();
-        bdapComment.setAppId(appId);
-        bdapComment.setVersion(1);
-        bdapComment.setCreatedBy(user.getUserId());
-		bdapComment.setRemarks(contactedWith);
-        bdapComment.setCreatedTime(new Date());
-        bdapComment.setActionEvent(AppConstants.REASSIGN);
-        bdapComment.setActionType(AppActionType.REASSIGN_INDEX.getCode());
-        bdapComment.setAssignee(app.getAssignee());
-        bdapComment.setAssignGroup(app.getAssignGroup());
-        bdapCommentService.insertBdapComment(bdapComment);
-        return AjaxResult.success();
+    public AjaxResult reAssignSave(ApprovalCommand.Snapshot snapshot, Long targetId) throws Exception {
+        ApprovalCommand cmd = new ApprovalCommand(REASSIGN, snapshot);
+        cmd.targetId = targetId;
+        return AjaxResult.success(approvals.execute(cmd));
     }
-    
-    /**
-     * 新增保存申请
-     */
-    @Log(title = "", businessType = BusinessType.INSERT)
+
     @PostMapping("/add")
     @ResponseBody
-    public int addSave(BdapApp bdapApp) throws URISyntaxException {
-        BdapBusiness bdapBusiness = bdapBusinessService.selectBdapBusinessById(bdapApp.getBizId());
-        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        bdapApp.setWorkflowId(bdapBusiness.getWfModelId());
-        WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
-        workflowInfoDto.setAssignee(user.getUserName());
-        workflowInfoDto.setDeploymentId(bdapApp.getWorkflowId());
-        WorkflowInfoDto workflow = workflowService.startWorkflow(workflowInfoDto);
-        bdapApp.setRefNo(bdapAppService.getRefNo());
-        bdapApp.setAssigneeId(user.getUserId());
-        bdapApp.setStatus(AppStatus.PROCESSING_INDEX.getCode());
-        bdapApp.setSubmittedTime(new Date());
-        bdapApp.setSubmittedDep(user.getDeptId());
-        bdapApp.setAppCreatedTime(new Date());
-        bdapApp.setVersion(1);
-        bdapApp.setBizId(bdapBusiness.getId());
-        bdapApp.setExecutionId(workflow.getProcessInstanceId());
-        bdapApp.setAppCreatedBy(user.getUserId());
-        if(bdapApp.getContactedWith().length() == 0) {
-        	bdapApp.setContactedWith(null);
-        }
-        //complete first task
-        workflowInfoDto.setExecutionId(workflow.getProcessInstanceId());
-        workflowInfoDto.setCheck(AppActionType.APPROVE_INDEX.getCode());
-        WorkflowInfoDto workflowInfo = workflowService.completeTask(workflowInfoDto);
-        String assignee = workflowInfo.getAssignee();
-        String assignGroup = workflowInfo.getAssignGroup();
-        if (AppConstants.CHECK_DEPT.equals(assignGroup)) {
-            bdapApp.setAssignGroup(user.getDept().getDeptName());
-        } else {
-            bdapApp.setAssignGroup(assignGroup);
-        }
-        bdapApp.setAssignee(assignee);
-        bdapApp.setTask(workflowInfo.getTask());
-        bdapAppService.insertBdapApp(bdapApp);
-        
-        BdapComment bdapComment = new BdapComment();
-        bdapComment.setAppId(bdapApp.getId());
-        bdapComment.setVersion(1);
-        bdapComment.setCreatedBy(user.getUserId());
-//		bdapComment.setRemarks(remark);
-        bdapComment.setCreatedTime(new Date());
-        bdapComment.setActionEvent(AppConstants.MAKE);
-        bdapComment.setActionType(AppActionType.SUBMIT_INDEX.getCode());
-        bdapComment.setAssignee(user.getUserName());
-        bdapComment.setAssignGroup(user.getDept().getDeptName());
-        bdapCommentService.insertBdapComment(bdapComment);
-
-        return bdapApp.getId();
+    public AjaxResult addSave(MultipartHttpServletRequest request, Integer bizId, Long formId,
+            String requestId) throws Exception {
+        ApprovalCommand.Snapshot snapshot = new ApprovalCommand.Snapshot();
+        snapshot.requestId = requestId;
+        ApprovalCommand cmd = new ApprovalCommand(CREATE, snapshot);
+        cmd.bizId = bizId;
+        return saveApplication(cmd, formId, request);
     }
 
-
-    /**
-     * 新增保存answers
-     *
-     * @throws ServletException
-     * @throws IOException
-     */
-    @Log(title = "", businessType = BusinessType.INSERT)
-    @RequestMapping(value = "/save-qn-ans/{appId}/{formId}", method = RequestMethod.POST, consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
-    @ResponseBody
-    public AjaxResult saveQnAns(MultipartHttpServletRequest request, @PathVariable("appId") Integer appId, @PathVariable("formId") Long formId)
-            throws IOException, ServletException {
-        for (Entry<String, List<MultipartFile>> file : request.getMultiFileMap().entrySet()) {
-            Long formQnId = Long.parseLong((file.getKey()));
-            System.out.println("file: " + formQnId);
-            String filename = file.getValue().get(0).getOriginalFilename();
-            if ("".equals(filename) || filename.length() == 0) {
-                break;
-            }
-            System.out.println("Uploaded: " + filename);
-            MultipartFile target = file.getValue().get(0);
-            String destStr = FilePathConstants.attachmentPath + File.separator + filename;
-            File destFile = new File(destStr);
-            target.transferTo(destFile);
-
-            BdapFormQnAns formQnAns = new BdapFormQnAns();
-            formQnAns.setAnsValue(filename);
-            formQnAns.setFormId(formId);
-            formQnAns.setFormQnId(formQnId);
-            formQnAns.setVersion(1);
-            formQnAns.setAppId(appId);
-            formQnAns.setCreatedBy(ShiroUtils.getUserId());
-            formQnAns.setCreatedTime(new Date());
-            int result = bdapFormQnAnsService.insertBdapFormQnAns(formQnAns);
-            if (!AjaxResult.success().equals(toAjax(result))) {
-                return toAjax(result);
-            }
-
-            BdapAttachment attachment = new BdapAttachment();
-            attachment.setAppId(appId);
-            attachment.setFormQnAnsId(formQnAns.getId());
-            attachment.setVersion(1);
-            attachment.setFilePath(destStr);
-            attachment.setFileName(filename);
-            attachment.setFileSize(target.getSize() + "");
-            attachment.setCreatedBy(ShiroUtils.getUserId());
-            attachment.setCreatedTime(new Date());
-            bdapAttachmentService.insertBdapAttachment(attachment);
-        }
-
-        Map<String, String[]> formData = request.getParameterMap();
-        for (Entry<String, String[]> entry : formData.entrySet()) {
-            String qnId = entry.getKey();
-            if (!"pseudo".equals(qnId)) {
-                Long formQnId = Long.parseLong(qnId);
-
-                //save new formQnAns
-                BdapFormQnAns formQnAns = new BdapFormQnAns();
-                if (entry.getValue().length == 1) {
-                    String qnAns = entry.getValue()[0];
-                    formQnAns.setAnsValue(qnAns);
-                } else {
-                    String qnAns = String.join(",", entry.getValue());
-                    formQnAns.setAnsValue(qnAns);
-                }
-                formQnAns.setFormId(formId);
-                formQnAns.setFormQnId(formQnId);
-                formQnAns.setVersion(1);
-                formQnAns.setAppId(appId);
-
-                formQnAns.setCreatedBy(ShiroUtils.getUserId());
-                formQnAns.setCreatedTime(new Date());
-                int result = bdapFormQnAnsService.insertBdapFormQnAns(formQnAns);
-                if (!AjaxResult.success().equals(toAjax(result))) {
-                    return toAjax(result);
-                }
-            } else {
-                continue;
-            }
-        }
-        return AjaxResult.success();
+    private AjaxResult saveApplication(ApprovalCommand cmd, Long formId, MultipartHttpServletRequest request)
+            throws Exception {
+        cmd.formId = formId;
+        cmd.readAnswers(request.getParameterMap());
+        cmd.readFiles(request.getFileMap());
+        return AjaxResult.success(approvals.execute(cmd));
     }
-
-
-    /**
-     * 保存answers
-     *
-     * @throws ServletException
-     * @throws IOException
-     */
-    @Log(title = "", businessType = BusinessType.INSERT)
-    @RequestMapping(value = "/resubmit/{appId}/{formId}", method = RequestMethod.POST, consumes = {MediaType.APPLICATION_FORM_URLENCODED_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE})
-    @ResponseBody
-    public AjaxResult reSubmit(MultipartHttpServletRequest request, @PathVariable("appId") Integer appId, @PathVariable("formId") Long formId)
-            throws IOException, ServletException {
-        for (Entry<String, List<MultipartFile>> file : request.getMultiFileMap().entrySet()) {
-            Long formQnId = Long.parseLong((file.getKey()));
-            System.out.println("file: " + formQnId);
-            String filename = file.getValue().get(0).getOriginalFilename();
-            System.out.println("Uploaded: " + filename);
-            if ("".equals(filename) || filename.length() == 0) {
-                break;
-            }
-            MultipartFile target = file.getValue().get(0);
-            String destStr = "C:/Workspace/Projects/BdapAttachments/" + filename;
-            File destFile = new File(destStr);
-            target.transferTo(destFile);
-
-            BdapFormQnAns formQnAns = new BdapFormQnAns();
-            formQnAns.setAnsValue(filename);
-            formQnAns.setFormId(formId);
-            formQnAns.setFormQnId(formQnId);
-            formQnAns.setVersion(1);
-            formQnAns.setAppId(appId);
-
-            formQnAns.setCreatedBy(ShiroUtils.getUserId());
-            formQnAns.setCreatedTime(new Date());
-            int result = bdapFormQnAnsService.insertBdapFormQnAns(formQnAns);
-            if (!AjaxResult.success().equals(toAjax(result))) {
-                return toAjax(result);
-            }
-
-            BdapAttachment attachment = new BdapAttachment();
-            attachment.setAppId(appId);
-            attachment.setFormQnAnsId(formQnAns.getId());
-            attachment.setVersion(1);
-            attachment.setFilePath(destStr);
-            attachment.setFileName(filename);
-            attachment.setFileSize(target.getSize() + "");
-            attachment.setCreatedBy(ShiroUtils.getUserId());
-            attachment.setCreatedTime(new Date());
-            bdapAttachmentService.insertBdapAttachment(attachment);
-        }
-
-        Map<String, String[]> formData = request.getParameterMap();
-        for (Entry<String, String[]> entry : formData.entrySet()) {
-            String qnId = entry.getKey();
-            if (!"pseudo".equals(qnId)) {
-                Long formQnId = Long.parseLong(qnId);
-
-                //save formQnAns
-                BdapFormQnAns formQnAns = bdapFormQnAnsService.selectBdapFormQnAnsByQnIdAppId(formQnId, appId);
-                if (entry.getValue().length == 1) {
-                    String qnAns = entry.getValue()[0];
-                    formQnAns.setAnsValue(qnAns);
-                } else {
-                    String qnAns = String.join(",", entry.getValue());
-                    formQnAns.setAnsValue(qnAns);
-                }
-                formQnAns.setFormId(formId);
-                formQnAns.setFormQnId(formQnId);
-                formQnAns.setVersion(formQnAns.getVersion() + 1);
-                formQnAns.setAppId(appId);
-
-                formQnAns.setUpdatedBy(ShiroUtils.getUserId());
-                formQnAns.setUpdatedTime(new Date());
-                int result = bdapFormQnAnsService.updateBdapFormQnAns(formQnAns);
-                if (!AjaxResult.success().equals(toAjax(result))) {
-                    return toAjax(result);
-                }
-            } else {
-                continue;
-            }
-        }
-
-        return AjaxResult.success();
-    }
-
 
     /**
      * 修改
      */
     @GetMapping("/edit/{id}")
     public String edit(@PathVariable("id") Integer id, ModelMap mmap) {
-        BdapApp bdapApp = bdapAppService.selectBdapAppById(id);
+        BdapApp bdapApp = access.readable(id);
+        access.requireApplicantTask(bdapApp, access.actor());
+        mmap.put("snapshot", bdapApp);
         BdapBusiness biz = bdapBusinessService.selectBdapBusinessById(bdapApp.getBizId());
         SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
         mmap.put("appId", id);
@@ -732,72 +426,19 @@ public class BdapAppController extends BaseController {
     }
 
 
-    /**
-     * 修改保存
-     */
-    @Log(title = "", businessType = BusinessType.UPDATE)
     @PostMapping("/edit/{action}")
     @ResponseBody
-    public int editSave(@PathVariable("action") Integer action, BdapApp bdapApp) throws URISyntaxException {
-        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        BdapApp app = bdapAppService.selectBdapAppById(bdapApp.getId());
-        bdapApp.setStatus(AppStatus.PROCESSING_INDEX.getCode());
-        bdapApp.setAppUpdatedTime(new Date());
-        bdapApp.setAppUpdatedBy(user.getUserId());
-        //complete first task
-        WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
-        workflowInfoDto.setExecutionId(app.getExecutionId());
-        workflowInfoDto.setCheck(action + "");
-        WorkflowInfoDto workflowInfo = workflowService.completeTask(workflowInfoDto);
-        String assignee = workflowInfo.getAssignee();
-        String assignGroup = workflowInfo.getAssignGroup();
-        if (AppConstants.CHECK_DEPT.equals(assignGroup)) {
-            bdapApp.setAssignGroup(user.getDept().getDeptName());
-        } else {
-            bdapApp.setAssignGroup(assignGroup);
-        }
-        bdapApp.setAssignee(assignee);
-        bdapApp.setTask(workflowInfo.getTask());
-        bdapAppService.updateBdapApp(bdapApp);
-
-        BdapComment bdapComment = new BdapComment();
-        bdapComment.setAppId(bdapApp.getId());
-        bdapComment.setVersion(1);
-        bdapComment.setCreatedBy(user.getUserId());
-        bdapComment.setCreatedTime(new Date());
-        bdapComment.setActionEvent(AppConstants.RESUBMIT);
-        bdapComment.setActionType(AppActionType.RESUBMIT_INDEX.getCode());
-        bdapComment.setAssignee(user.getUserName());
-        bdapComment.setAssignGroup(user.getDept().getDeptName());
-        bdapCommentService.insertBdapComment(bdapComment);
-        return bdapApp.getId();
+    public AjaxResult editSave(@PathVariable("action") Integer action, ApprovalCommand.Snapshot snapshot,
+            Long formId, MultipartHttpServletRequest request) throws Exception {
+        ApprovalCommand cmd = new ApprovalCommand(RESUBMIT, snapshot);
+        cmd.action = action;
+        return saveApplication(cmd, formId, request);
     }
 
-    /**
-     * 删除
-     */
-    @Log(title = "", businessType = BusinessType.DELETE)
     @PostMapping("/remove")
     @ResponseBody
-    public AjaxResult remove(String ids) throws URISyntaxException {
-        Long userId = ShiroUtils.getUserId();
-        Long deptId = userService.getDeptIdByUserId(ShiroUtils.getUserId());
-        BdapSysDept bdapSysDept = deptService.selectSysDeptById(deptId);
-        BdapApp bdapApp = bdapAppService.selectBdapAppById(Integer.parseInt(ids));
-        WorkflowInfoDto workflowInfoDto = new WorkflowInfoDto();
-        workflowInfoDto.setExecutionId(bdapApp.getExecutionId());
-        workflowInfoDto.setCheck(AppActionType.REJECT_INDEX.getCode());
-        workflowService.completeTask(workflowInfoDto);
-        bdapApp.setStatus(AppStatus.CLOSE_INDEX.getCode());
-        bdapApp.setOwner(null);
-        bdapApp.setAssignee(null);
-        bdapApp.setAssignGroup(null);
-        bdapApp.setAppUpdatedTime(new Date());
-        bdapApp.setAppUpdatedBy(userId);
-        bdapApp.setFinishedDep(bdapSysDept.getDeptName());
-        bdapApp.setFinishedTime(new Date());
-        bdapApp.setTask(null);
-        return toAjax(bdapAppService.updateBdapApp(bdapApp));
+    public AjaxResult remove(ApprovalCommand.Snapshot snapshot) throws Exception {
+        return AjaxResult.success(approvals.execute(new ApprovalCommand(CLOSE, snapshot)));
     }
 
     /**
@@ -805,6 +446,7 @@ public class BdapAppController extends BaseController {
      */
     @RequestMapping(value = "/workflow-diagram/{executionId}", method = RequestMethod.GET, produces = MediaType.IMAGE_PNG_VALUE)
     public ResponseEntity<byte[]> getWorkflowDiagram(@PathVariable("executionId") String executionId) throws IOException {
+        access.readable(bdapAppService.selectBdapAppByInstanceId(executionId));
         String filePath = FilePathConstants.outputPath + File.separator + executionId + ".png";
         BufferedImage image = ImageIO.read(new File(filePath));
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -820,6 +462,7 @@ public class BdapAppController extends BaseController {
     @GetMapping("/list-comment/{appId}")
     @ResponseBody
     public List<BdapCommentVo> listComment(@PathVariable("appId") Integer appId) {
+        access.readable(appId);
         List<BdapCommentVo> list = bdapCommentService.listCommentsByAppId(appId);
         return list;
     }
@@ -832,8 +475,10 @@ public class BdapAppController extends BaseController {
                                HttpServletRequest request, HttpServletResponse response) {
         BufferedInputStream bis = null;
         FileInputStream fis = null;
+        BdapAttachment attach = bdapAttachmentService.selectBdapAttachmentById(fileId);
+        if (attach == null) throw new BusinessException("附件不存在");
+        access.readable(attach.getAppId());
         try {
-            BdapAttachment attach = bdapAttachmentService.selectBdapAttachmentById(fileId);
             OutputStream os = response.getOutputStream();
             response.setContentType("application/octet-stream");
             response.addHeader("Content-Disposition",

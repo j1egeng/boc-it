@@ -75,7 +75,8 @@
     </div>
   </div>
   <div th:include="include :: footer"></div>
-  <script th:inline="javascript">
+  <script th:src="@{/js/approval.js}"></script>
+    <script th:inline="javascript">
     var editFlag = [[${@permission.hasPermi('bdap:bdapApp:edit') }]];
     var removeFlag = [[${@permission.hasPermi('bdap:bdapApp:remove') }]];
     var appStatus = [[${@dict.getType('bdap_status') }]];
@@ -178,7 +179,7 @@
             if((row.status=='r' || row.status=='rt') && row.params.applicant==userName){
               actions.push('<a class="btn btn-warning btn-xs" href="#" onclick="$.operate.resubmit(\'' + row.id + '\')"><i class="fa fa-edit"></i>处理</a> ');
 
-              actions.push('<a class="btn btn-danger btn-xs " href="javascript:void(0)" onclick="$.operate.remove(\'' + row.id + '\')"><i class="fa fa-remove"></i>关闭</a>');
+              actions.push('<a class="btn btn-danger btn-xs " href="javascript:void(0)" onclick="approval.change(' + row.id + ', \'remove\')"><i class="fa fa-remove"></i>关闭</a>');
             }
 
             return actions.join('');

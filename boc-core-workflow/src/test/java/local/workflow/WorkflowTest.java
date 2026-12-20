@@ -32,6 +32,7 @@ public class WorkflowTest {
         req.department = "ITD";
         req.deploymentId = key;
         Map<String,Object> first = call("startInstanceByKey");
+        req.taskId = (String) first.get("taskId");
         req.executionId = (String) first.get("processInstanceId");
         assertEquals("usertask1", first.get("task"));
     }
@@ -41,6 +42,7 @@ public class WorkflowTest {
         req.roles = Collections.singletonList(actor);
         req.check = action;
         Map<String,Object> reply = call("completeTask");
+        req.taskId = (String) reply.get("taskId");
         assertTrue(((byte[])reply.get("diagramBytes")).length > 100);
         Map<String,Object> state = call("searchInstanceStatus");
         assertEquals(expectedRole, state.get("assignee"));
@@ -54,6 +56,20 @@ public class WorkflowTest {
         act("maker","2","checker");
         act("checker","2",null);
         assertEquals(4, ((List<?>)api.post("test","history",req).get("data")).size());
+    }
+
+    @Test public void previousTaskCannotAdvanceRepeatedNode() throws Exception {
+        start("it-OPERATION-PLUS");
+        act("maker","2","lead");
+        String old = req.taskId;
+        act("lead","2","checker");
+        act("checker","1","lead");
+        String current = req.taskId;
+        assertNotEquals(old, current);
+        req.taskId = old;
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> act("lead","2","checker"));
+        assertEquals(409, ex.getStatus().value());
+        assertEquals(current, call("searchInstanceStatus").get("taskId"));
     }
 
     @Test public void managerReturnsToLead() throws Exception {

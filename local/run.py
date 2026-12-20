@@ -98,6 +98,23 @@ def ensure_task_indexes(db):
         if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
             sql(statement, db)
 
+def ensure_approval_columns(db):
+    for column, kind in [('task_id','VARCHAR(100)'), ('owner_id','BIGINT')]:
+        if not sql(f"SHOW COLUMNS FROM bdap_app LIKE '{column}'", db):
+            sql(f"ALTER TABLE bdap_app ADD COLUMN {column} {kind}", db)
+
+def migrate_approvals():
+    db = 'bocit_local'
+    ensure_approval_columns(db)
+    sql(Path('local/approval.sql').read_text(encoding='utf8'), db)
+    # Only bind legacy rows to a matching live engine task and unambiguous owner.
+    sql("""UPDATE bdap_app a JOIN bocit_workflow.ACT_RU_TASK t
+           ON t.PROC_INST_ID_=a.execution_id AND t.TASK_DEF_KEY_=a.task AND t.ASSIGNEE_=a.assignee
+           SET a.task_id=t.ID_ WHERE a.task_id IS NULL AND a.status IN ('p','r','rt');
+           UPDATE bdap_app a JOIN (SELECT user_name, MIN(user_id) AS uid FROM sys_user
+           WHERE del_flag='0' GROUP BY user_name HAVING COUNT(*)=1) u ON u.user_name=a.owner
+           SET a.owner_id=u.uid WHERE a.owner IS NOT NULL AND a.owner_id IS NULL AND a.task_id IS NOT NULL""", db)
+
 def mappers(destination=DATA/'mapper', source=ROOT):
     # Adapt only generated local copies. Production SQL Server mappers stay intact.
     for path in source.glob('bocit-*/src/main/resources/mapper/**/*Mapper.xml'):
@@ -154,6 +171,7 @@ def start():
     ensure_task_indexes('bocit_local')
     mappers()
     token = workflow(jar)
+    migrate_approvals()
     args = ['java','-Xmx512m','-Dfile.encoding=UTF-8','-Dspring.profiles.active=local']
     for name in ['workflowPath','outputPath','attachmentPath']:
         (DATA/name).mkdir(exist_ok=True)

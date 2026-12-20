@@ -25,6 +25,7 @@ public class WorkflowInfoDto {
     private String assignGroup;
     private List<String> roles;
     private String task;
+    private String taskId;
 
 
 }

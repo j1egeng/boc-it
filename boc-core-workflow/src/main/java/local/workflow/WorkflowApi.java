@@ -37,7 +37,7 @@ public class WorkflowApi {
     }
 
     public static class Request {
-        public String deploymentId, executionId, actor, department, check;
+        public String deploymentId, executionId, taskId, actor, department, check;
         public List<String> roles = new ArrayList<>();
     }
 
@@ -85,7 +85,8 @@ public class WorkflowApi {
         if (in.executionId == null || in.actor == null || in.check == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         Task task = tasks.createTaskQuery().processInstanceId(in.executionId).singleResult();
-        if (task == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "No active task");
+        if (task == null || !task.getId().equals(in.taskId))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Task changed");
         boolean submit = "usertask1".equals(task.getTaskDefinitionKey());
         boolean execute = "opwttask".equals(task.getTaskDefinitionKey());
         boolean applicant = in.actor.equals(runtime.getVariable(in.executionId, "applicant"));
@@ -121,6 +122,7 @@ public class WorkflowApi {
         state.put("processInstanceId", id);
         state.put("completed", proc.getEndTime() != null);
         if (next != null) {
+            state.put("taskId", next.getId());
             state.put("task", next.getTaskDefinitionKey());
             state.put("assignee", next.getAssignee());
             state.put("assignGroup", group(next));

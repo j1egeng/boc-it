@@ -52,6 +52,7 @@ def seed():
         sql(f'CREATE DATABASE {db} CHARACTER SET utf8mb4')
         for path in ['sql/ry_20190401.sql','sql/quartz.sql','local/demo.sql','local/activiti.sql','local/bench_data.sql']:
             sql(f'SET @size={n};\n'+Path(path).read_text(encoding='utf-8-sig'),db)
+        local_env.ensure_approval_columns(db)
         sql(f"GRANT SELECT,INSERT,UPDATE,DELETE,EXECUTE ON {db}.* TO '{user}'@'localhost'")
         print(db,sql('SELECT (SELECT COUNT(*) FROM bdap_app),(SELECT COUNT(*) FROM bdap_comment)',db))
     save(DIR/'schemas.json',{'user':user})

@@ -80,7 +80,7 @@ public class BdapFormController extends BaseController {
     private ISysDictTypeService dictTypeService;
 
     @Autowired
-    private IBdapAppService bdapAppService;
+    private ApprovalAccess approvalAccess;
 
     @Autowired
     private UserRealm userRealm;
@@ -308,7 +308,9 @@ public class BdapFormController extends BaseController {
     @GetMapping("/render-check-form/{formId}/{appId}")
     @ResponseBody
     public BdapFormRendererVo renderCheckForm(@PathVariable("formId") Long formId, @PathVariable("appId") Integer appId, ModelMap mmap) {
-        BdapApp app = bdapAppService.selectBdapAppById(appId);
+        BdapApp app = approvalAccess.readable(appId);
+        if (!approvalAccess.owns(app, approvalAccess.actor()))
+            throw new com.bocit.common.exception.BusinessException("请先领取当前任务");
         String task = app.getTask();
         BdapFormRendererVo formRenderer = new BdapFormRendererVo();
         BdapForm form = bdapFormService.selectBdapFormById(formId);

@@ -1,5 +1,6 @@
 """Integration scenarios against the running loopback demo. Creates fictional requests."""
 import sys
+import uuid
 import requests
 
 BASE = 'http://127.0.0.1:8082/it/'
@@ -26,33 +27,51 @@ def rows(user, name):
     return request(user, APP+name, data={'pageSize': 200, 'pageNum': 1})['rows']
 
 def verify(i, status, role=None):
-    row = next(item for item in rows('admin','list') if item['id']==i)
+    row = current(i)
     assert row['status']==status and row.get('assignee')==role, (i,row['status'],row.get('assignee'))
     png = sessions['admin'].get(BASE+APP+'workflow-diagram/'+row['executionId'],timeout=10)
     assert png.content.startswith(b'\x89PNG'), i
     print('Application',i,'status',status,'role',role,flush=True)
 
-def submit(model):
-    i = int(request('admin', APP+'add', data={'bizId': model,'contactedWith':''}))
-    answers(i,'save-qn-ans','测试申请')
-    return i
+def operation():
+    return str(uuid.uuid4())
 
-def answers(i,path,reason):
-    request('admin', APP+f'{path}/{i}/1', files={'1':(None,'本地流程验收'),'2':(None,reason)})
+def snapshot(row):
+    return dict(appId=row['id'], taskId=row['taskId'], version=row['version'], requestId=operation())
+
+def current(i, user='admin', name='list'):
+    if name=='list':
+        row, = request(user, APP+name, data={'id':i, 'pageNum':1, 'pageSize':1})['rows']
+        assert row['id']==i
+        return row
+    return next(r for r in rows(user,name) if r['id']==i)
+
+def form(reason='测试申请'):
+    return {'1':(None,'本地流程验收'),'2':(None,reason)}
+
+def submit(model, user='admin', key=None):
+    return request(user, APP+'add', data=dict(bizId=model,formId=1,requestId=key or operation()),
+                   files=form())['data']
+
+def claim(i,user):
+    pending = current(i,user,'listPending')
+    assert '本地流程验收' in request(user,APP+f'detail/{i}')
+    request(user,APP+f'claim/{i}',data=snapshot(pending))
+    return current(i,user,'listProcessing')
 
 def review(i,user,action):
-    assert any(r['id']==i for r in rows(user,'listPending')), (user,i)
-    assert '本地流程验收' in request(user,APP+f'detail/{i}')
-    assert any(r['id']==i for r in rows(user,'listProcessing'))
+    row = claim(i,user)
     form = request(user,f'bdap/bdapForm/render-check-form/1/{i}')
     section, = form['bdapformSec']
     question, = [q for q in form['bdapformQn'] if q['formSecId']==section['id']]
-    request(user,APP+f'submit-check-form/{i}/1/{action}',data={str(question['id']):'测试意见 '+user})
+    data = snapshot(row)
+    data[str(question['id'])]='测试意见 '+user
+    request(user,APP+f'submit-check-form/{i}/1/{action}',data=data)
 
 def resubmit(i,action):
     assert '测试意见' in request('admin',APP+f'edit/{i}')
-    assert int(request('admin',APP+f'edit/{action}',data={'id':i}))==i
-    answers(i,'resubmit','补充说明')
+    data = dict(snapshot(current(i)),formId=1)
+    assert request('admin',APP+f'edit/{action}',data=data,files=form('补充说明'))['data']==i
 
 def history(i,expected):
     actual = [a['actionType'] for a in request('admin',APP+f'list-comment/{i}')]
@@ -69,7 +88,7 @@ def run():
     history(i,'0132')
     i=submit(1)
     review(i,'reviewer',1)
-    request('admin',APP+'remove',data={'ids':str(i)})
+    request('admin',APP+'remove',data=snapshot(current(i)))
     verify(i,'x')
     i=submit(2)
     review(i,'reviewer',2)

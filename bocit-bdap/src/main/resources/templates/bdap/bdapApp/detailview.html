@@ -127,6 +127,7 @@
   <div th:include="include::footer"></div>
   <script th:src="@{/js/formRenderer.js}"></script>
   <script th:src="@{/js/commentRenderer.js}"></script>
+  <script th:src="@{/js/approval.js}"></script>
   <script type="text/javascript" th:inline="javascript">
     var prefix = ctx + "bdap/bdapApp";
     var appId = [[${ appId }]];
@@ -154,6 +155,7 @@
 
       });
 
+      if (![[${canReview}]]) return;
       $.get( ctx + "bdap/bdapForm/render-check-form/" + formId + "/" + appId, function(data){
         console.log(data);
         formRenderer.renderForm(data);
@@ -195,9 +197,12 @@
     }
 
     var submitCheckForm = function(action){
-      $.operate.submitCheck(prefix + "/submit-check-form/" + appId + "/" + formId + "/" + action, $('#form-bdapForm-submit').serialize(), prefix + "/processed", function(){
+      var fields = {version: [[${snapshot.version}]], taskId: [[${snapshot.taskId}]],
+                    requestId: approval.operation("review/" + action)};
+      var data = $('#form-bdapForm-submit').serialize() + "&" + $.param(fields);
+      approval.submit("submit-check-form/" + appId + "/" + formId + "/" + action, data, function(result) {
         $("#form-bdapForm-submit").hide();
-        $("#check-form").append($("<div class='badge badge-primary'><p>已提交成功</p><div>"));
+        $.operate.ajaxSuccessTabRefresh(result, prefix + "/processed");
       });
     }
 
@@ -219,10 +224,7 @@
 
     var submitCompleteForm = function(action){
       $.modal.confirm('Mark the application as "Completed"?', function(){
-        $.operate.submitCheck(prefix + "/submit-check-form/" + appId + "/" + formId + "/" + action, $('#form-bdapForm-submit').serialize(), prefix + "/processed", function(){
-          $("#form-bdapForm-submit").hide();
-          $("#check-form").append($("<div class='badge badge-primary'><p>申请已完成</p><div>"));
-        });
+        submitCheckForm(action);
       });
 
     }

@@ -54,7 +54,8 @@
 </div>
 <div th:include="include::footer"></div>
 <script th:src="@{/js/formRenderer.js}"></script>
-<script type="text/javascript" th:inline="javascript">
+<script th:src="@{/js/approval.js}"></script>
+  <script type="text/javascript" th:inline="javascript">
   var appId = [[${ appId }]];
   var formId = [[${ formId }]];
   var username = [[${ username }]];
@@ -127,11 +128,7 @@
 
         $.modal.confirm("Are you sure to submit this application?",function() {
           if ($("#form-bdapForm-submit").valid()) {
-            $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "2", $('#form-bdapApp-add').serialize(), function (appId) {
-              var bdapForm = $("#form-bdapForm-submit")[0];
-              var formData = new FormData(bdapForm);
-              $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
-            });
+            approval.application("edit/2", {formId: formId, appId: appId, version: [[${snapshot.version}]], taskId: [[${snapshot.taskId}]]});
           }
         });
       });
@@ -139,11 +136,7 @@
       $("#resubmit").click(function(){
         $.modal.confirm("Are you sure to re-submit this application?",function() {
           if ($("#form-bdapForm-submit").valid()) {
-            $.operate.submitApp(ctx + "bdap/bdapApp/edit/" + "3", $('#form-bdapApp-add').serialize(), function (appId) {
-              var bdapForm = $("#form-bdapForm-submit")[0];
-              var formData = new FormData(bdapForm);
-              $.operate.saveFormQnAns(ctx + "bdap/bdapApp/resubmit/" + appId + "/" + formId, formData);
-            });
+            approval.application("edit/3", {formId: formId, appId: appId, version: [[${snapshot.version}]], taskId: [[${snapshot.taskId}]]});
           }
         });
       });
