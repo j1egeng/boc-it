@@ -6,12 +6,10 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import com.bocit.bdap.domain.*;
 import com.bocit.bdap.entity.dto.ResponseResult;
 import com.bocit.bdap.service.*;
-import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -36,13 +34,11 @@ import com.bocit.common.core.page.TableDataInfo;
 import com.bocit.common.core.domain.AjaxResult;
 import com.bocit.common.core.domain.Ztree;
 import com.bocit.common.utils.poi.ExcelUtil;
-import com.bocit.framework.shiro.realm.UserRealm;
 import com.bocit.framework.util.ShiroUtils;
 import com.bocit.framework.web.service.DictService;
 import com.bocit.system.domain.SysDictData;
 import com.bocit.system.domain.SysDictType;
 import com.bocit.system.domain.SysRole;
-import com.bocit.system.domain.SysUser;
 import com.bocit.system.service.ISysDictDataService;
 import com.bocit.system.service.ISysDictTypeService;
 import com.bocit.system.service.ISysUserService;
@@ -83,7 +79,7 @@ public class BdapFormController extends BaseController {
     private ApprovalAccess approvalAccess;
 
     @Autowired
-    private UserRealm userRealm;
+    private ApprovalForms approvalForms;
 
     @RequiresPermissions("bdap:bdapForm:view")
     @GetMapping()
@@ -311,37 +307,14 @@ public class BdapFormController extends BaseController {
         BdapApp app = approvalAccess.readable(appId);
         if (!approvalAccess.owns(app, approvalAccess.actor()))
             throw new com.bocit.common.exception.BusinessException("请先领取当前任务");
-        String task = app.getTask();
         BdapFormRendererVo formRenderer = new BdapFormRendererVo();
+        List<BdapFormSec> formSecsFiltered = approvalForms.reviewSections(app, formId);
         BdapForm form = bdapFormService.selectBdapFormById(formId);
-        List<BdapFormSec> formSecs = bdapFormSecService.listBdapFormSecByFormId(formId);
-        List<BdapFormSec> formSecsFiltered = new ArrayList<BdapFormSec>();
-        for (BdapFormSec sec : formSecs) {
-            if (sec.getPerms() == null) {
-                continue;
-            }
-            String[] perms = sec.getPerms().split(":");
-            String permsRole = perms[0];
-            String permsDept = perms[1];
-            String permsTask = perms[2];
-            Boolean permsReassignable = false;
-            if (perms.length == 4 && (AppConstants.REASSIGN).equals(perms[3])) {
-                permsReassignable = true;
-            }
-            String assignGroup = app.getAssignGroup();
-            String assignee = app.getAssignee();
-            SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-            Set<String> roles = userRealm.geAuthorizationInfo(SecurityUtils.getSubject().getPrincipals());
-            for (String role : roles) {
-                if (role.equals(permsRole) && (permsDept.equals(assignGroup) || permsDept.equals("all")) && permsTask.equals(task)
-                        && user.getDept().getDeptName().equals(assignGroup) && assignee.equals(role)) {
-                    if ((permsReassignable && app.getContactedWith().equals(user.getUserName())) || !permsReassignable) {
-                        formSecsFiltered.add(sec);
-                    }
-                }
-            }
+        List<BdapFormQn> formQns = new ArrayList<>();
+        for (BdapFormQn qn : bdapFormQnService.listBdapFormQnByFormId(formId)) {
+            if (formSecsFiltered.stream().anyMatch(sec -> sec.getId().equals(qn.getFormSecId())))
+                formQns.add(qn);
         }
-        List<BdapFormQn> formQns = bdapFormQnService.listBdapFormQnByFormId(formId);
         Map<Long, List<SysDictData>> formQnDictList = new HashMap<>();
         for (BdapFormQn qn : formQns) {
             if (qn.getOptions() != null) {

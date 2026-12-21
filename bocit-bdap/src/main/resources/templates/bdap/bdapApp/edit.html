@@ -5,16 +5,6 @@
   <th:block th:include="include :: header('修改')" />
   <link th:href="@{/css/commentRenderer.css}" rel="stylesheet"/>
 </head>
-<style>
-  .button-save{
-    display: none;
-    width: 100%;
-  }
-  .button-resubmit{
-    display: none;
-    width: 100%;
-  }
-</style>
 <body class="white-bg">
 <div class="wrapper wrapper-content animated fadeInRight ibox-content">
   <form class="form-horizontal m" id="form-bdapApp-add">
@@ -42,13 +32,9 @@
   </div>
 
   <div class="row">
-    <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10 button-save">
-      <button type="button" class="btn btn-sm btn-primary" id="submit"><i class="fa fa-check"></i>Submit</button>
-      <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
-    </div>
-    <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10 button-resubmit">
-      <button type="button" class="btn btn-sm btn-primary" id="resubmit"><i class="fa fa-check"></i>Re-submit</button>
-      <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>Close</button>
+    <div class="col-sm-offset-5 col-sm-10 col-lg-offset-5 col-lg-10">
+      <button type="button" class="btn btn-sm btn-primary" id="submit"><i class="fa fa-check"></i>重新提交</button>
+      <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>关闭页面</button>
     </div>
   </div>
 </div>
@@ -63,16 +49,7 @@
   var formQnAnsList = [[${ formQnAnsList }]];
   var appStatus = [[${ appStatus }]];
 
-  $( window ).on( "load", function() {
-    console.log( "window loaded" );
-    if(appStatus == "rt") {
-      $(".button-resubmit").css("display", "flex");
-    }else{
-      $(".button-save").css("display", "flex");
-    }
-  });
-
-  console.log(formQnAnsList);
+  var resubmitCode = [[${resubmitCode}]];
   $(function () {
 
     // $("#appForm").load(ctx + "bdap/bdapForm/getform/" + formId, function () {
@@ -128,15 +105,7 @@
 
         $.modal.confirm("Are you sure to submit this application?",function() {
           if ($("#form-bdapForm-submit").valid()) {
-            approval.application("edit/2", {formId: formId, appId: appId, version: [[${snapshot.version}]], taskId: [[${snapshot.taskId}]]});
-          }
-        });
-      });
-
-      $("#resubmit").click(function(){
-        $.modal.confirm("Are you sure to re-submit this application?",function() {
-          if ($("#form-bdapForm-submit").valid()) {
-            approval.application("edit/3", {formId: formId, appId: appId, version: [[${snapshot.version}]], taskId: [[${snapshot.taskId}]]});
+            approval.application("edit/" + resubmitCode, {formId: formId, appId: appId, version: [[${snapshot.version}]], taskId: [[${snapshot.taskId}]]});
           }
         });
       });

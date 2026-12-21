@@ -1,0 +1,40 @@
+package com.bocit.bdap.service;
+
+import com.bocit.common.exception.BusinessException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+
+import static com.bocit.bdap.service.ApprovalAccess.require;
+import static com.bocit.bdap.service.ApprovalCommand.Type.*;
+
+/** Deliberately not transactional. Each execute call crosses the single-item transaction proxy. */
+@Service
+@RequiredArgsConstructor
+public class ApprovalBatchService {
+    private final ApprovalService approvals;
+
+    public Map<Integer,String> execute(List<ApprovalCommand.Snapshot> items, ApprovalCommand.Type type)
+            throws Exception {
+        require(type == CLAIM || type == BATCH_APPROVE, "不支持的批量动作");
+        require(items != null && !items.isEmpty() && items.size() <= 100, "请选择 1 至 100 条申请");
+        Set<Integer> ids = new HashSet<>();
+        Set<String> requests = new HashSet<>();
+        for (ApprovalCommand.Snapshot item : items) {
+            require(item != null && item.appId != null && item.requestId != null
+                    && ids.add(item.appId) && requests.add(item.requestId), "批次中存在重复或无效的申请或操作号");
+        }
+        Map<Integer,String> failures = new LinkedHashMap<>();
+        for (ApprovalCommand.Snapshot item : items) {
+            ApprovalCommand cmd = new ApprovalCommand(type, item);
+            if (type == BATCH_APPROVE) cmd.action = 2;
+            try {
+                approvals.execute(cmd);
+            } catch (BusinessException e) {
+                failures.put(item.appId, e.getMessage());
+            }
+        }
+        return failures;
+    }
+}

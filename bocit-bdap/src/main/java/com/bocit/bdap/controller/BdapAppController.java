@@ -78,6 +78,9 @@ public class BdapAppController extends BaseController {
     private ApprovalService approvals;
 
     @Autowired
+    private ApprovalBatchService batches;
+
+    @Autowired
     private ISysRoleService roleService;
 
     @Autowired
@@ -135,20 +138,7 @@ public class BdapAppController extends BaseController {
     @RequiresPermissions("bdap:bdapApp:view")
     @GetMapping("/processing")
     public String processing(ModelMap mmap) {
-        SysUser user = (SysUser) SecurityUtils.getSubject().getPrincipal();
-        List<SysRole> roles = user.getRoles();
-        Boolean reAssignFlag = false;
-        for (SysRole role : roles) {
-            if ("developer".equals(role.getRoleKey())) {
-                reAssignFlag = true;
-                break;
-            }
-        }
-        if (user.getDeptId() != 101L) {
-            reAssignFlag = false;
-        }
-        mmap.put("userId", user.getUserId());
-        mmap.put("reAssignFlag", reAssignFlag);
+        mmap.put("userId", ShiroUtils.getUserId());
         return prefix + "/processing";
     }
 
@@ -191,11 +181,13 @@ public class BdapAppController extends BaseController {
     @GetMapping({"/detail/{id}", "/detail-view/{id}"})
     public String detail(@PathVariable("id") Integer appId, ModelMap mmap) {
         BdapApp bdapApp = access.readable(appId);
-        mmap.put("canReview", access.owns(bdapApp, access.actor()));
+        ApprovalState state = ApprovalState.of(bdapApp);
+        boolean owner = access.owns(bdapApp, access.actor());
+        mmap.put("canApprove", owner && state.allows(AppActionType.APPROVE_INDEX));
+        mmap.put("canExecute", owner && state.allows(AppActionType.FINISH_INDEX));
         mmap.put("snapshot", bdapApp);
         mmap.put("appId", appId);
         mmap.put("appStatus", bdapApp.getStatus());
-        mmap.put("appTask", bdapApp.getTask());
         mmap.put("refNo", bdapApp.getRefNo());
         BdapBusiness bdapBusiness = bdapBusinessService.selectBdapBusinessById(bdapApp.getBizId());
         mmap.put("formId", bdapBusiness.getFormId());
@@ -240,23 +232,7 @@ public class BdapAppController extends BaseController {
     }
 
     private AjaxResult batch(List<ApprovalCommand.Snapshot> items, ApprovalCommand.Type type) throws Exception {
-        if (items == null || items.isEmpty() || items.size() > 100) return AjaxResult.error("请选择 1 至 100 条申请");
-        Set<Integer> ids = new HashSet<>();
-        Set<String> requests = new HashSet<>();
-        for (ApprovalCommand.Snapshot item : items) {
-            if (item == null || item.appId == null || !ids.add(item.appId) || !requests.add(item.requestId))
-                return AjaxResult.error("批次中存在重复或无效的申请或操作号");
-        }
-        Map<Integer,String> failures = new LinkedHashMap<>();
-        for (ApprovalCommand.Snapshot item : items) {
-            ApprovalCommand cmd = new ApprovalCommand(type, item);
-            if (type == BATCH_APPROVE) cmd.action = 2;
-            try {
-                approvals.execute(cmd);
-            } catch (BusinessException e) {
-                failures.put(item.appId, e.getMessage());
-            }
-        }
+        Map<Integer,String> failures = batches.execute(items, type);
         return failures.isEmpty() ? AjaxResult.success() : AjaxResult.error("以下申请操作失败 " + failures, failures);
     }
 
@@ -416,10 +392,9 @@ public class BdapAppController extends BaseController {
         mmap.put("userDept", user.getDept().getDeptName());
         List<BdapFormQnAnsVo> formQnAnsList = bdapFormQnAnsService.listFormQnAnsByAppId(id);
         mmap.put("formQnAnsList", formQnAnsList);
-        String actionCode = AppActionType.REJECT_INDEX.getCode();
-        if(bdapApp.getStatus().equals(AppStatus.RETURN_INDEX.getCode())){
-            actionCode = AppActionType.RETURN_INDEX.getCode();
-        }
+        ApprovalState state = ApprovalState.of(bdapApp);
+        mmap.put("resubmitCode", state.resubmitCode());
+        String actionCode = state.reasonAction().getCode();
         BdapComment lastComment = bdapCommentService.getLastCommentByAppIdActionType(id, actionCode);
         mmap.put("comment", lastComment);
         return prefix + "/edit";

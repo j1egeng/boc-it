@@ -1,0 +1,103 @@
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.547 s -- in com.bocit.bdap.service.ApprovalStateTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.459 s - in local.workflow.WorkflowTest
+
+python -X utf8 local/verify_state.py
+Action history: ['0', '4', '2']
+PASS #58 transfer once, task ID unchanged, old owner blocked, new owner approved
+Action history: ['0', '2']
+Action history: ['0', '2']
+PASS #59, #60 mixed batch isolated failures, replay safe, same outcome as single approval
+PASS #61 execution rejects approval, return needs reason, applicant may close
+PASS
+
+python -X utf8 local/verify_workflow.py
+Application 62 status r role developer
+Application 62 status c role None
+Action history: ['0', '1', '3', '2']
+Application 63 status x role None
+Application 64 status p role opwt_maker
+Application 64 status rt role developer
+Application 64 status p role opwt_maker
+Application 64 status c role None
+Action history: ['0', '2', '6', '3', '5']
+Application 65 status r role developer
+Application 65 status p role checker
+Application 65 status p role lead
+Application 65 status c role None
+Action history: ['0', '1', '3', '2', '1', '2', '2', '5']
+PASS
+
+python -X utf8 local/verify_approval.py
+PASS role/department/applicant, release and reclaim, close and resubmit permissions
+#67 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#68 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#69 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#70 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#71 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#72 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#73 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#74 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#75 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#76 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+Action history: ['0', '2', '1', '2', '2', '5']
+PASS repeated lead node, different keys racing to approve, engine and comments
+PASS batch ownership and duplicate approval
+PASS
+
+node local/verify_state_ui.js
+UI sample 80
+reviewer true 2
+PASS reviewer batch checkbox, actions, reason validation
+operator false 4
+PASS operator batch checkbox, actions, reason validation
+PASS 80 completed
+
+python -X utf8 local/trace_workflow.py 58
+Application 58 | it-COMMON | instance 15001 | status c
+Engine tasks (role, state)
+  1. usertask1 developer ended
+  2. usertask2 checker ended
+Application events (actor, action)
+  1. admin submit
+  2. dispatcher reassign
+  3. reviewer approve
+Current task matches the application.
+
+python -X utf8 local/trace_workflow.py 65
+Application 65 | it-OPERATION-PLUS | instance 15158 | status c
+Engine tasks (role, state)
+  1. usertask1 developer ended
+  2. usertask2 lead ended
+  3. usertask1 developer ended
+  4. usertask2 lead ended
+  5. usertask3 checker ended
+  6. usertask2 lead ended
+  7. usertask3 checker ended
+  8. opwttask opwt_maker ended
+Application events (actor, action)
+  1. admin submit
+  2. lead reject
+  3. admin resubmit
+  4. lead approve
+  5. reviewer reject
+  6. lead approve
+  7. reviewer approve
+  8. operator finish
+Current task matches the application.
+
+Local MySQL checks, application IDs 58-80
+total, completed, closed, inconsistent terminal fields, active tasks
+23 20 3 0 0
+action_type, comment count
+0 23
+1 6
+2 25
+3 3
+4 1
+5 4
+6 2
+application 58, operation, task ID, expected version
+CREATE NULL NULL
+CLAIM 15014 1
+REASSIGN 15014 2
+REVIEW 15014 3

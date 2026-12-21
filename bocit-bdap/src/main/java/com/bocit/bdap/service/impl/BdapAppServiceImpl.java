@@ -3,6 +3,9 @@ package com.bocit.bdap.service.impl;
 import java.util.*;
 
 import com.bocit.bdap.constants.AppConstants;
+import com.bocit.bdap.Enums.AppActionType;
+import com.bocit.bdap.service.ApprovalState;
+import com.bocit.bdap.service.ApprovalAccess;
 import com.bocit.common.core.page.PageDomain;
 import com.github.pagehelper.PageHelper;
 import com.bocit.framework.shiro.realm.UserRealm;
@@ -30,6 +33,9 @@ public class BdapAppServiceImpl implements IBdapAppService {
 
     @Autowired
     private UserRealm userRealm;
+
+    @Autowired
+    private ApprovalAccess access;
 
 
     /**
@@ -132,13 +138,19 @@ public class BdapAppServiceImpl implements IBdapAppService {
 
     @Override
     public List<BdapApp> listAppByOwner(PageDomain page) {
-        SysUser user = ShiroUtils.getSysUser();
         String[] roles = currentRoles();
         if (roles.length == 0) {
             return Collections.emptyList();
         }
+        SysUser actor = access.actor();
         startTaskPage(page, false);
-        return bdapAppMapper.listAppByOwner(user.getDept().getDeptName(), roles, user.getUserId());
+        List<BdapApp> rows = bdapAppMapper.listAppByOwner(actor.getDept().getDeptName(), roles, actor.getUserId());
+        for (BdapApp row : rows) {
+            row.getParams().put("canApprove", access.owns(row, actor)
+                    && ApprovalState.of(row).allows(AppActionType.APPROVE_INDEX));
+            row.getParams().put("canTransfer", access.canTransfer(row, actor));
+        }
+        return rows;
     }
 
     @Override

@@ -63,7 +63,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="listCommentsByAppId" parameterType="Integer" resultMap="BdapCommentVoResult">
     	<include refid="selectBdapCommentForDisplay"/>
-		where c.app_id = #{appId}
+		where c.app_id = #{appId} order by c.id
     </select>
 
     <select id="selectBdapCommentById" parameterType="Integer" resultMap="BdapCommentResult">

@@ -1,5 +1,6 @@
 package com.bocit.bdap.service;
 
+import com.bocit.bdap.Enums.AppActionType;
 import com.bocit.bdap.domain.BdapApp;
 import com.bocit.bdap.mapper.BdapAppMapper;
 import com.bocit.common.exception.BusinessException;
@@ -40,7 +41,7 @@ public class ApprovalAccess {
     }
 
     boolean candidate(BdapApp a, SysUser u) {
-        return "p".equals(a.getStatus()) && !u.getUserId().equals(a.getAppCreatedBy())
+        return ApprovalState.of(a).isWork() && !u.getUserId().equals(a.getAppCreatedBy())
                 && u.getDept().getDeptName().equals(a.getAssignGroup())
                 && roles(u).contains(a.getAssignee());
     }
@@ -50,13 +51,14 @@ public class ApprovalAccess {
     }
 
     public boolean canTransfer(BdapApp a, SysUser u) {
-        return owns(a, u) && Long.valueOf(101).equals(u.getDeptId()) && roles(u).contains("developer");
+        return owns(a, u) && ApprovalState.of(a).allows(AppActionType.REASSIGN_INDEX)
+                && Long.valueOf(101).equals(u.getDeptId()) && roles(u).contains("developer");
     }
 
     public void requireApplicantTask(BdapApp a, SysUser u) {
         require(a != null && u.getUserId().equals(a.getAppCreatedBy())
                 && u.getDeptId().equals(a.getSubmittedDep()) && u.getDept().getDeptName().equals(a.getAssignGroup())
-                && "usertask1".equals(a.getTask()) && ("r".equals(a.getStatus()) || "rt".equals(a.getStatus())),
+                && ApprovalState.of(a).allows(AppActionType.RESUBMIT_INDEX),
                 "仅申请人可操作当前退回的申请");
     }
 

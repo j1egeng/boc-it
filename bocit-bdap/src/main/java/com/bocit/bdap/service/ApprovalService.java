@@ -2,7 +2,7 @@ package com.bocit.bdap.service;
 
 import com.bocit.bdap.constants.AppConstants;
 import com.bocit.bdap.domain.*;
-import com.bocit.bdap.entity.dto.WorkflowInfoDto;
+import com.bocit.bdap.Enums.AppActionType;
 import com.bocit.bdap.mapper.BdapAppMapper;
 import com.bocit.common.exception.BusinessException;
 import com.bocit.system.domain.SysUser;
@@ -10,9 +10,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.URISyntaxException;
-import java.util.*;
+import java.util.Date;
 
+import static com.bocit.bdap.Enums.AppActionType.*;
 import static com.bocit.bdap.service.ApprovalAccess.require;
 import static com.bocit.bdap.service.ApprovalCommand.Type.*;
 
@@ -23,7 +23,7 @@ public class ApprovalService {
     private final BdapAppMapper apps;
     private final IBdapAppService references;
     private final IBdapCommentService comments;
-    private final IBdapWorkflowService workflow;
+    private final ApprovalWorkflow workflow;
     private final IBdapBusinessService businesses;
     private final ApprovalAccess access;
     private final ApprovalForms forms;
@@ -50,7 +50,10 @@ public class ApprovalService {
         BdapBusiness biz = businesses.selectBdapBusinessById(cmd.bizId);
         require(biz != null && "ITD".equals(user.getDept().getDeptName()), "业务或申请部门不匹配");
         BdapApp app = new BdapApp();
-        forms.validate(cmd, app, biz.getFormId());
+        require(cmd.snapshot.appId == null && cmd.snapshot.version == null && cmd.snapshot.taskId == null,
+                "新申请不能绑定已有任务");
+        ApprovalState.NEW.check(SUBMIT_INDEX);
+        forms.validate(cmd, app, biz.getFormId(), SUBMIT_INDEX);
         app.setBizId(biz.getId());
         app.setWorkflowId(biz.getWfModelId());
         app.setRefNo(references.getRefNo());
@@ -61,17 +64,10 @@ public class ApprovalService {
         app.setAppCreatedBy(user.getUserId());
         app.setVersion(1);
 
-        WorkflowInfoDto start = new WorkflowInfoDto();
-        start.setAssignee(user.getUserName());
-        start.setDeploymentId(app.getWorkflowId());
-        WorkflowInfoDto first = workflow.startWorkflow(start);
-        require(first.getTaskId() != null && "usertask1".equals(first.getTask()), STALE);
-        app.setExecutionId(first.getProcessInstanceId());
-        app.setTaskId(first.getTaskId());
-        advance(app, "2", user);
+        workflow.start(app, user.getUserName());
         require(apps.insertBdapApp(app) == 1, "申请保存失败");
         forms.save(cmd, app.getId(), user.getUserId());
-        comment(app, user, AppConstants.MAKE, "0", null);
+        comment(app, user, AppConstants.MAKE, SUBMIT_INDEX, null);
         return app;
     }
 
@@ -80,6 +76,7 @@ public class ApprovalService {
         require(s.appId != null && s.version != null && s.taskId != null && !s.taskId.isEmpty(), STALE);
         BdapApp app = apps.selectBdapAppById(s.appId);
         require(app != null && s.version.equals(app.getVersion()) && s.taskId.equals(app.getTaskId()), STALE);
+        ApprovalState state = ApprovalState.of(app);
         if (cmd.type == RESUBMIT || cmd.type == CLOSE) {
             access.requireApplicantTask(app, user);
         } else if (cmd.type == CLAIM) {
@@ -94,12 +91,7 @@ public class ApprovalService {
         app.setVersion(s.version + 1);
         app.setAppUpdatedBy(user.getUserId());
         app.setAppUpdatedTime(new Date());
-        WorkflowInfoDto query = new WorkflowInfoDto();
-        query.setExecutionId(app.getExecutionId());
-        WorkflowInfoDto live = workflow.searchInstanceStatus(query);
-        require(!live.isCompleted() && s.taskId.equals(live.getTaskId())
-                && app.getTask().equals(live.getTask()) && app.getAssignee().equals(live.getAssignee())
-                && app.getAssignGroup().equals(live.getAssignGroup()), STALE);
+        workflow.verify(app);
 
         switch (cmd.type) {
             case CLAIM:
@@ -109,37 +101,20 @@ public class ApprovalService {
                 owner(app, null);
                 break;
             case REASSIGN:
-                require(access.canTransfer(app, user), "无权重新分配");
-                SysUser target = access.activeUser(cmd.targetId);
-                require(!user.getUserId().equals(target.getUserId()) && access.candidate(app, target)
-                        && user.getDeptId().equals(target.getDeptId()), "接收人不符合任务要求");
-                owner(app, target);
-                app.setContactedWith(target.getUserName());
-                comment(app, user, AppConstants.REASSIGN, "4", target.getUserName());
+                transfer(cmd, app, user);
                 break;
             case CLOSE:
-                advance(app, "1", user);
-                require("x".equals(app.getStatus()), "流程未关闭");
+                workflow.close(app);
                 break;
             case RESUBMIT:
-                require(Integer.valueOf("rt".equals(app.getStatus()) ? 3 : 2).equals(cmd.action), "重新提交动作不匹配");
-                forms.validate(cmd, app, businesses.selectBdapBusinessById(app.getBizId()).getFormId());
-                forms.save(cmd, app.getId(), user.getUserId());
-                comment(app, user, AppConstants.RESUBMIT, "3", null);
-                advance(app, cmd.action.toString(), user);
+                require(Integer.valueOf(state.resubmitCode()).equals(cmd.action), "重新提交动作不匹配");
+                recordAndAdvance(cmd, app, user, RESUBMIT_INDEX);
                 break;
             case REVIEW:
             case BATCH_APPROVE:
-                boolean execute = "opwttask".equals(app.getTask());
-                require(execute ? cmd.action == 5 || cmd.action == 6 : cmd.action == 1 || cmd.action == 2,
-                        "当前任务不允许该动作");
-                if (cmd.type == REVIEW) {
-                    forms.validate(cmd, app, businesses.selectBdapBusinessById(app.getBizId()).getFormId());
-                    forms.save(cmd, app.getId(), user.getUserId());
-                }
-                comment(app, user, cmd.action == 6 ? AppConstants.OPERATE : AppConstants.CHECK,
-                        cmd.action.toString(), String.join("\n", cmd.answers.values()));
-                advance(app, cmd.action == 5 ? "2" : cmd.action.toString(), user);
+                AppActionType action = state.reviewAction(cmd.action);
+                require(cmd.type != BATCH_APPROVE || action == APPROVE_INDEX, "批量操作只支持通过");
+                recordAndAdvance(cmd, app, user, action);
                 break;
             default:
                 throw new BusinessException("未知操作");
@@ -154,35 +129,36 @@ public class ApprovalService {
         app.setContactedWith(null);
     }
 
-    private void advance(BdapApp app, String check, SysUser user) throws URISyntaxException {
-        WorkflowInfoDto request = new WorkflowInfoDto();
-        request.setExecutionId(app.getExecutionId());
-        request.setTaskId(app.getTaskId());
-        request.setCheck(check);
-        WorkflowInfoDto next = workflow.completeTask(request);
-        if (next.isCompleted()) {
-            app.setStatus("1".equals(check) ? "x" : "c");
-            app.setFinishedDep(user.getDept().getDeptName());
-            app.setFinishedTime(new Date());
-        } else {
-            require(next.getTaskId() != null, STALE);
-            app.setStatus("usertask1".equals(next.getTask()) ? ("6".equals(check) ? "rt" : "r") : "p");
-        }
-        app.setTaskId(next.getTaskId());
-        app.setTask(next.getTask());
-        app.setAssignee(next.getAssignee());
-        app.setAssignGroup(next.getAssignGroup());
-        owner(app, null);
+    private void transfer(ApprovalCommand cmd, BdapApp app, SysUser user) {
+        require(access.canTransfer(app, user), "无权重新分配");
+        SysUser target = access.activeUser(cmd.targetId);
+        require(!user.getUserId().equals(target.getUserId()) && access.candidate(app, target)
+                && user.getDeptId().equals(target.getDeptId()), "接收人不符合任务要求");
+        owner(app, target);
+        app.setContactedWith(target.getUserName());
+        comment(app, user, AppConstants.REASSIGN, REASSIGN_INDEX, target.getUserName());
     }
 
-    private void comment(BdapApp app, SysUser user, String event, String action, String remarks) {
+    private void recordAndAdvance(ApprovalCommand cmd, BdapApp app, SysUser user, AppActionType action)
+            throws Exception {
+        Long formId = businesses.selectBdapBusinessById(app.getBizId()).getFormId();
+        forms.validate(cmd, app, formId, action);
+        forms.save(cmd, app.getId(), user.getUserId());
+        String event = action == RESUBMIT_INDEX ? AppConstants.RESUBMIT
+                : action == RETURN_INDEX ? AppConstants.OPERATE : AppConstants.CHECK;
+        String remarks = action == RESUBMIT_INDEX ? null : String.join("\n", cmd.answers.values());
+        comment(app, user, event, action, remarks);
+        workflow.advance(app, action);
+    }
+
+    private void comment(BdapApp app, SysUser user, String event, AppActionType action, String remarks) {
         BdapComment row = new BdapComment();
         row.setAppId(app.getId());
         row.setVersion(1);
         row.setCreatedTime(new Date());
         row.setCreatedBy(user.getUserId());
         row.setActionEvent(event);
-        row.setActionType(action);
+        row.setActionType(action.getCode());
         row.setRemarks(remarks);
         boolean applicant = user.getUserId().equals(app.getAppCreatedBy());
         row.setAssignee(applicant ? user.getUserName() : app.getAssignee());

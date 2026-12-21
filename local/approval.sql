@@ -22,3 +22,19 @@ INSERT INTO sys_user(user_id,dept_id,login_name,user_name,user_type,password,sal
 INSERT INTO sys_user_role(user_id,role_id)
  SELECT 44,2 FROM sys_user WHERE user_id=44 AND login_name='outside'
  AND NOT EXISTS (SELECT 1 FROM sys_user_role WHERE user_id=44 AND role_id=2);
+
+-- Local transfer example. Only the dedicated checker has the additional developer role.
+START TRANSACTION;
+INSERT INTO sys_role(role_id,role_name,role_key,role_sort,data_scope,status,del_flag)
+ SELECT 46,'本地转派示例','developer',5,'1','0','0'
+ WHERE NOT EXISTS (SELECT 1 FROM sys_role WHERE role_id=46 OR role_key='developer');
+INSERT INTO sys_user(user_id,dept_id,login_name,user_name,user_type,password,salt)
+ SELECT 46,101,'dispatcher','Local Dispatcher','00',MD5(CONCAT('dispatcher','BocitDemo8!','local46')),'local46'
+ WHERE NOT EXISTS (SELECT 1 FROM sys_user WHERE user_id=46 OR login_name='dispatcher');
+INSERT INTO sys_user_role(user_id,role_id)
+ SELECT u.user_id,r.role_id FROM sys_user u CROSS JOIN sys_role r
+ WHERE u.user_id=46 AND u.login_name='dispatcher' AND u.user_name='Local Dispatcher'
+ AND ((r.role_id=2 AND r.role_key='checker') OR
+      (r.role_id=46 AND r.role_key='developer' AND r.role_name='本地转派示例'))
+ AND NOT EXISTS (SELECT 1 FROM sys_user_role ur WHERE ur.user_id=u.user_id AND ur.role_id=r.role_id);
+COMMIT;

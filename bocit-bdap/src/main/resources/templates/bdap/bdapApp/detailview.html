@@ -107,13 +107,13 @@
         <form class="form-horizontal m" id="form-bdapForm-submit" >
           <div id="form-body"></div>
           <div id="form-submit">
-            <div class="button-group-check">
+            <div class="button-group-check" th:if="${canApprove}">
               <a type="button" class="btn btn-sm btn-primary" id="accept" onclick="submitConfirmation(2)"><i class="fa fa-check"></i>通过并提交</a>
-              <a type="button" class="btn btn-sm btn-danger" id="reject" disabled><i class="fa fa-close"></i>拒绝并退回</a>
+              <button type="button" class="btn btn-sm btn-danger" id="reject" disabled onclick="submitConfirmation(1)"><i class="fa fa-close"></i>拒绝并退回</button>
             </div>
-            <div class="button-group-complete">
-              <a type="button" class="btn btn-sm btn-primary" id="accept" onclick="submitCompleteForm(5)"><i class="fa fa-check"></i>完成</a>
-              <a type="button" class="btn btn-sm btn-danger" id="amend" disabled><i class="fa fa-close"></i>退回修改</a>
+            <div class="button-group-complete" th:if="${canExecute}">
+              <a type="button" class="btn btn-sm btn-primary" id="finish" onclick="submitCompleteForm(5)"><i class="fa fa-check"></i>完成</a>
+              <button type="button" class="btn btn-sm btn-danger" id="amend" disabled onclick="submitConfirmation(6)"><i class="fa fa-close"></i>退回修改</button>
             </div>
           </div>
         </form>
@@ -135,7 +135,6 @@
     var formId = [[${ formId }]];
     var refNo = [[${ refNo }]];
     var assigneeLabel = [[${ assigneeLabel }]];
-    var appTask = [[${appTask}]];
 
     $(function () {
       // $("#check-form").hide();
@@ -155,37 +154,19 @@
 
       });
 
-      if (![[${canReview}]]) return;
+      if (![[${canApprove}]] && ![[${canExecute}]]) return;
       $.get( ctx + "bdap/bdapForm/render-check-form/" + formId + "/" + appId, function(data){
         console.log(data);
         formRenderer.renderForm(data);
         if(data.bdapformSec.length !== 0){
           $("#check-form").css("display", "flex");
-          if(appTask === "completiontask"){
-            $(".button-group-complete").css("display", "flex");
-          }else if(appTask === "opwttask"){
-            $(".button-group-complete").css("display", "flex");
-            $("#form-body").change(function(){
-              if($(this).find(".form-control").val().length === 0){
-                $("#amend").attr("disabled", true);
-                $("#amend").removeAttr("onclick");
-              }else{
-                $("#amend").attr("disabled", false);
-                $("#amend").attr("onclick", 'submitConfirmation(6)');
-              }
+          $(".button-group-check, .button-group-complete").css("display", "flex");
+          $("#form-body").on("input change", function() {
+            var filled = $(this).find(".form-control").toArray().some(function(field) {
+              return field.value.trim().length > 0;
             });
-          }else{
-            $(".button-group-check").css("display", "flex");
-            $("#form-body").change(function(){
-              if($(this).find(".form-control").val().length === 0){
-                $("#reject").attr("disabled", true);
-                $("#reject").removeAttr("onclick");
-              }else{
-                $("#reject").attr("disabled", false);
-                $("#reject").attr("onclick", 'submitConfirmation(1)');
-              }             
-            });
-          }
+            $("#reject, #amend").prop("disabled", !filled);
+          });
         }
       });
 

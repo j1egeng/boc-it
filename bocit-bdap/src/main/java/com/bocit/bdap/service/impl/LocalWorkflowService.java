@@ -78,10 +78,6 @@ public class LocalWorkflowService extends BdapWorkflowServiceImpl {
 
     @Override
     public WorkflowInfoDto searchInstanceStatus(WorkflowInfoDto request) {
-        WorkflowInfoDto result = call("searchInstanceStatus", request);
-        // Manager rejection in PLUS goes to the team lead, not the applicant.
-        if ("1".equals(request.getCheck()) && "lead".equals(result.getAssignee()))
-            result.setStatus("review");
-        return result;
+        return call("searchInstanceStatus", request);
     }
 }

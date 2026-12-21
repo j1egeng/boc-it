@@ -45,7 +45,6 @@
     <script th:inline="javascript">
     var editFlag = [[${@permission.hasPermi('bdap:bdapBusiness:edit')}]];
     var removeFlag = [[${@permission.hasPermi('bdap:bdapBusiness:remove')}]];
-    var reAssignFlag = [[${reAssignFlag}]];
     var prefix = ctx + "bdap/bdapApp";
 
     $(function () {
@@ -62,7 +61,10 @@
             sortOrder: 'desc',
             showExport: true,
             columns: [{
-                checkbox: true
+                checkbox: true,
+                formatter: function (value, row) {
+                    return {disabled: !row.params.canApprove};
+                }
             },
                 {
                     field: 'id',
@@ -115,7 +117,7 @@
                         var userId = [[${userId}]];
                         actions.push('<a class="btn btn-primary btn-xs" href="#" onclick="$.operate.quickView(\'' + row.id + '\')"><i class="fa fa-search"></i>查看</a> ');
                         if (row.ownerId == userId) {
-                            if (reAssignFlag === true) {
+                            if (row.params.canTransfer) {
                                 actions.push('<a class="btn btn-success btn-xs" href="#" onclick="$.operate.reAssign(\'' + row.id + '\')"><i class="fa fa-user"></i>重新分配</a> ');
                             }
                             actions.push('<a class="btn btn-warning btn-xs process" href="#" onclick="$.operate.process(\'' + row.id + '\')"><i class="fa fa-edit"></i>处理</a> ');
