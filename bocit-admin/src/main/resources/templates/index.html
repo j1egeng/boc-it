@@ -16,6 +16,18 @@
     <link th:href="@{/ruoyi/css/ry-ui.css?v=3.3.0}" rel="stylesheet"/>
     <style type="text/css">
         #content-main.max { height: calc(100% - 110px); overflow: hidden; width: 100%; height: 100%; left: 0px; position: absolute; top: 0px; z-index: 9998; margin: 0; }
+        #approval-panel { width: 380px; font-size: 14px; max-width: 92vw; padding: 0; color: #334155; border-radius: 10px; overflow: hidden; }
+        #approval-panel header, #approval-panel footer { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+        #approval-panel footer { background: #f5f8fb; }
+        #approval-items { max-height: 58vh; overflow-y: auto; }
+        #approval-items button { display: block; width: 100%; border: 0; border-top: 1px solid #e9eef4; padding: 12px 16px; text-align: left; background: white; color: #546579; }
+        #approval-items button:hover, #approval-items button:focus { background: #f1f7fe; }
+        #approval-items strong { color: #334155; }
+        #approval-items .fresh strong:before { content: '●'; color: #146fc1; margin-right: 7px; }
+        #approval-items small { display: block; font-size: 12px; margin-top: 6px; color: #5b6b80; }
+        #approval-items b { font-size: 12px; color: #ae410c; float: right; }
+        #approval-items p { padding: 24px; text-align: center; }
+        #approval-count { background: #bd391e; color: white; margin-left: 5px; }
     </style>
 </head>
 <body class="fixed-sidebar full-height-layout gray-bg" style="overflow: hidden" th:classappend="${@config.getKey('sys.index.skinName')}">
@@ -95,6 +107,20 @@
                 <ul class="nav navbar-top-links navbar-right welcome-message">
                     <!--  <li><a title="使用文档" href="http://doc.ruoyi.vip" target="_blank"><i class="fa fa-question-circle"></i> 使用文档</a></li> -->
 	                <li><a title="全屏显示" id="fullScreen"><i class="fa fa-arrows-alt"></i> Full Screen</a></li>
+                    <li class="dropdown" id="approval-inbox" th:if="${@environment.getProperty('spring.profiles.active') == 'local'}">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false" id="approval-bell">
+                            <i class="fa fa-bell-o"></i> 审批通知<span class="badge" id="approval-count" aria-live="polite"></span>
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-right" id="approval-panel">
+                            <header><strong>审批通知</strong><span id="approval-summary"></span></header>
+                            <div id="approval-items" aria-live="polite"></div>
+                            <footer>
+                                <button class="btn btn-white btn-xs" id="approval-prev">上一页</button>
+                                <span id="approval-page"></span>
+                                <button class="btn btn-white btn-xs" id="approval-next">下一页</button>
+                            </footer>
+                        </div>
+                    </li>
                     <li class="dropdown user-menu">
 						<a href="javascript:" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown">
 							<img th:src="(${user.avatar} == '') ? @{/img/profile.jpg} : @{/profile/avatar/} + ${user.avatar}" class="user-image">
@@ -175,5 +201,6 @@ function resetPwd() {
     $.modal.open("Reset Password", url, '800', '500');
 }
 </script>
+<script th:src="@{/js/approval-inbox.js}"></script>
 </body>
 </html>

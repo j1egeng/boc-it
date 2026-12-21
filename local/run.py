@@ -108,6 +108,7 @@ def migrate_approvals():
     ensure_approval_columns(db)
     sql(Path('local/approval.sql').read_text(encoding='utf8'), db)
     sql(Path('local/recovery.sql').read_text(encoding='utf8'), db)
+    sql(Path('local/notifications.sql').read_text(encoding='utf8'), db)
     # Only bind legacy rows to a matching live engine task and unambiguous owner.
     sql("""UPDATE bdap_app a JOIN bocit_workflow.ACT_RU_TASK t
            ON t.PROC_INST_ID_=a.execution_id AND t.TASK_DEF_KEY_=a.task AND t.ASSIGNEE_=a.assignee

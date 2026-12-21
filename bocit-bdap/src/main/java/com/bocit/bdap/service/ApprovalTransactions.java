@@ -31,6 +31,7 @@ public class ApprovalTransactions {
     private final ApprovalForms forms;
 
     private final RecoveryStore recovery;
+    private final ApprovalInbox inbox;
 
     // Commit the intent before the first engine mutation. Purely local ownership changes
     // still complete in one transaction and share the same application fence.
@@ -80,6 +81,7 @@ public class ApprovalTransactions {
                     if (cmd.type == REASSIGN) transfer(cmd, app, user);
                     else owner(app, cmd.type == CLAIM ? user : null);
                     require(apps.saveTask(app) == 1 && apps.finishOperation(s.requestId, app.getId()) == 1, STALE);
+                    inbox.refresh(app);
                     return app.getId();
                 case CLOSE:
                     action = null;
@@ -155,6 +157,7 @@ public class ApprovalTransactions {
             workflow.project(app, intent.action, receipt);
             require(apps.saveTask(app) == 1, STALE);
         }
+        inbox.refresh(app);
         require(apps.finishOperation(id, app.getId()) == 1, "操作结果保存失败");
         recovery.complete(id, attempt, app.getId(), receipt,
                 "APPLIED".equals(receipt.getOperationState()) ? "HISTORY_REPAIRED" : "DELIVERED");

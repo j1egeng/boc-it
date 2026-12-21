@@ -1,0 +1,75 @@
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.919 s -- in com.bocit.bdap.service.ApprovalStateTest
+
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.405 s - in local.workflow.WorkflowTest
+
+python -X utf8 local/verify_notifications.py --pause
+PAUSE #126 claimed and read, restart normally and run --resume 126
+
+python -X utf8 local/verify_notifications.py --resume 126
+PASS #126 read state survived restart, one Quartz registration, automatic reminder without manual trigger
+
+python -X utf8 local/verify_state.py
+Action history: ['0', '4', '2']
+PASS #127 transfer once, task ID unchanged, old owner blocked, new owner approved
+Action history: ['0', '2']
+Action history: ['0', '2']
+PASS #128, #129 mixed batch isolated failures, replay safe, same outcome as single approval
+PASS #130 execution rejects approval, return needs reason, applicant may close
+PASS
+
+python -X utf8 local/verify_approval.py
+PASS role/department/applicant, release and reclaim, close and resubmit permissions
+#132 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#133 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#134 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#135 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#136 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#137 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#138 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#139 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#140 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#141 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+Action history: ['0', '2', '1', '2', '2', '5']
+PASS repeated lead node, different keys racing to approve, engine and comments
+PASS batch ownership and duplicate approval
+PASS
+
+python -X utf8 local/verify_workflow.py
+Application 145 status r role developer
+Application 145 status c role None
+Action history: ['0', '1', '3', '2']
+Application 146 status x role None
+Application 147 status p role opwt_maker
+Application 147 status rt role developer
+Application 147 status p role opwt_maker
+Application 147 status c role None
+Action history: ['0', '2', '6', '3', '5']
+Application 148 status r role developer
+Application 148 status p role checker
+Application 148 status p role lead
+Application 148 status c role None
+Action history: ['0', '1', '3', '2', '1', '2', '2', '5']
+PASS
+
+python -X utf8 local/verify_notifications.py --ui
+Checking assignment 149
+PASS browser badge, overdue message, opened correct approval, unread reduced by 1
+PASS #149 3 candidates, cross-user read denied, release and transfer, 1 reminder after repeated scans
+PASS #150 applicant excluded, 0 reminders after completion
+PASS #151 return and resubmit, only the new execution task alerted
+PASS #152 rejected then closed, 0 reminders after close
+PASS #153 4 injected failures, 1/2/4 minute backoff, manual queue, admin-only retry
+PASS #154 pending reconciliation hidden, 0 stale reminders, 1 completion after history repair
+PASS notification scenarios
+
+python -X utf8 local/audit_notifications.py 126 154
+Applications / completed / closed / invalid terminal fields 29 25 4 0
+Operations / matching receipts and finished tasks / pending or uncleared 81 81 0
+Historical tasks / distinct completed task receipts / active tasks 81 81 0
+Start receipts / distinct instances 29 29
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 139 139 4 0 0
+Completed / closed / completion cards / mismatches 25 4 25 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit

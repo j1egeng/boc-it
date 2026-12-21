@@ -4,6 +4,8 @@ server:
 bocit:
   profile: ./.local/files/
   addressEnabled: false
+  approval:
+    reminder-minutes: 1440
 logging:
   config: file:./local/logback.xml
   level:
