@@ -26,6 +26,12 @@ public class WorkflowInfoDto {
     private List<String> roles;
     private String task;
     private String taskId;
+    private String sourceTaskId;
+    private String requestId;
+    private String fingerprint;
+    private String actor;
+    private String department;
+    private String operationState;
 
 
 }

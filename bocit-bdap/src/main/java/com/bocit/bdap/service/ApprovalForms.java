@@ -5,7 +5,6 @@ import com.bocit.bdap.constants.FilePathConstants;
 import com.bocit.bdap.domain.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -80,11 +79,11 @@ public class ApprovalForms {
                 require(answers.updateBdapFormQnAns(answer) == 1, "保存表单失败");
             }
         }
-        for (Map.Entry<String,MultipartFile> field : cmd.files.entrySet()) {
-            MultipartFile file = field.getValue();
-            String name = Paths.get(file.getOriginalFilename()).getFileName().toString();
-            Path path = Paths.get(FilePathConstants.attachmentPath, UUID.randomUUID().toString());
-            Files.write(path, file.getBytes(), StandardOpenOption.CREATE_NEW);
+        for (Map.Entry<String,ApprovalCommand.Upload> field : cmd.files.entrySet()) {
+            ApprovalCommand.Upload file = field.getValue();
+            String name = Paths.get(file.name).getFileName().toString();
+            Path path = Paths.get(FilePathConstants.attachmentPath, cmd.snapshot.requestId + "-" + field.getKey());
+            Files.write(path, file.bytes);
             BdapFormQnAns answer = insert(appId, cmd.formId, Long.valueOf(field.getKey()), name, actor);
             BdapAttachment attachment = new BdapAttachment();
             attachment.setAppId(appId);
@@ -92,7 +91,7 @@ public class ApprovalForms {
             attachment.setVersion(1);
             attachment.setFilePath(path.toString());
             attachment.setFileName(name);
-            attachment.setFileSize(Long.toString(file.getSize()));
+            attachment.setFileSize(Long.toString(file.bytes.length));
             attachment.setCreatedBy(actor);
             attachment.setCreatedTime(new Date());
             require(attachments.insertBdapAttachment(attachment) == 1, "保存附件失败");

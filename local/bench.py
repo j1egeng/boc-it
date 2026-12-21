@@ -62,7 +62,7 @@ def server(label,db,user):
         raise RuntimeError('Port 18084 already occupied')
     url = f'jdbc:mysql://127.0.0.1:{local_env.DBPORT}/{db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8'
     cmd = ['java','-Xmx512m','-Dfile.encoding=UTF-8','-Dspring.profiles.active=local',
-           '-jar',str(DIR/(label+'.war')),'--server.port=18084','--server.address=127.0.0.1',
+           '-jar',str(DIR/(label+'.war')),'--server.port=18084','--bocit.recovery.enabled=false','--server.address=127.0.0.1',
            '--spring.datasource.druid.master.url='+url,'--spring.datasource.druid.master.username='+user,
            '--mybatis.mapperLocations=file:./.local/bench/'+label+'/**/*Mapper.xml']
     with (DIR/f'{label}.log').open('wb') as log:

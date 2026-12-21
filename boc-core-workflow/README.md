@@ -44,10 +44,12 @@ python -X utf8 local/verify_workflow.py
 
 - 独立 Maven 工程复用 `bocit-bdap/src/main/resources/workflow/it-*.bpmn`。启动只部署这三份模型。依赖放在 target/lib，解决 Activiti 6 在嵌套 JAR 中相对引用 XSD 失败的问题。打包和运行时保留该目录。
 - 业务应用使用原有登录、表单、领取、审批记录及列表。本地适配器 LocalWorkflowService 根据 Shiro 会话传入账号、部门和角色。任务领取归属存在业务表，Activiti 的 assignee 沿用原图的角色含义。实际办理人见业务意见表。
-- 工作流服务仅监听 127.0.0.1 的 18083 端口，启动脚本为两端生成临时访问令牌。就绪接口为 GET /boc-core/workflow/ready。其余接口需令牌，提供 startInstanceByKey、completeTask、searchInstanceStatus、history。部署只在启动时进行，不开放任意模型上传。
+- 工作流服务仅监听 127.0.0.1 的 18083 端口，启动脚本为两端生成临时访问令牌。就绪接口为 GET /boc-core/workflow/ready。其余接口需令牌，提供 startInstanceByKey、completeTask、searchInstanceStatus、history、operationHistory。部署只在启动时进行，不开放任意模型上传。
 - 业务库 bocit_local 与引擎库 bocit_workflow 使用不同账号和同一独立 MySQL 实例。流程定义 key 存在 wf_model_id，流程实例 ID 存在 execution_id。Participant.check 控制原模型的排他网关。普通重提传 2，执行退回后补充传 3。引擎记录是否确实处于补充状态。
 - 经理驳回时，原控制器按操作码统一设为待申请人修改。本地适配器根据下一处理角色区分继续复审与返回申请人。关闭时清除归属和角色。进度图为最近一次任务流转后生成的 PNG，活动节点高亮，结束后无活动节点。
 
 ## 后续改造
 
-[第三阶段](../docs/approval/README.md)已增加显式领取、任务 ID 校验、版本条件更新、操作号去重和并发回归。当前版本的 `completeTask` 同时要求流程实例 ID 和具体任务 ID。跨服务超时恢复、补充材料关键字段复审仍需单独设计和验证。
+[第三阶段](../docs/approval/README.md)已增加显式领取、任务 ID 校验、版本条件更新、操作号去重和并发回归。当前版本的 `completeTask` 同时要求流程实例 ID 和具体任务 ID。
+
+[第五阶段](../docs/approval/phase5.md)为启动和完成操作增加请求号及请求指纹。引擎将回执与流程变更一起提交，业务应用通过 `operationHistory` 核对回执及历史任务。补充材料关键字段复审仍需单独设计和验证。

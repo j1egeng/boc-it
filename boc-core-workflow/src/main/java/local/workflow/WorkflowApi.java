@@ -3,7 +3,6 @@ package local.workflow;
 import org.activiti.engine.*;
 import org.activiti.engine.history.HistoricProcessInstance;
 import org.activiti.engine.history.HistoricTaskInstance;
-import org.activiti.engine.runtime.ProcessInstance;
 import org.activiti.engine.task.Task;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -23,12 +22,14 @@ public class WorkflowApi {
     private final TaskService tasks;
     private final RuntimeService runtime;
     private final String token;
+    private final WorkflowJournal journal;
 
     public WorkflowApi(ProcessEngine engine, @Value("${BOCIT_WORKFLOW_TOKEN}") String token) {
         this.engine = engine;
         this.tasks = engine.getTaskService();
         this.runtime = engine.getRuntimeService();
         this.token = token;
+        this.journal = new WorkflowJournal(engine);
         // Package only the three reviewed repository models. No arbitrary XML upload.
         for (String key : MODELS) {
             engine.getRepositoryService().createDeployment().name(key)
@@ -37,7 +38,7 @@ public class WorkflowApi {
     }
 
     public static class Request {
-        public String deploymentId, executionId, taskId, actor, department, check;
+        public String deploymentId, executionId, taskId, actor, department, check, requestId, fingerprint;
         public List<String> roles = new ArrayList<>();
     }
 
@@ -53,13 +54,22 @@ public class WorkflowApi {
             case "startInstanceByKey":
                 if (!MODELS.contains(input.deploymentId) || input.actor == null)
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-                ProcessInstance p = runtime.startProcessInstanceByKey(input.deploymentId,
-                    Collections.<String,Object>singletonMap("applicant", input.actor));
-                result = status(p.getId(), false);
+                WorkflowJournal.Receipt start = journal.record(input, "START", () ->
+                    runtime.startProcessInstanceByKey(input.deploymentId,
+                        Collections.<String,Object>singletonMap("applicant", input.actor)).getId());
+                result = status(start.instanceId, false);
                 break;
             case "completeTask":
-                advance(input);
-                result = status(input.executionId, true);
+                if (input.executionId == null || input.taskId == null || input.check == null)
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+                WorkflowJournal.Receipt done = journal.record(input, "COMPLETE", () -> {
+                    advance(input);
+                    return input.executionId;
+                });
+                result = applied(done);
+                break;
+            case "operationHistory":
+                result = reconcile(input);
                 break;
             case "searchInstanceStatus":
                 result = status(input.executionId, false);
@@ -73,6 +83,37 @@ public class WorkflowApi {
         response.put("code", 200);
         response.put("data", result);
         return response;
+    }
+
+    private Map<String,Object> applied(WorkflowJournal.Receipt receipt) throws IOException {
+        HistoricTaskInstance task = engine.getHistoryService().createHistoricTaskInstanceQuery()
+                .processInstanceId(receipt.instanceId).taskId(receipt.taskId).singleResult();
+        if (task == null || task.getEndTime() == null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Receipt has no finished task");
+        Map<String,Object> state = status(receipt.instanceId, true);
+        state.put("operationState", "APPLIED");
+        state.put("sourceTaskId", receipt.taskId);
+        return state;
+    }
+
+    private Map<String,Object> reconcile(Request in) throws IOException {
+        WorkflowJournal.Receipt done = journal.find(in, "COMPLETE");
+        if (done != null) return applied(done);
+        if (in.executionId == null) {
+            if (!MODELS.contains(in.deploymentId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            WorkflowJournal.Receipt start = journal.find(in, "START");
+            if (start == null) return Collections.singletonMap("operationState", "NOT_STARTED");
+            Map<String,Object> state = status(start.instanceId, false);
+            if (!"usertask1".equals(state.get("task")))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Initial task changed");
+            state.put("operationState", "STARTED");
+            return state;
+        }
+        Map<String,Object> state = status(in.executionId, false);
+        if (in.taskId == null || !in.taskId.equals(state.get("taskId")))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No matching receipt for changed task");
+        state.put("operationState", "NOT_APPLIED");
+        return state;
     }
 
     private String group(Task task) {

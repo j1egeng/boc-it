@@ -107,6 +107,7 @@ def migrate_approvals():
     db = 'bocit_local'
     ensure_approval_columns(db)
     sql(Path('local/approval.sql').read_text(encoding='utf8'), db)
+    sql(Path('local/recovery.sql').read_text(encoding='utf8'), db)
     # Only bind legacy rows to a matching live engine task and unambiguous owner.
     sql("""UPDATE bdap_app a JOIN bocit_workflow.ACT_RU_TASK t
            ON t.PROC_INST_ID_=a.execution_id AND t.TASK_DEF_KEY_=a.task AND t.ASSIGNEE_=a.assignee
@@ -176,6 +177,8 @@ def start():
     for name in ['workflowPath','outputPath','attachmentPath']:
         (DATA/name).mkdir(exist_ok=True)
         args.append('-Dbocit.'+name+'=.local/'+name)
+    if '--recovery-test' in sys.argv:
+        args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=1800'])
     proc = launch('app',args+['-jar',str(wars[-1])],dict(os.environ,BOCIT_DB_PORT=str(DBPORT),BOCIT_LOCAL_DB_PASSWORD=(DATA/'app.key').read_text(),
                                                          BOCIT_WORKFLOW_TOKEN=token))
     for _ in range(120):

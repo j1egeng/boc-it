@@ -1,0 +1,104 @@
+package com.bocit.bdap.service;
+
+import com.bocit.bdap.entity.dto.WorkflowInfoDto;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
+import static com.bocit.bdap.service.ApprovalAccess.require;
+
+/** A durable per-application fence and a leased work queue in the business database. */
+@Repository
+public class RecoveryStore {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String DUE = "state in ('PENDING','RETRY','RUNNING') and due_at<=now(3)";
+    private static final String SUMMARY = "select request_id,actor_id,app_id,execution_id,task_id,state," +
+            "attempts,retries,last_error,resolution,updated_at from bdap_recovery ";
+    private final JdbcTemplate db;
+
+    public RecoveryStore(DataSource source) {
+        this.db = new JdbcTemplate(source);
+    }
+
+    void enqueue(ApprovalIntent intent) throws IOException {
+        ApprovalCommand.Snapshot s = intent.command.snapshot;
+        db.update("insert into bdap_recovery(request_id,actor_id,app_id,blocked_app,execution_id,task_id,state,payload)" +
+                " values(?,?,?,?,?,?,'PENDING',?)", s.requestId, intent.actorId, s.appId, s.appId,
+                intent.request.getExecutionId(), s.taskId, JSON.writeValueAsString(intent));
+        event(s.requestId, 0, "ACCEPTED");
+    }
+
+    void lockAvailable(int id) {
+        require(!db.queryForList("select id from bdap_app where id=? for update", Integer.class, id).isEmpty(),
+                "任务已变更，请刷新后重试");
+        require(db.queryForList("select request_id from bdap_recovery where blocked_app=?", String.class, id).isEmpty(),
+                "任务已变更或正在对账，请稍后刷新");
+    }
+
+    boolean exists(String id) {
+        return !db.queryForList("select request_id from bdap_recovery where request_id=?", String.class, id).isEmpty();
+    }
+
+    public List<Map<String,Object>> manual() {
+        return db.queryForList(SUMMARY + "where state='MANUAL' order by updated_at limit 100");
+    }
+
+    public Map<String,Object> status(String id) {
+        List<Map<String,Object>> rows = db.queryForList(SUMMARY + "where request_id=?", id);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    List<String> due() {
+        return db.queryForList("select request_id from bdap_recovery where " + DUE +
+                " order by due_at limit 20", String.class);
+    }
+
+    @Transactional
+    public int acquire(String id) {
+        // attempts is monotonic, even across manual requeues. Fence a late worker by this value.
+        int rows = db.update("update bdap_recovery set state='RUNNING',attempts=attempts+1," +
+                "due_at=timestampadd(second,75,now(3)) where request_id=? and " + DUE, id);
+        if (rows == 0) return 0;
+        int attempt = db.queryForObject("select attempts from bdap_recovery where request_id=?", Integer.class, id);
+        event(id, attempt, "RUNNING");
+        return attempt;
+    }
+
+    ApprovalIntent load(String id, int attempt) throws IOException {
+        String payload = db.queryForObject("select payload from bdap_recovery where request_id=? " +
+                "and state='RUNNING' and attempts=?", String.class, id, attempt);
+        return JSON.readValue(payload, ApprovalIntent.class);
+    }
+
+    void event(String id, int attempt, String event) {
+        db.update("insert into bdap_recovery_event(request_id,attempt,event_type) values(?,?,?)", id, attempt, event);
+    }
+
+    void complete(String id, int attempt, int appId, WorkflowInfoDto receipt, String resolution) {
+        require(db.update("update bdap_recovery set state='DONE',blocked_app=null,payload=null,app_id=?," +
+                "execution_id=?,task_id=?,resolution=?,last_error=null where request_id=? and state='RUNNING' and attempts=?",
+                appId, receipt.getExecutionId(), receipt.getSourceTaskId(), resolution, id, attempt) == 1, "恢复任务已被接管");
+        event(id, attempt, resolution);
+    }
+
+    @Transactional
+    public void failed(String id, int attempt, String reason, boolean permanent) {
+        int rows = db.update("update bdap_recovery set state=if(? or retries>=3,'MANUAL','RETRY')," +
+                "last_error=?,due_at=timestampadd(second,2 << retries,now(3)),retries=retries+1 " +
+                "where request_id=? and state='RUNNING' and attempts=?", permanent, reason, id, attempt);
+        if (rows == 1) event(id, attempt, status(id).get("state") + "_" + reason);
+    }
+
+    @Transactional
+    public void requeue(String id) {
+        require(db.update("update bdap_recovery set state='RETRY',retries=0,due_at=now(3) " +
+                "where request_id=? and state='MANUAL'", id) == 1, "仅可重新核对待人工处理的操作");
+        event(id, ((Number) status(id).get("attempts")).intValue(), "ADMIN_REQUEUE");
+    }
+}

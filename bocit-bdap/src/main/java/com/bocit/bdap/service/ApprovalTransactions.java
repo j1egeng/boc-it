@@ -1,0 +1,195 @@
+package com.bocit.bdap.service;
+
+import com.bocit.bdap.constants.AppConstants;
+import com.bocit.bdap.domain.*;
+import com.bocit.bdap.Enums.AppActionType;
+import com.bocit.bdap.entity.dto.WorkflowInfoDto;
+import com.bocit.bdap.mapper.BdapAppMapper;
+import com.bocit.common.exception.BusinessException;
+import com.bocit.system.domain.SysUser;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
+
+import java.util.Date;
+
+import static com.bocit.bdap.Enums.AppActionType.*;
+import static com.bocit.bdap.service.ApprovalAccess.require;
+import static com.bocit.bdap.service.ApprovalCommand.Type.*;
+
+@Service
+@RequiredArgsConstructor
+public class ApprovalTransactions {
+    private static final String STALE = "任务已变更，请刷新后重试";
+    private final BdapAppMapper apps;
+    private final IBdapAppService references;
+    private final IBdapCommentService comments;
+    private final ApprovalWorkflow workflow;
+    private final IBdapBusinessService businesses;
+    private final ApprovalAccess access;
+    private final ApprovalForms forms;
+
+    private final RecoveryStore recovery;
+
+    // Commit the intent before the first engine mutation. Purely local ownership changes
+    // still complete in one transaction and share the same application fence.
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public Integer prepare(ApprovalCommand cmd) throws Exception {
+        ApprovalCommand.Snapshot s = cmd.snapshot;
+        require(s != null && s.requestId != null &&
+                s.requestId.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "缺少有效操作号");
+        SysUser user = access.actor();
+        String digest = cmd.fingerprint(user.getUserId());
+        apps.beginOperation(s.requestId, user.getUserId(), digest, cmd.type.name(), s.taskId, s.version);
+        require(digest.equals(apps.operationFingerprint(s.requestId)), "操作号已用于其他请求");
+        Integer previous = apps.operationResult(s.requestId);
+        if (previous != null || recovery.exists(s.requestId)) return previous;
+
+        BdapApp app;
+        AppActionType action;
+        if (cmd.type == CREATE) {
+            BdapBusiness biz = businesses.selectBdapBusinessById(cmd.bizId);
+            require(biz != null && "ITD".equals(user.getDept().getDeptName()), "业务或申请部门不匹配");
+            require(s.appId == null && s.version == null && s.taskId == null, "新申请不能绑定已有任务");
+            ApprovalState.NEW.check(SUBMIT_INDEX);
+            app = new BdapApp();
+            app.setWorkflowId(biz.getWfModelId());
+            app.setRefNo(references.getRefNo());
+            action = SUBMIT_INDEX;
+            forms.validate(cmd, app, biz.getFormId(), action);
+        } else {
+            require(s.appId != null && s.version != null && s.taskId != null && !s.taskId.isEmpty(), STALE);
+            recovery.lockAvailable(s.appId);
+            app = current(s);
+            if (cmd.type == RESUBMIT || cmd.type == CLOSE) {
+                access.requireApplicantTask(app, user);
+            } else if (cmd.type == CLAIM) {
+                require(access.candidate(app, user) && app.getOwner() == null && app.getOwnerId() == null,
+                        "无权领取或任务已被领取");
+            } else {
+                require(access.owns(app, user), "仅当前领取人可办理");
+            }
+            ApprovalState state = ApprovalState.of(app);
+            switch (cmd.type) {
+                case CLAIM:
+                case RELEASE:
+                case REASSIGN:
+                    reserve(app, user.getUserId());
+                    workflow.verify(app);
+                    if (cmd.type == REASSIGN) transfer(cmd, app, user);
+                    else owner(app, cmd.type == CLAIM ? user : null);
+                    require(apps.saveTask(app) == 1 && apps.finishOperation(s.requestId, app.getId()) == 1, STALE);
+                    return app.getId();
+                case CLOSE:
+                    action = null;
+                    break;
+                case RESUBMIT:
+                    require(Integer.valueOf(state.resubmitCode()).equals(cmd.action), "重新提交动作不匹配");
+                    action = RESUBMIT_INDEX;
+                    break;
+                case REVIEW:
+                case BATCH_APPROVE:
+                    action = state.reviewAction(cmd.action);
+                    require(cmd.type != BATCH_APPROVE || action == APPROVE_INDEX, "批量操作只支持通过");
+                    break;
+                default:
+                    throw new BusinessException("未知操作");
+            }
+            if (cmd.type != CLOSE)
+                forms.validate(cmd, app, businesses.selectBdapBusinessById(app.getBizId()).getFormId(), action);
+        }
+        recovery.enqueue(ApprovalIntent.capture(cmd, action, app, user, digest, ApprovalWorkflow.decision(app, action)));
+        return null;
+    }
+
+    private BdapApp current(ApprovalCommand.Snapshot s) {
+        BdapApp app = apps.selectBdapAppById(s.appId);
+        require(app != null && s.version.equals(app.getVersion()) && s.taskId.equals(app.getTaskId()), STALE);
+        return app;
+    }
+
+    private void reserve(BdapApp app, Long actor) {
+        require(apps.reserveTask(app) == 1, STALE);
+        app.setVersion(app.getVersion() + 1);
+        app.setAppUpdatedBy(actor);
+        app.setAppUpdatedTime(new Date());
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public int commit(ApprovalIntent intent, int attempt, WorkflowInfoDto receipt) throws Exception {
+        ApprovalCommand cmd = intent.command;
+        String id = cmd.snapshot.requestId;
+        Integer previous = apps.operationResult(id);
+        if (previous != null) return previous;
+        BdapApp app;
+        if (cmd.type == CREATE) {
+            app = new BdapApp();
+            app.setBizId(cmd.bizId);
+            app.setWorkflowId(intent.request.getDeploymentId());
+            app.setExecutionId(receipt.getExecutionId());
+            app.setRefNo(intent.refNo);
+            app.setAssigneeId(intent.actorId);
+            app.setSubmittedTime(intent.acceptedAt);
+            app.setSubmittedDep(intent.deptId);
+            app.setAppCreatedTime(intent.acceptedAt);
+            app.setAppCreatedBy(intent.actorId);
+            app.setVersion(1);
+            workflow.project(app, intent.action, receipt);
+            require(apps.insertBdapApp(app) == 1, "申请保存失败");
+        } else {
+            app = current(cmd.snapshot);
+            require(receipt.getExecutionId().equals(app.getExecutionId())
+                    && receipt.getSourceTaskId().equals(app.getTaskId()), STALE);
+            reserve(app, intent.actorId);
+        }
+        if (cmd.type != CLOSE) {
+            forms.save(cmd, app.getId(), intent.actorId);
+            String event = cmd.type == CREATE ? AppConstants.MAKE : cmd.type == RESUBMIT ? AppConstants.RESUBMIT
+                    : intent.action == RETURN_INDEX ? AppConstants.OPERATE : AppConstants.CHECK;
+            boolean applicant = cmd.type == CREATE || cmd.type == RESUBMIT;
+            comment(app, intent.actorId, applicant ? intent.actorName : app.getAssignee(), intent.request.getDepartment(),
+                    event, intent.action, applicant ? null : String.join("\n", cmd.answers.values()));
+        }
+        if (cmd.type != CREATE) {
+            workflow.project(app, intent.action, receipt);
+            require(apps.saveTask(app) == 1, STALE);
+        }
+        require(apps.finishOperation(id, app.getId()) == 1, "操作结果保存失败");
+        recovery.complete(id, attempt, app.getId(), receipt,
+                "APPLIED".equals(receipt.getOperationState()) ? "HISTORY_REPAIRED" : "DELIVERED");
+        return app.getId();
+    }
+
+    private void owner(BdapApp app, SysUser user) {
+        app.setOwnerId(user == null ? null : user.getUserId());
+        app.setOwner(user == null ? null : user.getUserName());
+        app.setContactedWith(null);
+    }
+
+    private void transfer(ApprovalCommand cmd, BdapApp app, SysUser user) {
+        require(access.canTransfer(app, user), "无权重新分配");
+        SysUser target = access.activeUser(cmd.targetId);
+        require(!user.getUserId().equals(target.getUserId()) && access.candidate(app, target)
+                && user.getDeptId().equals(target.getDeptId()), "接收人不符合任务要求");
+        owner(app, target);
+        app.setContactedWith(target.getUserName());
+        comment(app, user.getUserId(), app.getAssignee(), app.getAssignGroup(),
+                AppConstants.REASSIGN, REASSIGN_INDEX, target.getUserName());
+    }
+
+    private void comment(BdapApp app, Long actor, String assignee, String dept, String event,
+                         AppActionType action, String remarks) {
+        BdapComment row = new BdapComment();
+        row.setAppId(app.getId());
+        row.setVersion(1);
+        row.setCreatedTime(new Date());
+        row.setCreatedBy(actor);
+        row.setActionEvent(event);
+        row.setActionType(action.getCode());
+        row.setRemarks(remarks);
+        row.setAssignee(assignee);
+        row.setAssignGroup(dept);
+        require(comments.insertBdapComment(row) == 1, "保存意见失败");
+    }
+}

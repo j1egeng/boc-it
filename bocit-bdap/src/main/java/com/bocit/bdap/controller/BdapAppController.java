@@ -36,6 +36,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.ModelMap;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -219,6 +220,15 @@ public class BdapAppController extends BaseController {
         return AjaxResult.success(approvals.execute(cmd));
     }
 
+    @ExceptionHandler(PendingApprovalException.class)
+    @ResponseBody
+    public AjaxResult pendingResult(PendingApprovalException pending) {
+        AjaxResult result = AjaxResult.warn(pending.getMessage());
+        result.put("state", pending.state);
+        result.put("requestId", pending.requestId);
+        return result;
+    }
+
     @PostMapping("/processAll")
     @ResponseBody
     public AjaxResult processAll(@RequestBody List<ApprovalCommand.Snapshot> items) throws Exception {
@@ -232,8 +242,7 @@ public class BdapAppController extends BaseController {
     }
 
     private AjaxResult batch(List<ApprovalCommand.Snapshot> items, ApprovalCommand.Type type) throws Exception {
-        Map<Integer,String> failures = batches.execute(items, type);
-        return failures.isEmpty() ? AjaxResult.success() : AjaxResult.error("以下申请操作失败 " + failures, failures);
+        return batches.execute(items, type);
     }
 
     /**

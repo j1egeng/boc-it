@@ -1,6 +1,8 @@
 package com.bocit.bdap.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -25,9 +27,14 @@ public class ApprovalCommand {
     public Integer bizId, action;
     public Long formId, targetId;
     public final Map<String,String> answers = new TreeMap<>();
-    public final Map<String,MultipartFile> files = new TreeMap<>();
+    public static class Upload {
+        public String name;
+        public byte[] bytes;
+    }
+    public final Map<String,Upload> files = new TreeMap<>();
 
-    public ApprovalCommand(Type type, Snapshot snapshot) {
+    @JsonCreator
+    public ApprovalCommand(@JsonProperty("type") Type type, @JsonProperty("snapshot") Snapshot snapshot) {
         this.type = type;
         this.snapshot = snapshot;
     }
@@ -38,13 +45,17 @@ public class ApprovalCommand {
         });
     }
 
-    public void readFiles(Map<String,MultipartFile> uploads) {
-        uploads.forEach((key, file) -> {
-            if (!file.isEmpty()) {
-                require(key.matches("[1-9][0-9]*") && !answers.containsKey(key), "附件字段错误");
-                files.put(key, file);
-            }
-        });
+    public void readFiles(Map<String,MultipartFile> uploads) throws IOException {
+        for (Map.Entry<String,MultipartFile> field : uploads.entrySet()) {
+            String key = field.getKey();
+            MultipartFile file = field.getValue();
+            if (file.isEmpty()) continue;
+            require(key.matches("[1-9][0-9]*") && !answers.containsKey(key), "附件字段错误");
+            Upload upload = new Upload();
+            upload.name = file.getOriginalFilename();
+            upload.bytes = file.getBytes();
+            files.put(key, upload);
+        }
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -52,10 +63,10 @@ public class ApprovalCommand {
     String fingerprint(Long actor) throws IOException, NoSuchAlgorithmException {
         MessageDigest hash = MessageDigest.getInstance("SHA-256");
         Map<String,List<String>> attachments = new TreeMap<>();
-        for (Map.Entry<String,MultipartFile> item : files.entrySet()) {
-            MultipartFile file = item.getValue();
-            attachments.put(item.getKey(), Arrays.asList(file.getOriginalFilename(),
-                    Base64.getEncoder().encodeToString(hash.digest(file.getBytes()))));
+        for (Map.Entry<String,Upload> item : files.entrySet()) {
+            Upload file = item.getValue();
+            attachments.put(item.getKey(), Arrays.asList(file.name,
+                    Base64.getEncoder().encodeToString(hash.digest(file.bytes))));
         }
         byte[] payload = JSON.writeValueAsBytes(Arrays.asList(actor, type, snapshot.appId,
                 snapshot.taskId, snapshot.version, bizId, formId, action, targetId, answers, attachments));

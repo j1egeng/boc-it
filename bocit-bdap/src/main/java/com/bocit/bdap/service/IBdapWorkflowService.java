@@ -27,6 +27,10 @@ public interface IBdapWorkflowService {
 
     WorkflowInfoDto completeTask(@RequestBody WorkflowInfoDto workflowInfoDto) throws URISyntaxException;
 
+    default WorkflowInfoDto operationHistory(WorkflowInfoDto request) {
+        throw new UnsupportedOperationException("Workflow recovery requires operation history");
+    }
+
     WorkflowInfoDto searchInstanceStatus(@RequestBody WorkflowInfoDto workflowInfoDto) throws URISyntaxException;
 
 

@@ -1,0 +1,79 @@
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.689 s -- in com.bocit.bdap.service.ApprovalStateTest
+
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.519 s - in local.workflow.WorkflowTest
+
+python -X utf8 local/verify_state.py
+Action history: ['0', '4', '2']
+PASS #87 transfer once, task ID unchanged, old owner blocked, new owner approved
+Action history: ['0', '2']
+Action history: ['0', '2']
+PASS #88, #89 mixed batch isolated failures, replay safe, same outcome as single approval
+PASS #90 execution rejects approval, return needs reason, applicant may close
+PASS
+
+python -X utf8 local/verify_workflow.py
+Application 91 status r role developer
+Application 91 status c role None
+Action history: ['0', '1', '3', '2']
+Application 92 status x role None
+Application 93 status p role opwt_maker
+Application 93 status rt role developer
+Application 93 status p role opwt_maker
+Application 93 status c role None
+Action history: ['0', '2', '6', '3', '5']
+Application 94 status r role developer
+Application 94 status p role checker
+Application 94 status p role lead
+Application 94 status c role None
+Action history: ['0', '1', '3', '2', '1', '2', '2', '5']
+PASS
+
+python -X utf8 local/verify_approval.py
+PASS role/department/applicant, release and reclaim, close and resubmit permissions
+#96 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#97 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#98 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#99 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#100 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#101 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#102 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#103 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+#104 winner=reviewer claims=1/2 duplicate replies=4/4 approvals=1
+#105 winner=reviewer2 claims=1/2 duplicate replies=4/4 approvals=1
+Action history: ['0', '2', '1', '2', '2', '5']
+PASS repeated lead node, different keys racing to approve, engine and comments
+PASS batch ownership and duplicate approval
+PASS
+
+python -X utf8 local/verify_recovery.py
+#109 2 attempts: ACCEPTED RUNNING HISTORY_NOT_STARTED RETRY_ENGINE RUNNING HISTORY_STARTED DELIVERED
+#109 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '2']
+#110 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS mixed batch PENDING/DONE, isolated 503, replay safe
+#112 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_LOCAL_COMMIT RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '2', '2', '5']
+#113 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS retry limit, manual queue, owner visibility, admin requeue
+PASS recovery scenarios
+
+python -X utf8 local/verify_recovery.py --ui
+PASS browser completion callback, POSTs 1 status reads 2
+#114 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+
+python -X utf8 local/verify_recovery.py --pause
+PAUSE #115 engine closed, business still rejected, request [request-id]
+After restarting the demo normally, run python local/verify_recovery.py --resume 115
+
+python -X utf8 local/verify_recovery.py --resume 115
+#115 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '1']
+PASS restart, applicant close repaired without new task
+
+python -X utf8 local/audit_recovery.py 87 115
+Applications / completed / closed / invalid terminal fields 29 25 4 0
+Operations / matching receipts and finished tasks / pending or uncleared 80 80 0
+Historical tasks / distinct completed task receipts / active tasks 80 80 0
+Start receipts / distinct instances 29 29
+Applications with inconsistent comment counts 0
+PASS local cross-service audit

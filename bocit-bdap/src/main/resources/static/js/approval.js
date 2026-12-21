@@ -14,9 +14,34 @@ var approval = (function () {
             requestId: operation([action, row.id, row.version, row.taskId].join("/"))};
     }
 
+    function follow(id, done, remaining) {
+        // Only poll the accepted command. Never replay a form with a new request ID.
+        setTimeout(function () {
+            $.getJSON(base + "recovery/" + id).done(function (result) {
+                var row = result.data;
+                if (row && row.state === "DONE") {
+                    busy = false;
+                    $.modal.closeLoading();
+                    done({code: 0, data: row.app_id, msg: "对账完成，操作已生效"});
+                } else if (row && row.state !== "MANUAL" && remaining > 1) {
+                    follow(id, done, remaining - 1);
+                } else {
+                    stopWaiting(row && row.state === "MANUAL" ? "操作需人工核对" : "操作仍在对账");
+                }
+            }).fail(function () { stopWaiting("暂时无法查询进度"); });
+        }, 1500);
+
+        function stopWaiting(message) {
+            busy = false;
+            $.modal.closeLoading();
+            $.modal.alertWarning(message + "，请保留原操作号 " + id);
+        }
+    }
+
     function submit(path, data, done, json) {
         if (busy) return;
         busy = true;
+        var waiting = false;
         $.ajax({
             url: base + path, type: "POST", dataType: "json",
             data: json ? JSON.stringify(data) : data,
@@ -24,10 +49,15 @@ var approval = (function () {
             processData: !(data instanceof FormData)
         }).done(function (result) {
             if (result.code === 0) done(result);
+            else if (result.state === "PENDING" && result.requestId) {
+                waiting = true;
+                $.modal.loading("请求已受理，正在核对工作流结果…");
+                follow(result.requestId, done, 16);
+            } else if (result.state === "MANUAL") $.modal.alertWarning(result.msg);
             else $.modal.alertError(result.msg || "操作失败，请刷新后重试");
         }).fail(function () {
             $.modal.alertError("未收到结果，请刷新确认或使用原操作重试");
-        }).always(function () { busy = false; });
+        }).always(function () { if (!waiting) busy = false; });
     }
 
     function change(id, action) {

@@ -19,16 +19,61 @@ class ApprovalWorkflow {
     private final IBdapWorkflowService engine;
     private static final String STALE = "任务已变更，请刷新后重试";
 
-    void start(BdapApp app, String applicant) throws URISyntaxException {
-        WorkflowInfoDto request = new WorkflowInfoDto();
-        request.setAssignee(applicant);
-        request.setDeploymentId(app.getWorkflowId());
-        WorkflowInfoDto first = engine.startWorkflow(request);
-        require(first.getProcessInstanceId() != null && first.getTaskId() != null
-                && "usertask1".equals(first.getTask()), STALE);
-        app.setExecutionId(first.getProcessInstanceId());
-        app.setTaskId(first.getTaskId());
-        complete(app, AppActionType.SUBMIT_INDEX, "2");
+    private final RecoveryStore recovery;
+
+    static String decision(BdapApp app, AppActionType action) {
+        if (action == null) return "1"; // Applicant close
+        switch (action) {
+            case SUBMIT_INDEX:
+            case FINISH_INDEX:
+                return "2";
+            case RESUBMIT_INDEX:
+                return String.valueOf(ApprovalState.of(app).resubmitCode());
+            case APPROVE_INDEX:
+            case REJECT_INDEX:
+            case RETURN_INDEX:
+                return action.getCode();
+            default:
+                throw new IllegalArgumentException("该动作不能推进当前任务");
+        }
+    }
+
+    /** Always reconcile first, including after a crash between START and COMPLETE. */
+    WorkflowInfoDto deliver(ApprovalIntent intent, int attempt) throws URISyntaxException {
+        WorkflowInfoDto request = intent.request;
+        WorkflowInfoDto prior = engine.operationHistory(request);
+        String state = prior.getOperationState();
+        String id = request.getRequestId();
+        if ("APPLIED".equals(state)) {
+            recovery.event(id, attempt, "HISTORY_APPLIED");
+            return verifyReceipt(request, prior);
+        }
+        if (intent.action == AppActionType.SUBMIT_INDEX) {
+            require("STARTED".equals(state) || "NOT_STARTED".equals(state), STALE);
+            recovery.event(id, attempt, "HISTORY_" + state);
+            WorkflowInfoDto first = "STARTED".equals(state) ? prior : engine.startWorkflow(request);
+            require(first.getProcessInstanceId() != null && first.getTaskId() != null
+                    && "usertask1".equals(first.getTask()), STALE);
+            request.setExecutionId(first.getProcessInstanceId());
+            request.setTaskId(first.getTaskId());
+        } else {
+            require("NOT_APPLIED".equals(state) && request.getExecutionId().equals(prior.getExecutionId())
+                    && request.getTaskId().equals(prior.getTaskId()) && intent.sourceNode.equals(prior.getTask())
+                    && intent.sourceRole.equals(prior.getAssignee())
+                    && request.getDepartment().equals(prior.getAssignGroup()), STALE);
+            recovery.event(id, attempt, "HISTORY_NOT_APPLIED");
+        }
+        WorkflowInfoDto receipt = verifyReceipt(request, engine.completeTask(request));
+        receipt.setOperationState("SENT");
+        return receipt;
+    }
+
+    private WorkflowInfoDto verifyReceipt(WorkflowInfoDto request, WorkflowInfoDto receipt) {
+        require("APPLIED".equals(receipt.getOperationState()) && receipt.getSourceTaskId() != null
+                && receipt.getExecutionId() != null
+                && (request.getExecutionId() == null || request.getExecutionId().equals(receipt.getExecutionId()))
+                && (request.getTaskId() == null || request.getTaskId().equals(receipt.getSourceTaskId())), STALE);
+        return receipt;
     }
 
     void verify(BdapApp app) throws URISyntaxException {
@@ -40,41 +85,13 @@ class ApprovalWorkflow {
                 && app.getAssignGroup().equals(live.getAssignGroup()), STALE);
     }
 
-    void advance(BdapApp app, AppActionType action) throws URISyntaxException {
-        switch (action) {
-            case RESUBMIT_INDEX:
-                complete(app, action, String.valueOf(ApprovalState.of(app).resubmitCode()));
-                break;
-            case FINISH_INDEX:
-                complete(app, action, "2");
-                break;
-            case APPROVE_INDEX:
-            case REJECT_INDEX:
-            case RETURN_INDEX:
-                complete(app, action, action.getCode());
-                break;
-            default:
-                throw new IllegalArgumentException("该动作不能推进当前任务");
+    void project(BdapApp app, AppActionType action, WorkflowInfoDto next) {
+        if (action == null) {
+            require(next.isCompleted(), "流程未关闭");
+            apply(app, next, AppStatus.CLOSE_INDEX);
+        } else {
+            apply(app, next, displayStatus(action, next));
         }
-    }
-
-    private void complete(BdapApp app, AppActionType action, String check) throws URISyntaxException {
-        WorkflowInfoDto next = send(app, check);
-        apply(app, next, displayStatus(action, next));
-    }
-
-    void close(BdapApp app) throws URISyntaxException {
-        WorkflowInfoDto next = send(app, "1");
-        require(next.isCompleted(), "流程未关闭");
-        apply(app, next, AppStatus.CLOSE_INDEX);
-    }
-
-    private WorkflowInfoDto send(BdapApp app, String check) throws URISyntaxException {
-        WorkflowInfoDto request = new WorkflowInfoDto();
-        request.setExecutionId(app.getExecutionId());
-        request.setTaskId(app.getTaskId());
-        request.setCheck(check);
-        return engine.completeTask(request);
     }
 
     static AppStatus displayStatus(AppActionType action, WorkflowInfoDto next) {
