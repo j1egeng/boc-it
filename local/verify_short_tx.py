@@ -801,6 +801,102 @@ def run_a4():
     }
     print(f"PASS A4-3/4 #{i3}: engine completed / taskId mismatch / role mismatch rejected cleanly", flush=True)
 
+    # A4-4b: Instance ID mismatch, partial contradiction, and missing instance fields across CLAIM/REASSIGN/RELEASE
+    ref_app = submit(1)
+    other_exec = current(ref_app)['executionId']
+    i_inst = submit(1)
+    exec_inst = current(i_inst)['executionId']
+    assert exec_inst != other_exec
+    inst_records = []
+
+    def assert_rejected_and_untouched(label, user, path, req_data, mutator):
+        before_snap = app_snapshot(i_inst)
+        set_rule(exec_inst, 'searchInstanceStatus', {'mode': 'mutate_data', 'once': True, 'mutator': mutator})
+        resp = call(user, path, req_data)
+        after_snap = app_snapshot(i_inst)
+        assert resp['code'] != 0 and '任务已变更' in resp['msg'], (label, resp)
+        assert after_snap == before_snap, (label, before_snap, after_snap)
+        assert op_exists(req_data['requestId']) == 0, (label, req_data['requestId'])
+        inst_records.append({
+            'case': label, 'app_id': i_inst, 'expected_exec': exec_inst,
+            'other_exec': other_exec, 'msg': resp['msg'], 'before': before_snap, 'after': after_snap,
+        })
+
+    # 1) CLAIM: both wrong, exec-only wrong, proc-only wrong, missing exec, missing proc -> then same-key retry + replay
+    req_iclaim = snapshot(current(i_inst, 'dispatcher', 'listPending'))
+    assert_rejected_and_untouched(
+        'claim_both_wrong', 'dispatcher', f'claim/{i_inst}', req_iclaim,
+        lambda d: d.update({'executionId': other_exec, 'processInstanceId': other_exec}),
+    )
+    assert_rejected_and_untouched(
+        'claim_exec_only_wrong', 'dispatcher', f'claim/{i_inst}', req_iclaim,
+        lambda d: d.update({'executionId': other_exec}),
+    )
+    assert_rejected_and_untouched(
+        'claim_proc_only_wrong', 'dispatcher', f'claim/{i_inst}', req_iclaim,
+        lambda d: d.update({'processInstanceId': other_exec}),
+    )
+    assert_rejected_and_untouched(
+        'claim_missing_exec', 'dispatcher', f'claim/{i_inst}', req_iclaim,
+        lambda d: d.pop('executionId', None),
+    )
+    assert_rejected_and_untouched(
+        'claim_missing_proc', 'dispatcher', f'claim/{i_inst}', req_iclaim,
+        lambda d: d.pop('processInstanceId', None),
+    )
+    # Clear fault: same requestId retry succeeds once, replay skips engine!
+    assert call('dispatcher', f'claim/{i_inst}', req_iclaim)['code'] == 0
+    calls_before_replay = COUNTS_EXEC[(exec_inst, 'searchInstanceStatus')]
+    assert call('dispatcher', f'claim/{i_inst}', req_iclaim)['code'] == 0
+    assert COUNTS_EXEC[(exec_inst, 'searchInstanceStatus')] == calls_before_replay
+    snap_after_iclaim = app_snapshot(i_inst)
+    assert snap_after_iclaim['version'] == 2 and snap_after_iclaim['owner_id'] == 46 and snap_after_iclaim['operations'] == 2
+
+    # 2) REASSIGN: both wrong + proc-only wrong -> then same-key retry + replay
+    req_ireassign = dict(snapshot(current(i_inst, 'dispatcher', 'listProcessing')), targetId=2)
+    assert_rejected_and_untouched(
+        'reassign_both_wrong', 'dispatcher', 'reassign', req_ireassign,
+        lambda d: d.update({'executionId': other_exec, 'processInstanceId': other_exec}),
+    )
+    assert_rejected_and_untouched(
+        'reassign_proc_only_wrong', 'dispatcher', 'reassign', req_ireassign,
+        lambda d: d.update({'processInstanceId': other_exec}),
+    )
+    assert call('dispatcher', 'reassign', req_ireassign)['code'] == 0
+    calls_before_replay = COUNTS_EXEC[(exec_inst, 'searchInstanceStatus')]
+    assert call('dispatcher', 'reassign', req_ireassign)['code'] == 0
+    assert COUNTS_EXEC[(exec_inst, 'searchInstanceStatus')] == calls_before_replay
+    snap_after_ireassign = app_snapshot(i_inst)
+    assert (snap_after_ireassign['version'] == 3 and snap_after_ireassign['owner_id'] == 2
+            and snap_after_ireassign['comments'] == 2 and snap_after_ireassign['operations'] == 3)
+
+    # 3) RELEASE: both wrong + missing proc -> then same-key retry + replay
+    req_irelease = snapshot(current(i_inst, 'reviewer', 'listProcessing'))
+    assert_rejected_and_untouched(
+        'release_both_wrong', 'reviewer', f'release/{i_inst}', req_irelease,
+        lambda d: d.update({'executionId': other_exec, 'processInstanceId': other_exec}),
+    )
+    assert_rejected_and_untouched(
+        'release_missing_proc', 'reviewer', f'release/{i_inst}', req_irelease,
+        lambda d: d.pop('processInstanceId', None),
+    )
+    assert call('reviewer', f'release/{i_inst}', req_irelease)['code'] == 0
+    calls_before_replay = COUNTS_EXEC[(exec_inst, 'searchInstanceStatus')]
+    assert call('reviewer', f'release/{i_inst}', req_irelease)['code'] == 0
+    assert COUNTS_EXEC[(exec_inst, 'searchInstanceStatus')] == calls_before_replay
+    snap_after_irelease = app_snapshot(i_inst)
+    assert (snap_after_irelease['version'] == 4 and snap_after_irelease['owner_id'] == 0
+            and snap_after_irelease['operations'] == 4)
+
+    finish_app(i_inst, 'reviewer')
+    result['a4_4b_instance_identity'] = {
+        'app_id': i_inst,
+        'reference_app_id': ref_app,
+        'other_exec': other_exec,
+        'rejected_cases': inst_records,
+    }
+    print(f"PASS A4-4b #{i_inst}: instance mismatch/contradiction/missing rejected across CLAIM/REASSIGN/RELEASE; same-key retry & fast replay OK", flush=True)
+
     # A4-5: Mixed batch claimAll — one item fails 503, one item succeeds independently!
     a, b = submit(1), submit(1)
     exec_a = current(a)['executionId']
@@ -833,6 +929,40 @@ def run_a4():
         'b_extra_engine_calls_on_retry': COUNTS_EXEC[(exec_b, 'searchInstanceStatus')] - b_calls_before,
     }
     print(f"PASS A4-5 #{a},#{b}: batch claimAll isolated 503 failure; retry idempotent & succeeded", flush=True)
+
+    # A4-5b: Mixed batch claimAll — one item has mismatched instance ID (REJECTED), one item succeeds (DONE)!
+    c, d = submit(1), submit(1)
+    exec_c = current(c)['executionId']
+    exec_d = current(d)['executionId']
+    before_c = app_snapshot(c)
+    snap_c = snapshot(current(c, 'reviewer', 'listPending'))
+    snap_d = snapshot(current(d, 'reviewer', 'listPending'))
+    set_rule(exec_c, 'searchInstanceStatus', {
+        'mode': 'mutate_data', 'once': True,
+        'mutator': lambda data: data.update({'executionId': other_exec, 'processInstanceId': other_exec}),
+    })
+    batch_inst = call('reviewer', 'claimAll', json=[snap_c, snap_d])
+    assert batch_inst['code'] != 0, batch_inst
+    assert {it['appId']: it['state'] for it in batch_inst['items']} == {c: 'REJECTED', d: 'DONE'}, batch_inst
+    assert app_snapshot(c) == before_c and op_exists(snap_c['requestId']) == 0
+    assert app_snapshot(d)['version'] == 2 and app_snapshot(d)['owner_id'] == 2
+
+    d_calls_before = COUNTS_EXEC[(exec_d, 'searchInstanceStatus')]
+    batch_inst_retry = call('reviewer', 'claimAll', json=[snap_c, snap_d])
+    assert batch_inst_retry['code'] == 0, batch_inst_retry
+    assert {it['appId']: it['state'] for it in batch_inst_retry['items']} == {c: 'DONE', d: 'DONE'}
+    assert COUNTS_EXEC[(exec_d, 'searchInstanceStatus')] == d_calls_before
+    assert app_snapshot(c)['version'] == 2 and app_snapshot(c)['owner_id'] == 2
+    finish_app(c, 'reviewer')
+    finish_app(d, 'reviewer')
+    finish_app(ref_app, 'reviewer')
+    result['a4_5b_mixed_batch_instance_mismatch'] = {
+        'fail_app_id': c, 'ok_app_id': d,
+        'first_items': batch_inst['items'],
+        'retry_items': batch_inst_retry['items'],
+        'd_extra_engine_calls_on_retry': COUNTS_EXEC[(exec_d, 'searchInstanceStatus')] - d_calls_before,
+    }
+    print(f"PASS A4-5b #{c},#{d}: batch claimAll isolated instance mismatch (REJECTED/DONE); retry OK", flush=True)
     return result
 
 

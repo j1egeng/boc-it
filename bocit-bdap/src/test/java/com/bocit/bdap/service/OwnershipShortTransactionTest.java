@@ -93,25 +93,99 @@ public class OwnershipShortTransactionTest extends TestCase {
             TransactionSynchronizationManager.unbindResource(sfKey);
         }
 
-        // 4. Clean thread (no tx, no connection, no SqlSession) succeeds when live state matches
-        WorkflowInfoDto live = new WorkflowInfoDto();
-        live.setCompleted(false);
-        live.setTaskId("task-1");
-        live.setTask("usertask2");
-        live.setAssignee("checker");
-        live.setAssignGroup("ITD");
+        // 4. Clean thread (no tx, no connection, no SqlSession) succeeds when live state and instance IDs match
+        WorkflowInfoDto live = matchingLive();
         when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(live);
         workflow.verify(expected);
         verify(engine, times(1)).searchInstanceStatus(any(WorkflowInfoDto.class));
 
-        // 5. Completed or mismatched task rejected
+        // 5. Completed task rejected
         live.setCompleted(true);
+        assertVerifyStale(workflow, expected);
+    }
+
+    private WorkflowInfoDto matchingLive() {
+        WorkflowInfoDto live = new WorkflowInfoDto();
+        live.setCompleted(false);
+        live.setExecutionId("exec-100");
+        live.setProcessInstanceId("exec-100");
+        live.setTaskId("task-1");
+        live.setTask("usertask2");
+        live.setAssignee("checker");
+        live.setAssignGroup("ITD");
+        return live;
+    }
+
+    private void assertVerifyStale(ApprovalWorkflow workflow, OwnershipSnapshot expected) throws Exception {
         try {
             workflow.verify(expected);
-            fail("Expected BusinessException for completed task");
+            fail("Expected BusinessException for inconsistent engine reply");
         } catch (BusinessException ok) {
             assertTrue(ok.getMessage().contains("任务已变更"));
         }
+    }
+
+    public void testVerifyRejectsInconsistentOrMissingInstanceIdentity() throws Exception {
+        IBdapWorkflowService engine = mock(IBdapWorkflowService.class);
+        ApprovalWorkflow workflow = new ApprovalWorkflow(engine, mock(RecoveryStore.class));
+        OwnershipSnapshot expected = sampleSnapshot(sampleClaimCommand());
+
+        // Null reply
+        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(null);
+        assertVerifyStale(workflow, expected);
+
+        // Both executionId and processInstanceId point to another instance
+        WorkflowInfoDto bothWrong = matchingLive();
+        bothWrong.setExecutionId("exec-999");
+        bothWrong.setProcessInstanceId("exec-999");
+        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(bothWrong);
+        assertVerifyStale(workflow, expected);
+
+        // Only executionId wrong
+        WorkflowInfoDto execWrong = matchingLive();
+        execWrong.setExecutionId("exec-999");
+        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(execWrong);
+        assertVerifyStale(workflow, expected);
+
+        // Only processInstanceId wrong
+        WorkflowInfoDto procWrong = matchingLive();
+        procWrong.setProcessInstanceId("exec-999");
+        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(procWrong);
+        assertVerifyStale(workflow, expected);
+
+        // Contradictory wrong IDs
+        WorkflowInfoDto contradictory = matchingLive();
+        contradictory.setExecutionId("exec-888");
+        contradictory.setProcessInstanceId("exec-999");
+        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(contradictory);
+        assertVerifyStale(workflow, expected);
+
+        // Missing executionId (null / empty)
+        for (String missing : new String[]{null, ""}) {
+            WorkflowInfoDto missingExec = matchingLive();
+            missingExec.setExecutionId(missing);
+            when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(missingExec);
+            assertVerifyStale(workflow, expected);
+        }
+
+        // Missing processInstanceId (null / empty)
+        for (String missing : new String[]{null, ""}) {
+            WorkflowInfoDto missingProc = matchingLive();
+            missingProc.setProcessInstanceId(missing);
+            when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(missingProc);
+            assertVerifyStale(workflow, expected);
+        }
+
+        // Missing required task metadata fails closed
+        WorkflowInfoDto missingTask = matchingLive();
+        missingTask.setTaskId(null);
+        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(missingTask);
+        assertVerifyStale(workflow, expected);
+
+        WorkflowInfoDto missingGroup = matchingLive();
+        missingGroup.setAssignGroup(null);
+        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(missingGroup);
+        assertVerifyStale(workflow, expected);
     }
 
     public void testFastPathReplaySkipsEngineAndCommit() throws Exception {

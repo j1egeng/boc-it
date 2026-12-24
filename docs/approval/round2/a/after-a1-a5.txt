@@ -1,27 +1,29 @@
-A1 round 1/10 #176: CLAIM=LOCK_OK(265.86ms), REASSIGN=LOCK_OK(267.91ms), RELEASE=LOCK_OK(283.29ms)
-A1 round 2/10 #177: CLAIM=LOCK_OK(268.36ms), REASSIGN=LOCK_OK(268.36ms), RELEASE=LOCK_OK(263.76ms)
-A1 round 3/10 #178: CLAIM=LOCK_OK(267.81ms), REASSIGN=LOCK_OK(264.54ms), RELEASE=LOCK_OK(265.83ms)
-A1 round 4/10 #179: CLAIM=LOCK_OK(269.65ms), REASSIGN=LOCK_OK(270.25ms), RELEASE=LOCK_OK(265.41ms)
-A1 round 5/10 #180: CLAIM=LOCK_OK(259.99ms), REASSIGN=LOCK_OK(270.67ms), RELEASE=LOCK_OK(263.32ms)
-A1 round 6/10 #181: CLAIM=LOCK_OK(285.48ms), REASSIGN=LOCK_OK(278.22ms), RELEASE=LOCK_OK(269.93ms)
-A1 round 7/10 #182: CLAIM=LOCK_OK(283.78ms), REASSIGN=LOCK_OK(268.82ms), RELEASE=LOCK_OK(271.29ms)
-A1 round 8/10 #183: CLAIM=LOCK_OK(276.25ms), REASSIGN=LOCK_OK(262.62ms), RELEASE=LOCK_OK(266.31ms)
-A1 round 9/10 #184: CLAIM=LOCK_OK(269.34ms), REASSIGN=LOCK_OK(263.91ms), RELEASE=LOCK_OK(263.83ms)
-A1 round 10/10 #185: CLAIM=LOCK_OK(269.39ms), REASSIGN=LOCK_OK(266.69ms), RELEASE=LOCK_OK(262.59ms)
+A1 round 1/10 #315: CLAIM=LOCK_OK(272.38ms), REASSIGN=LOCK_OK(274.06ms), RELEASE=LOCK_OK(272.85ms)
+A1 round 2/10 #316: CLAIM=LOCK_OK(285.97ms), REASSIGN=LOCK_OK(272.09ms), RELEASE=LOCK_OK(278.5ms)
+A1 round 3/10 #317: CLAIM=LOCK_OK(321.99ms), REASSIGN=LOCK_OK(298.76ms), RELEASE=LOCK_OK(274.98ms)
+A1 round 4/10 #318: CLAIM=LOCK_OK(273.32ms), REASSIGN=LOCK_OK(272.1ms), RELEASE=LOCK_OK(270.8ms)
+A1 round 5/10 #319: CLAIM=LOCK_OK(279.21ms), REASSIGN=LOCK_OK(272.64ms), RELEASE=LOCK_OK(265.52ms)
+A1 round 6/10 #320: CLAIM=LOCK_OK(270.84ms), REASSIGN=LOCK_OK(270.76ms), RELEASE=LOCK_OK(280.28ms)
+A1 round 7/10 #321: CLAIM=LOCK_OK(266.9ms), REASSIGN=LOCK_OK(265.8ms), RELEASE=LOCK_OK(270.22ms)
+A1 round 8/10 #322: CLAIM=LOCK_OK(270.35ms), REASSIGN=LOCK_OK(266.09ms), RELEASE=LOCK_OK(269.9ms)
+A1 round 9/10 #323: CLAIM=LOCK_OK(267.88ms), REASSIGN=LOCK_OK(266.41ms), RELEASE=LOCK_OK(265.99ms)
+A1 round 10/10 #324: CLAIM=LOCK_OK(270.41ms), REASSIGN=LOCK_OK(272.17ms), RELEASE=LOCK_OK(276.25ms)
 PASS A1 (short_tx): acquired=30/30, conflicts=0/30, verify_logs_no_tx=30
-PASS A2-1 #186: B claimed during A's post-verify pause; A rejected cleanly
-PASS A2-2 #187: release+reclaim bumped version 2->4; stale REASSIGN rejected
-PASS A2-3 #188: disabled target rejected at short commit; zero mutations
-PASS A2-4a #189: revoked checker role rejected at commit; restored & finished
-PASS A2-4b #190: revoked developer role rejected at commit; restored & finished
-#191 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
-PASS A2-5 #191: blocked_app rejected stale RELEASE; recovery completed cleanly
-PASS A3-1/2/3 #192: 4-way same-key OK, engine-down replay 0 calls, tamper denied
+PASS A2-1 #325: B claimed during A's post-verify pause; A rejected cleanly
+PASS A2-2 #326: release+reclaim bumped version 2->4; stale REASSIGN rejected
+PASS A2-3 #327: disabled target rejected at short commit; zero mutations
+PASS A2-4a #328: revoked checker role rejected at commit; restored & finished
+PASS A2-4b #329: revoked developer role rejected at commit; restored & finished
+#330 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+PASS A2-5 #330: blocked_app rejected stale RELEASE; recovery completed cleanly
+PASS A3-1/2/3 #331: 4-way same-key OK, engine-down replay 0 calls, tamper denied
 PASS A3-4: 10/10 different-key 2-way claim races strictly 1 winner
-PASS A4-1 #203: searchInstanceStatus timeout left DB untouched; retry succeeded
-PASS A4-2 #204: HTTP 503 on CLAIM/REASSIGN/RELEASE left zero orphans
-PASS A4-3/4 #205: engine completed / taskId mismatch / role mismatch rejected cleanly
-PASS A4-5 #206,#207: batch claimAll isolated 503 failure; retry idempotent & succeeded
-PASS A5 #208: inbox failure rolled back owner/version/comment/op/inbox; retry committed once
+PASS A4-1 #342: searchInstanceStatus timeout left DB untouched; retry succeeded
+PASS A4-2 #343: HTTP 503 on CLAIM/REASSIGN/RELEASE left zero orphans
+PASS A4-3/4 #344: engine completed / taskId mismatch / role mismatch rejected cleanly
+PASS A4-4b #346: instance mismatch/contradiction/missing rejected across CLAIM/REASSIGN/RELEASE; same-key retry & fast replay OK
+PASS A4-5 #347,#348: batch claimAll isolated 503 failure; retry idempotent & succeeded
+PASS A4-5b #349,#350: batch claimAll isolated instance mismatch (REJECTED/DONE); retry OK
+PASS A5 #351: inbox failure rolled back owner/version/comment/op/inbox; retry committed once
 Saved raw evidence to docs\approval\round2\a\after-a1-a5.json
 PASS verify_short_tx

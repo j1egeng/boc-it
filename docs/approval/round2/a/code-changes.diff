@@ -225,7 +225,7 @@ index 31d8fea..262ebab 100644
          app.setContactedWith(target.getUserName());
          comment(app, user.getUserId(), app.getAssignee(), app.getAssignGroup(),
 diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
-index 1724bd7..cf5efee 100644
+index 1724bd7..3d2fd57 100644
 --- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
 +++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
 @@ -5,7 +5,12 @@ import com.bocit.bdap.Enums.AppStatus;
@@ -249,7 +249,7 @@ index 1724bd7..cf5efee 100644
      private final IBdapWorkflowService engine;
      private static final String STALE = "任务已变更，请刷新后重试";
  
-@@ -76,13 +82,26 @@ class ApprovalWorkflow {
+@@ -76,13 +82,29 @@ class ApprovalWorkflow {
          return receipt;
      }
  
@@ -273,7 +273,10 @@ index 1724bd7..cf5efee 100644
 -        require(!live.isCompleted() && app.getTaskId().equals(live.getTaskId())
 -                && app.getTask().equals(live.getTask()) && app.getAssignee().equals(live.getAssignee())
 -                && app.getAssignGroup().equals(live.getAssignGroup()), STALE);
++        // Fail closed unless both local contract instance identifiers and live task metadata match the precheck snapshot.
 +        require(live != null && !live.isCompleted()
++                && expected.executionId.equals(live.getExecutionId())
++                && expected.executionId.equals(live.getProcessInstanceId())
 +                && expected.taskId.equals(live.getTaskId())
 +                && expected.task.equals(live.getTask())
 +                && expected.assignee.equals(live.getAssignee())
@@ -514,10 +517,10 @@ index 23a1405..ad18db6 100644
          insert into bdap_operation(request_id,actor_id,fingerprint,action,task_id,expected_version)
 diff --git a/bocit-bdap/src/test/java/com/bocit/bdap/service/OwnershipShortTransactionTest.java b/bocit-bdap/src/test/java/com/bocit/bdap/service/OwnershipShortTransactionTest.java
 new file mode 100644
-index 0000000..0407e2b
+index 0000000..88938aa
 --- /dev/null
 +++ b/bocit-bdap/src/test/java/com/bocit/bdap/service/OwnershipShortTransactionTest.java
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,282 @@
 +package com.bocit.bdap.service;
 +
 +import com.bocit.bdap.domain.BdapApp;
@@ -613,25 +616,99 @@ index 0000000..0407e2b
 +            TransactionSynchronizationManager.unbindResource(sfKey);
 +        }
 +
-+        // 4. Clean thread (no tx, no connection, no SqlSession) succeeds when live state matches
-+        WorkflowInfoDto live = new WorkflowInfoDto();
-+        live.setCompleted(false);
-+        live.setTaskId("task-1");
-+        live.setTask("usertask2");
-+        live.setAssignee("checker");
-+        live.setAssignGroup("ITD");
++        // 4. Clean thread (no tx, no connection, no SqlSession) succeeds when live state and instance IDs match
++        WorkflowInfoDto live = matchingLive();
 +        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(live);
 +        workflow.verify(expected);
 +        verify(engine, times(1)).searchInstanceStatus(any(WorkflowInfoDto.class));
 +
-+        // 5. Completed or mismatched task rejected
++        // 5. Completed task rejected
 +        live.setCompleted(true);
++        assertVerifyStale(workflow, expected);
++    }
++
++    private WorkflowInfoDto matchingLive() {
++        WorkflowInfoDto live = new WorkflowInfoDto();
++        live.setCompleted(false);
++        live.setExecutionId("exec-100");
++        live.setProcessInstanceId("exec-100");
++        live.setTaskId("task-1");
++        live.setTask("usertask2");
++        live.setAssignee("checker");
++        live.setAssignGroup("ITD");
++        return live;
++    }
++
++    private void assertVerifyStale(ApprovalWorkflow workflow, OwnershipSnapshot expected) throws Exception {
 +        try {
 +            workflow.verify(expected);
-+            fail("Expected BusinessException for completed task");
++            fail("Expected BusinessException for inconsistent engine reply");
 +        } catch (BusinessException ok) {
 +            assertTrue(ok.getMessage().contains("任务已变更"));
 +        }
++    }
++
++    public void testVerifyRejectsInconsistentOrMissingInstanceIdentity() throws Exception {
++        IBdapWorkflowService engine = mock(IBdapWorkflowService.class);
++        ApprovalWorkflow workflow = new ApprovalWorkflow(engine, mock(RecoveryStore.class));
++        OwnershipSnapshot expected = sampleSnapshot(sampleClaimCommand());
++
++        // Null reply
++        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(null);
++        assertVerifyStale(workflow, expected);
++
++        // Both executionId and processInstanceId point to another instance
++        WorkflowInfoDto bothWrong = matchingLive();
++        bothWrong.setExecutionId("exec-999");
++        bothWrong.setProcessInstanceId("exec-999");
++        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(bothWrong);
++        assertVerifyStale(workflow, expected);
++
++        // Only executionId wrong
++        WorkflowInfoDto execWrong = matchingLive();
++        execWrong.setExecutionId("exec-999");
++        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(execWrong);
++        assertVerifyStale(workflow, expected);
++
++        // Only processInstanceId wrong
++        WorkflowInfoDto procWrong = matchingLive();
++        procWrong.setProcessInstanceId("exec-999");
++        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(procWrong);
++        assertVerifyStale(workflow, expected);
++
++        // Contradictory wrong IDs
++        WorkflowInfoDto contradictory = matchingLive();
++        contradictory.setExecutionId("exec-888");
++        contradictory.setProcessInstanceId("exec-999");
++        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(contradictory);
++        assertVerifyStale(workflow, expected);
++
++        // Missing executionId (null / empty)
++        for (String missing : new String[]{null, ""}) {
++            WorkflowInfoDto missingExec = matchingLive();
++            missingExec.setExecutionId(missing);
++            when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(missingExec);
++            assertVerifyStale(workflow, expected);
++        }
++
++        // Missing processInstanceId (null / empty)
++        for (String missing : new String[]{null, ""}) {
++            WorkflowInfoDto missingProc = matchingLive();
++            missingProc.setProcessInstanceId(missing);
++            when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(missingProc);
++            assertVerifyStale(workflow, expected);
++        }
++
++        // Missing required task metadata fails closed
++        WorkflowInfoDto missingTask = matchingLive();
++        missingTask.setTaskId(null);
++        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(missingTask);
++        assertVerifyStale(workflow, expected);
++
++        WorkflowInfoDto missingGroup = matchingLive();
++        missingGroup.setAssignGroup(null);
++        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(missingGroup);
++        assertVerifyStale(workflow, expected);
 +    }
 +
 +    public void testFastPathReplaySkipsEngineAndCommit() throws Exception {

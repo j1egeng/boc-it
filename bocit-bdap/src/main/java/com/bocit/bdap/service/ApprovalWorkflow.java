@@ -97,7 +97,10 @@ class ApprovalWorkflow {
         WorkflowInfoDto query = new WorkflowInfoDto();
         query.setExecutionId(expected.executionId);
         WorkflowInfoDto live = engine.searchInstanceStatus(query);
+        // Fail closed unless both local contract instance identifiers and live task metadata match the precheck snapshot.
         require(live != null && !live.isCompleted()
+                && expected.executionId.equals(live.getExecutionId())
+                && expected.executionId.equals(live.getProcessInstanceId())
                 && expected.taskId.equals(live.getTaskId())
                 && expected.task.equals(live.getTask())
                 && expected.assignee.equals(live.getAssignee())

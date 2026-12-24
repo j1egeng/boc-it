@@ -1,0 +1,8 @@
+PASS A1 extra claimAll NOWAIT 352
+PASS A2 requested transfer lost to completed approval 353
+PASS A3 timeout after identical request committed, business effect once 354
+Secondary instance: 356 50737
+PASS A4-instance claim 355 original= ('50721', '50721', '50734') replied instance= 50737 code= 500 op rows= 0 before= ['1', '0', 'p', '1', '1', '2,43,46'] after= ['1', '0', 'p', '1', '1', '2,43,46']
+PASS A4-instance release 357 original= ('50755', '50755', '50768') replied instance= 50737 code= 500 op rows= 0 before= ['2', '46', 'p', '2', '1', '46'] after= ['2', '46', 'p', '2', '1', '46']
+PASS A4-instance reassign 358 original= ('50773', '50773', '50786') replied instance= 50737 code= 500 op rows= 0 before= ['2', '46', 'p', '2', '1', '46'] after= ['2', '46', 'p', '2', '1', '46']
+A4 inconsistent instance accepted for: []
