@@ -6,6 +6,7 @@ import java.util.Map;
 import org.apache.ibatis.annotations.Param;
 
 import com.bocit.bdap.domain.BdapApp;
+import com.bocit.bdap.service.OperationRecord;
 
 /**
  * 数据层
@@ -40,6 +41,7 @@ public interface BdapAppMapper {
 
     int reserveTask(BdapApp app);
     int saveTask(BdapApp app);
+    OperationRecord findOperation(String requestId);
     void beginOperation(@Param("requestId") String requestId, @Param("actor") Long actor,
                         @Param("fingerprint") String fingerprint, @Param("action") String action,
                         @Param("taskId") String taskId, @Param("version") Integer version);

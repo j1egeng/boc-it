@@ -1,0 +1,742 @@
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java b/bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java
+index 012ab45..c4dfcea 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java
+@@ -6,6 +6,7 @@ import java.util.Map;
+ import org.apache.ibatis.annotations.Param;
+ 
+ import com.bocit.bdap.domain.BdapApp;
++import com.bocit.bdap.service.OperationRecord;
+ 
+ /**
+  * 数据层
+@@ -40,6 +41,7 @@ public interface BdapAppMapper {
+ 
+     int reserveTask(BdapApp app);
+     int saveTask(BdapApp app);
++    OperationRecord findOperation(String requestId);
+     void beginOperation(@Param("requestId") String requestId, @Param("actor") Long actor,
+                         @Param("fingerprint") String fingerprint, @Param("action") String action,
+                         @Param("taskId") String taskId, @Param("version") Integer version);
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
+index dc6347c..d05fde6 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
+@@ -2,25 +2,47 @@ package com.bocit.bdap.service;
+ 
+ import com.bocit.bdap.entity.dto.WorkflowInfoDto;
+ import com.bocit.common.exception.BusinessException;
+-import lombok.RequiredArgsConstructor;
++import com.bocit.system.domain.SysUser;
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.ObjectProvider;
++import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.stereotype.Service;
+ import org.springframework.web.client.HttpClientErrorException;
+ 
+ import java.util.Map;
+ 
+ import static com.bocit.bdap.service.ApprovalAccess.require;
++import static com.bocit.bdap.service.ApprovalCommand.Type.*;
+ 
+ @Service
+-@RequiredArgsConstructor
+ public class ApprovalService {
+     private static final Logger LOG = LoggerFactory.getLogger(ApprovalService.class);
+     private final ApprovalTransactions transactions;
+     private final ApprovalWorkflow workflow;
+     private final RecoveryStore recovery;
++    private final ApprovalAccess access;
++    private final OwnershipTestHook testHook;
++
++    @Autowired
++    public ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
++            RecoveryStore recovery, ApprovalAccess access, ObjectProvider<OwnershipTestHook> testHook) {
++        this(transactions, workflow, recovery, access, testHook.getIfAvailable(() -> OwnershipTestHook.NOOP));
++    }
++
++    ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
++            RecoveryStore recovery, ApprovalAccess access, OwnershipTestHook testHook) {
++        this.transactions = transactions;
++        this.workflow = workflow;
++        this.recovery = recovery;
++        this.access = access;
++        this.testHook = testHook == null ? OwnershipTestHook.NOOP : testHook;
++    }
+ 
+     public Integer execute(ApprovalCommand cmd) throws Exception {
++        if (cmd != null && (cmd.type == CLAIM || cmd.type == RELEASE || cmd.type == REASSIGN)) {
++            return executeOwnership(cmd);
++        }
+         Integer result = transactions.prepare(cmd);
+         if (result != null) return result;
+         String id = cmd.snapshot.requestId;
+@@ -37,6 +59,35 @@ public class ApprovalService {
+         throw new PendingApprovalException("PENDING", id, "操作已受理，正在对账，请勿重新发起。操作号 ");
+     }
+ 
++    private Integer executeOwnership(ApprovalCommand cmd) throws Exception {
++        ApprovalCommand.Snapshot s = cmd.snapshot;
++        require(s != null && s.requestId != null &&
++                s.requestId.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "缺少有效操作号");
++        SysUser user = access.actor();
++        String digest = cmd.fingerprint(user.getUserId());
++
++        OwnershipSnapshot.Precheck precheck;
++        try {
++            precheck = transactions.precheckOwnership(cmd, user, digest);
++        } catch (BusinessException ex) {
++            Integer committed = transactions.findCommittedOperation(s.requestId, user.getUserId(), digest);
++            if (committed != null) return committed;
++            throw ex;
++        }
++        if (precheck.committedAppId != null) return precheck.committedAppId;
++
++        try {
++            workflow.verify(precheck.snapshot);
++        } catch (Exception ex) {
++            Integer committed = transactions.findCommittedOperation(s.requestId, user.getUserId(), digest);
++            if (committed != null) return committed;
++            throw ex;
++        }
++
++        testHook.afterVerifyBeforeCommit(cmd, precheck.snapshot);
++        return transactions.commitOwnership(cmd, digest, precheck.snapshot);
++    }
++
+     void attempt(String id) {
+         int attempt = recovery.acquire(id);
+         if (attempt == 0) return;
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
+index 31d8fea..262ebab 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
+@@ -33,8 +33,81 @@ public class ApprovalTransactions {
+     private final RecoveryStore recovery;
+     private final ApprovalInbox inbox;
+ 
+-    // Commit the intent before the first engine mutation. Purely local ownership changes
+-    // still complete in one transaction and share the same application fence.
++    /** Non-locking lookup of a committed operation result, used outside write transactions. */
++    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
++    public Integer findCommittedOperation(String requestId, Long actorId, String digest) {
++        OperationRecord op = apps.findOperation(requestId);
++        if (op == null) return null;
++        require(actorId.equals(op.getActorId()) && digest.equals(op.getFingerprint()), "操作号已用于其他请求");
++        return op.getAppId();
++    }
++
++    /**
++     * Read-only precheck for CLAIM / RELEASE / REASSIGN.
++     * Exits and releases its DB connection before remote workflow verification runs.
++     */
++    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
++    public OwnershipSnapshot.Precheck precheckOwnership(ApprovalCommand cmd, SysUser user, String digest) {
++        ApprovalCommand.Snapshot s = cmd.snapshot;
++        OperationRecord op = apps.findOperation(s.requestId);
++        if (op != null) {
++            require(user.getUserId().equals(op.getActorId()) && digest.equals(op.getFingerprint()),
++                    "操作号已用于其他请求");
++            if (op.getAppId() != null) return OwnershipSnapshot.Precheck.done(op.getAppId());
++        }
++        require(s.appId != null && s.version != null && s.taskId != null && !s.taskId.isEmpty(), STALE);
++        recovery.checkAvailableReadOnly(s.appId);
++        BdapApp app = current(s);
++        require(app.getExecutionId() != null && !app.getExecutionId().isEmpty(), STALE);
++        validateOwnershipAccess(cmd, app, user);
++        return OwnershipSnapshot.Precheck.proceed(OwnershipSnapshot.of(cmd, app, user));
++    }
++
++    /**
++     * Short write transaction for CLAIM / RELEASE / REASSIGN.
++     * Preserves lock order (operation key -> application row -> blocked_app) and re-checks live state.
++     */
++    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
++    public Integer commitOwnership(ApprovalCommand cmd, String digest, OwnershipSnapshot expected) {
++        ApprovalCommand.Snapshot s = cmd.snapshot;
++        apps.beginOperation(s.requestId, expected.actorId, digest, cmd.type.name(), s.taskId, s.version);
++        require(digest.equals(apps.operationFingerprint(s.requestId)), "操作号已用于其他请求");
++        Integer previous = apps.operationResult(s.requestId);
++        if (previous != null) return previous;
++
++        recovery.lockAvailable(s.appId);
++        SysUser user = access.actor();
++        require(user.getUserId().equals(expected.actorId), "操作人已变更");
++        BdapApp app = current(s);
++        require(expected.matches(app), STALE);
++        SysUser target = validateOwnershipAccess(cmd, app, user);
++
++        reserve(app, user.getUserId());
++        if (cmd.type == REASSIGN) applyTransfer(app, user, target);
++        else owner(app, cmd.type == CLAIM ? user : null);
++        require(apps.saveTask(app) == 1 && apps.finishOperation(s.requestId, app.getId()) == 1, STALE);
++        inbox.refresh(app);
++        return app.getId();
++    }
++
++    private SysUser validateOwnershipAccess(ApprovalCommand cmd, BdapApp app, SysUser user) {
++        if (cmd.type == CLAIM) {
++            require(access.candidate(app, user) && app.getOwner() == null && app.getOwnerId() == null,
++                    "无权领取或任务已被领取");
++            return null;
++        }
++        require(access.owns(app, user), "仅当前领取人可办理");
++        if (cmd.type == REASSIGN) {
++            require(access.canTransfer(app, user), "无权重新分配");
++            SysUser target = access.activeUser(cmd.targetId);
++            require(!user.getUserId().equals(target.getUserId()) && access.candidate(app, target)
++                    && user.getDeptId().equals(target.getDeptId()), "接收人不符合任务要求");
++            return target;
++        }
++        return null;
++    }
++
++    // Commit the intent before the first engine mutation. Ownership actions use precheckOwnership/commitOwnership.
+     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+     public Integer prepare(ApprovalCommand cmd) throws Exception {
+         ApprovalCommand.Snapshot s = cmd.snapshot;
+@@ -76,13 +149,7 @@ public class ApprovalTransactions {
+                 case CLAIM:
+                 case RELEASE:
+                 case REASSIGN:
+-                    reserve(app, user.getUserId());
+-                    workflow.verify(app);
+-                    if (cmd.type == REASSIGN) transfer(cmd, app, user);
+-                    else owner(app, cmd.type == CLAIM ? user : null);
+-                    require(apps.saveTask(app) == 1 && apps.finishOperation(s.requestId, app.getId()) == 1, STALE);
+-                    inbox.refresh(app);
+-                    return app.getId();
++                    throw new IllegalStateException("归属变更应通过短事务协调入口执行");
+                 case CLOSE:
+                     action = null;
+                     break;
+@@ -170,11 +237,7 @@ public class ApprovalTransactions {
+         app.setContactedWith(null);
+     }
+ 
+-    private void transfer(ApprovalCommand cmd, BdapApp app, SysUser user) {
+-        require(access.canTransfer(app, user), "无权重新分配");
+-        SysUser target = access.activeUser(cmd.targetId);
+-        require(!user.getUserId().equals(target.getUserId()) && access.candidate(app, target)
+-                && user.getDeptId().equals(target.getDeptId()), "接收人不符合任务要求");
++    private void applyTransfer(BdapApp app, SysUser user, SysUser target) {
+         owner(app, target);
+         app.setContactedWith(target.getUserName());
+         comment(app, user.getUserId(), app.getAssignee(), app.getAssignGroup(),
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
+index 1724bd7..cf5efee 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
+@@ -5,7 +5,12 @@ import com.bocit.bdap.Enums.AppStatus;
+ import com.bocit.bdap.domain.BdapApp;
+ import com.bocit.bdap.entity.dto.WorkflowInfoDto;
+ import lombok.RequiredArgsConstructor;
++import org.mybatis.spring.SqlSessionHolder;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.jdbc.datasource.ConnectionHolder;
+ import org.springframework.stereotype.Service;
++import org.springframework.transaction.support.TransactionSynchronizationManager;
+ 
+ import java.net.URISyntaxException;
+ import java.util.Date;
+@@ -16,6 +21,7 @@ import static com.bocit.bdap.service.ApprovalAccess.require;
+ @Service
+ @RequiredArgsConstructor
+ class ApprovalWorkflow {
++    private static final Logger LOG = LoggerFactory.getLogger(ApprovalWorkflow.class);
+     private final IBdapWorkflowService engine;
+     private static final String STALE = "任务已变更，请刷新后重试";
+ 
+@@ -76,13 +82,26 @@ class ApprovalWorkflow {
+         return receipt;
+     }
+ 
+-    void verify(BdapApp app) throws URISyntaxException {
++    void verify(OwnershipSnapshot expected) throws URISyntaxException {
++        boolean txActive = TransactionSynchronizationManager.isActualTransactionActive();
++        long boundConnections = TransactionSynchronizationManager.getResourceMap().values().stream()
++                .filter(v -> v instanceof ConnectionHolder).count();
++        long boundSqlSessions = TransactionSynchronizationManager.getResourceMap().values().stream()
++                .filter(v -> v instanceof SqlSessionHolder).count();
++        if (txActive || boundConnections > 0 || boundSqlSessions > 0) {
++            throw new IllegalStateException("Remote workflow verification must not hold an active DB transaction or connection");
++        }
++        LOG.info("Ownership verify app={} action={} executionId={} taskId={} txActive={} boundConnections={} boundSqlSessions={}",
++                expected.appId, expected.type, expected.executionId, expected.taskId,
++                txActive, boundConnections, boundSqlSessions);
+         WorkflowInfoDto query = new WorkflowInfoDto();
+-        query.setExecutionId(app.getExecutionId());
++        query.setExecutionId(expected.executionId);
+         WorkflowInfoDto live = engine.searchInstanceStatus(query);
+-        require(!live.isCompleted() && app.getTaskId().equals(live.getTaskId())
+-                && app.getTask().equals(live.getTask()) && app.getAssignee().equals(live.getAssignee())
+-                && app.getAssignGroup().equals(live.getAssignGroup()), STALE);
++        require(live != null && !live.isCompleted()
++                && expected.taskId.equals(live.getTaskId())
++                && expected.task.equals(live.getTask())
++                && expected.assignee.equals(live.getAssignee())
++                && expected.assignGroup.equals(live.getAssignGroup()), STALE);
+     }
+ 
+     void project(BdapApp app, AppActionType action, WorkflowInfoDto next) {
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/LocalOwnershipBarrier.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/LocalOwnershipBarrier.java
+new file mode 100644
+index 0000000..cee67e9
+--- /dev/null
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/LocalOwnershipBarrier.java
+@@ -0,0 +1,52 @@
++package com.bocit.bdap.service;
++
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
++import org.springframework.context.annotation.Profile;
++import org.springframework.http.HttpEntity;
++import org.springframework.http.HttpHeaders;
++import org.springframework.http.client.SimpleClientHttpRequestFactory;
++import org.springframework.stereotype.Component;
++import org.springframework.web.client.RestTemplate;
++
++import java.util.LinkedHashMap;
++import java.util.Map;
++
++/**
++ * Local test-only barrier between remote verification and the short write transaction.
++ * Not instantiated unless profile=local and JVM property bocit.approval.test-barrier-port is set.
++ */
++@Component
++@Profile("local")
++@ConditionalOnProperty(name = "bocit.approval.test-barrier-port")
++class LocalOwnershipBarrier implements OwnershipTestHook {
++    private final RestTemplate http;
++    private final String url;
++    private final HttpHeaders headers = new HttpHeaders();
++
++    LocalOwnershipBarrier(
++            @Value("${bocit.approval.test-barrier-port}") int port,
++            @Value("${BOCIT_WORKFLOW_TOKEN:}") String token) {
++        if (port < 1 || port > 65535) {
++            throw new IllegalArgumentException("Invalid local test barrier port: " + port);
++        }
++        this.url = "http://127.0.0.1:" + port + "/barrier/after-verify";
++        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
++        factory.setConnectTimeout(2000);
++        factory.setReadTimeout(20000);
++        this.http = new RestTemplate(factory);
++        this.headers.set("X-Local-Workflow", token);
++    }
++
++    @Override
++    public void afterVerifyBeforeCommit(ApprovalCommand cmd, OwnershipSnapshot snapshot) {
++        Map<String, Object> body = new LinkedHashMap<>();
++        body.put("requestId", cmd.snapshot.requestId);
++        body.put("appId", snapshot.appId);
++        body.put("action", snapshot.type.name());
++        body.put("executionId", snapshot.executionId);
++        body.put("taskId", snapshot.taskId);
++        body.put("version", snapshot.version);
++        http.postForObject(url, new HttpEntity<>(body, headers), String.class);
++    }
++}
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/OperationRecord.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/OperationRecord.java
+new file mode 100644
+index 0000000..245b8bd
+--- /dev/null
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/OperationRecord.java
+@@ -0,0 +1,32 @@
++package com.bocit.bdap.service;
++
++/** Non-locking projection of an existing idempotency operation record. */
++public class OperationRecord {
++    private Long actorId;
++    private String fingerprint;
++    private Integer appId;
++
++    public Long getActorId() {
++        return actorId;
++    }
++
++    public void setActorId(Long actorId) {
++        this.actorId = actorId;
++    }
++
++    public String getFingerprint() {
++        return fingerprint;
++    }
++
++    public void setFingerprint(String fingerprint) {
++        this.fingerprint = fingerprint;
++    }
++
++    public Integer getAppId() {
++        return appId;
++    }
++
++    public void setAppId(Integer appId) {
++        this.appId = appId;
++    }
++}
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/OwnershipSnapshot.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/OwnershipSnapshot.java
+new file mode 100644
+index 0000000..273669b
+--- /dev/null
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/OwnershipSnapshot.java
+@@ -0,0 +1,78 @@
++package com.bocit.bdap.service;
++
++import com.bocit.bdap.domain.BdapApp;
++import com.bocit.system.domain.SysUser;
++
++import java.util.Objects;
++
++/** Server-side immutable snapshot captured outside the write transaction before remote verification. */
++final class OwnershipSnapshot {
++    final ApprovalCommand.Type type;
++    final Integer appId;
++    final Integer version;
++    final String executionId;
++    final String taskId;
++    final String task;
++    final String status;
++    final String assignGroup;
++    final String assignee;
++    final Long ownerId;
++    final String owner;
++    final Long appCreatedBy;
++    final Long actorId;
++    final Long targetId;
++
++    private OwnershipSnapshot(ApprovalCommand cmd, BdapApp app, SysUser actor) {
++        this.type = cmd.type;
++        this.appId = app.getId();
++        this.version = app.getVersion();
++        this.executionId = app.getExecutionId();
++        this.taskId = app.getTaskId();
++        this.task = app.getTask();
++        this.status = app.getStatus();
++        this.assignGroup = app.getAssignGroup();
++        this.assignee = app.getAssignee();
++        this.ownerId = app.getOwnerId();
++        this.owner = app.getOwner();
++        this.appCreatedBy = app.getAppCreatedBy();
++        this.actorId = actor.getUserId();
++        this.targetId = cmd.targetId;
++    }
++
++    static OwnershipSnapshot of(ApprovalCommand cmd, BdapApp app, SysUser actor) {
++        return new OwnershipSnapshot(cmd, app, actor);
++    }
++
++    boolean matches(BdapApp app) {
++        return app != null
++                && Objects.equals(appId, app.getId())
++                && Objects.equals(version, app.getVersion())
++                && Objects.equals(executionId, app.getExecutionId())
++                && Objects.equals(taskId, app.getTaskId())
++                && Objects.equals(task, app.getTask())
++                && Objects.equals(status, app.getStatus())
++                && Objects.equals(assignGroup, app.getAssignGroup())
++                && Objects.equals(assignee, app.getAssignee())
++                && Objects.equals(ownerId, app.getOwnerId())
++                && Objects.equals(owner, app.getOwner())
++                && Objects.equals(appCreatedBy, app.getAppCreatedBy());
++    }
++
++    static final class Precheck {
++        final Integer committedAppId;
++        final OwnershipSnapshot snapshot;
++
++        private Precheck(Integer committedAppId, OwnershipSnapshot snapshot) {
++            this.committedAppId = committedAppId;
++            this.snapshot = snapshot;
++        }
++
++        static Precheck done(Integer appId) {
++            return new Precheck(appId, null);
++        }
++
++        static Precheck proceed(OwnershipSnapshot snapshot) {
++            return new Precheck(null, snapshot);
++        }
++    }
++}
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/OwnershipTestHook.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/OwnershipTestHook.java
+new file mode 100644
+index 0000000..b675377
+--- /dev/null
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/OwnershipTestHook.java
+@@ -0,0 +1,11 @@
++package com.bocit.bdap.service;
++
++/**
++ * Test-only hook executed after precheck+verify succeeds and before the short write transaction starts.
++ * Defaults to NOOP unless an explicit local test barrier bean is registered.
++ */
++interface OwnershipTestHook {
++    OwnershipTestHook NOOP = (cmd, snapshot) -> {};
++
++    void afterVerifyBeforeCommit(ApprovalCommand cmd, OwnershipSnapshot snapshot);
++}
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
+index b8f7dc3..716f63f 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
+@@ -34,6 +34,13 @@ public class RecoveryStore {
+         event(s.requestId, 0, "ACCEPTED");
+     }
+ 
++    void checkAvailableReadOnly(int id) {
++        require(!db.queryForList("select id from bdap_app where id=?", Integer.class, id).isEmpty(),
++                "任务已变更，请刷新后重试");
++        require(db.queryForList("select request_id from bdap_recovery where blocked_app=?", String.class, id).isEmpty(),
++                "任务已变更或正在对账，请稍后刷新");
++    }
++
+     void lockAvailable(int id) {
+         require(!db.queryForList("select id from bdap_app where id=? for update", Integer.class, id).isEmpty(),
+                 "任务已变更，请刷新后重试");
+diff --git a/bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml b/bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml
+index 23a1405..ad18db6 100644
+--- a/bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml
++++ b/bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml
+@@ -183,6 +183,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+         where id=#{id} and version=#{version}
+     </update>
+ 
++    <!-- Non-locking read for ownership precheck and idempotent fast-path replay. -->
++    <select id="findOperation" resultType="com.bocit.bdap.service.OperationRecord">
++        select actor_id as actorId, fingerprint, app_id as appId
++        from bdap_operation where request_id=#{requestId}
++    </select>
+     <!-- Concurrent retries wait for the original transaction to commit or roll back. -->
+     <insert id="beginOperation">
+         insert into bdap_operation(request_id,actor_id,fingerprint,action,task_id,expected_version)
+diff --git a/bocit-bdap/src/test/java/com/bocit/bdap/service/OwnershipShortTransactionTest.java b/bocit-bdap/src/test/java/com/bocit/bdap/service/OwnershipShortTransactionTest.java
+new file mode 100644
+index 0000000..0407e2b
+--- /dev/null
++++ b/bocit-bdap/src/test/java/com/bocit/bdap/service/OwnershipShortTransactionTest.java
+@@ -0,0 +1,208 @@
++package com.bocit.bdap.service;
++
++import com.bocit.bdap.domain.BdapApp;
++import com.bocit.bdap.entity.dto.WorkflowInfoDto;
++import com.bocit.common.exception.BusinessException;
++import com.bocit.system.domain.SysUser;
++import junit.framework.TestCase;
++import org.apache.ibatis.session.ExecutorType;
++import org.apache.ibatis.session.SqlSession;
++import org.mockito.InOrder;
++import org.mybatis.spring.SqlSessionHolder;
++import org.springframework.jdbc.datasource.ConnectionHolder;
++import org.springframework.transaction.support.TransactionSynchronizationManager;
++import org.springframework.web.client.ResourceAccessException;
++
++import java.sql.Connection;
++import java.util.UUID;
++
++import static org.mockito.ArgumentMatchers.*;
++import static org.mockito.Mockito.*;
++
++public class OwnershipShortTransactionTest extends TestCase {
++
++    private OwnershipSnapshot sampleSnapshot(ApprovalCommand cmd) {
++        BdapApp app = new BdapApp();
++        app.setId(cmd.snapshot.appId);
++        app.setVersion(cmd.snapshot.version);
++        app.setExecutionId("exec-100");
++        app.setTaskId(cmd.snapshot.taskId);
++        app.setTask("usertask2");
++        app.setStatus("p");
++        app.setAssignGroup("ITD");
++        app.setAssignee("checker");
++        app.setAppCreatedBy(1L);
++        SysUser actor = new SysUser();
++        actor.setUserId(2L);
++        return OwnershipSnapshot.of(cmd, app, actor);
++    }
++
++    private ApprovalCommand sampleClaimCommand() {
++        ApprovalCommand.Snapshot s = new ApprovalCommand.Snapshot();
++        s.appId = 100;
++        s.version = 1;
++        s.taskId = "task-1";
++        s.requestId = UUID.randomUUID().toString();
++        return new ApprovalCommand(ApprovalCommand.Type.CLAIM, s);
++    }
++
++    private SysUser activeActor(long id) {
++        SysUser user = new SysUser();
++        user.setUserId(id);
++        return user;
++    }
++
++    public void testVerifyRejectsActiveTransactionOrBoundResources() throws Exception {
++        IBdapWorkflowService engine = mock(IBdapWorkflowService.class);
++        ApprovalWorkflow workflow = new ApprovalWorkflow(engine, mock(RecoveryStore.class));
++        OwnershipSnapshot expected = sampleSnapshot(sampleClaimCommand());
++
++        // 1. Active transaction must be rejected before calling engine
++        TransactionSynchronizationManager.setActualTransactionActive(true);
++        try {
++            workflow.verify(expected);
++            fail("Expected IllegalStateException when transaction is active");
++        } catch (IllegalStateException ok) {
++            verifyZeroInteractions(engine);
++        } finally {
++            TransactionSynchronizationManager.setActualTransactionActive(false);
++        }
++
++        // 2. Thread-bound JDBC ConnectionHolder must be rejected before calling engine
++        Object dsKey = new Object();
++        TransactionSynchronizationManager.bindResource(dsKey, new ConnectionHolder(mock(Connection.class)));
++        try {
++            workflow.verify(expected);
++            fail("Expected IllegalStateException when JDBC connection is bound");
++        } catch (IllegalStateException ok) {
++            verifyZeroInteractions(engine);
++        } finally {
++            TransactionSynchronizationManager.unbindResource(dsKey);
++        }
++
++        // 3. Thread-bound MyBatis SqlSessionHolder must be rejected before calling engine
++        Object sfKey = new Object();
++        TransactionSynchronizationManager.bindResource(sfKey,
++                new SqlSessionHolder(mock(SqlSession.class), ExecutorType.SIMPLE, null));
++        try {
++            workflow.verify(expected);
++            fail("Expected IllegalStateException when SqlSession is bound");
++        } catch (IllegalStateException ok) {
++            verifyZeroInteractions(engine);
++        } finally {
++            TransactionSynchronizationManager.unbindResource(sfKey);
++        }
++
++        // 4. Clean thread (no tx, no connection, no SqlSession) succeeds when live state matches
++        WorkflowInfoDto live = new WorkflowInfoDto();
++        live.setCompleted(false);
++        live.setTaskId("task-1");
++        live.setTask("usertask2");
++        live.setAssignee("checker");
++        live.setAssignGroup("ITD");
++        when(engine.searchInstanceStatus(any(WorkflowInfoDto.class))).thenReturn(live);
++        workflow.verify(expected);
++        verify(engine, times(1)).searchInstanceStatus(any(WorkflowInfoDto.class));
++
++        // 5. Completed or mismatched task rejected
++        live.setCompleted(true);
++        try {
++            workflow.verify(expected);
++            fail("Expected BusinessException for completed task");
++        } catch (BusinessException ok) {
++            assertTrue(ok.getMessage().contains("任务已变更"));
++        }
++    }
++
++    public void testFastPathReplaySkipsEngineAndCommit() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        OwnershipTestHook hook = mock(OwnershipTestHook.class);
++        ApprovalService service = new ApprovalService(tx, wf, mock(RecoveryStore.class), access, hook);
++
++        ApprovalCommand cmd = sampleClaimCommand();
++        when(access.actor()).thenReturn(activeActor(2L));
++        when(tx.precheckOwnership(eq(cmd), any(SysUser.class), anyString()))
++                .thenReturn(OwnershipSnapshot.Precheck.done(100));
++
++        assertEquals(Integer.valueOf(100), service.execute(cmd));
++        verifyZeroInteractions(wf);
++        verifyZeroInteractions(hook);
++        verify(tx, never()).commitOwnership(any(), any(), any());
++    }
++
++    public void testConcurrentTwinCommittedDuringPrecheckOrVerifyReturnsCommittedResult() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        ApprovalService service = new ApprovalService(tx, wf, mock(RecoveryStore.class), access, OwnershipTestHook.NOOP);
++
++        ApprovalCommand cmd = sampleClaimCommand();
++        when(access.actor()).thenReturn(activeActor(2L));
++
++        // Case 1: Precheck sees stale version because identical twin just committed
++        when(tx.precheckOwnership(eq(cmd), any(SysUser.class), anyString()))
++                .thenThrow(new BusinessException("任务已变更，请刷新后重试"));
++        when(tx.findCommittedOperation(eq(cmd.snapshot.requestId), eq(2L), anyString())).thenReturn(100);
++        assertEquals(Integer.valueOf(100), service.execute(cmd));
++        verifyZeroInteractions(wf);
++        verify(tx, never()).commitOwnership(any(), any(), any());
++
++        // Case 2: Engine verify fails after identical twin committed
++        OwnershipSnapshot snap = sampleSnapshot(cmd);
++        reset(tx, wf);
++        when(tx.precheckOwnership(eq(cmd), any(SysUser.class), anyString()))
++                .thenReturn(OwnershipSnapshot.Precheck.proceed(snap));
++        doThrow(new ResourceAccessException("read timeout")).when(wf).verify(snap);
++        when(tx.findCommittedOperation(eq(cmd.snapshot.requestId), eq(2L), anyString())).thenReturn(100);
++        assertEquals(Integer.valueOf(100), service.execute(cmd));
++        verify(tx, never()).commitOwnership(any(), any(), any());
++    }
++
++    public void testEngineFailureWithoutCommittedTwinDoesNotCommit() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        OwnershipTestHook hook = mock(OwnershipTestHook.class);
++        ApprovalService service = new ApprovalService(tx, wf, mock(RecoveryStore.class), access, hook);
++
++        ApprovalCommand cmd = sampleClaimCommand();
++        OwnershipSnapshot snap = sampleSnapshot(cmd);
++        when(access.actor()).thenReturn(activeActor(2L));
++        when(tx.precheckOwnership(eq(cmd), any(SysUser.class), anyString()))
++                .thenReturn(OwnershipSnapshot.Precheck.proceed(snap));
++        doThrow(new ResourceAccessException("read timeout")).when(wf).verify(snap);
++        when(tx.findCommittedOperation(eq(cmd.snapshot.requestId), eq(2L), anyString())).thenReturn(null);
++
++        try {
++            service.execute(cmd);
++            fail("Expected ResourceAccessException");
++        } catch (ResourceAccessException ok) {
++            verifyZeroInteractions(hook);
++            verify(tx, never()).commitOwnership(any(), any(), any());
++        }
++    }
++
++    public void testStrictPhaseOrderPrecheckVerifyHookCommit() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        OwnershipTestHook hook = mock(OwnershipTestHook.class);
++        ApprovalService service = new ApprovalService(tx, wf, mock(RecoveryStore.class), access, hook);
++
++        ApprovalCommand cmd = sampleClaimCommand();
++        OwnershipSnapshot snap = sampleSnapshot(cmd);
++        when(access.actor()).thenReturn(activeActor(2L));
++        when(tx.precheckOwnership(eq(cmd), any(SysUser.class), anyString()))
++                .thenReturn(OwnershipSnapshot.Precheck.proceed(snap));
++        when(tx.commitOwnership(eq(cmd), anyString(), eq(snap))).thenReturn(100);
++
++        assertEquals(Integer.valueOf(100), service.execute(cmd));
++        InOrder order = inOrder(tx, wf, hook);
++        order.verify(tx).precheckOwnership(eq(cmd), any(SysUser.class), anyString());
++        order.verify(wf).verify(snap);
++        order.verify(hook).afterVerifyBeforeCommit(cmd, snap);
++        order.verify(tx).commitOwnership(eq(cmd), anyString(), eq(snap));
++    }
++}
+diff --git a/local/run.py b/local/run.py
+index df2d465..7785fe6 100644
+--- a/local/run.py
++++ b/local/run.py
+@@ -180,6 +180,9 @@ def start():
+         args.append('-Dbocit.'+name+'=.local/'+name)
+     if '--recovery-test' in sys.argv:
+         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=1800'])
++    elif '--short-tx-test' in sys.argv:
++        args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=2500',
++                     '-Dbocit.approval.test-barrier-port=18086'])
+     proc = launch('app',args+['-jar',str(wars[-1])],dict(os.environ,BOCIT_DB_PORT=str(DBPORT),BOCIT_LOCAL_DB_PASSWORD=(DATA/'app.key').read_text(),
+                                                          BOCIT_WORKFLOW_TOKEN=token))
+     for _ in range(120):

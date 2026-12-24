@@ -183,6 +183,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where id=#{id} and version=#{version}
     </update>
 
+    <!-- Non-locking read for ownership precheck and idempotent fast-path replay. -->
+    <select id="findOperation" resultType="com.bocit.bdap.service.OperationRecord">
+        select actor_id as actorId, fingerprint, app_id as appId
+        from bdap_operation where request_id=#{requestId}
+    </select>
     <!-- Concurrent retries wait for the original transaction to commit or roll back. -->
     <insert id="beginOperation">
         insert into bdap_operation(request_id,actor_id,fingerprint,action,task_id,expected_version)

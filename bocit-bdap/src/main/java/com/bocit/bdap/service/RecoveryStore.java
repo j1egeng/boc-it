@@ -34,6 +34,13 @@ public class RecoveryStore {
         event(s.requestId, 0, "ACCEPTED");
     }
 
+    void checkAvailableReadOnly(int id) {
+        require(!db.queryForList("select id from bdap_app where id=?", Integer.class, id).isEmpty(),
+                "任务已变更，请刷新后重试");
+        require(db.queryForList("select request_id from bdap_recovery where blocked_app=?", String.class, id).isEmpty(),
+                "任务已变更或正在对账，请稍后刷新");
+    }
+
     void lockAvailable(int id) {
         require(!db.queryForList("select id from bdap_app where id=? for update", Integer.class, id).isEmpty(),
                 "任务已变更，请刷新后重试");

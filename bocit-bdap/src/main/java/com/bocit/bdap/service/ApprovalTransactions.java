@@ -33,8 +33,81 @@ public class ApprovalTransactions {
     private final RecoveryStore recovery;
     private final ApprovalInbox inbox;
 
-    // Commit the intent before the first engine mutation. Purely local ownership changes
-    // still complete in one transaction and share the same application fence.
+    /** Non-locking lookup of a committed operation result, used outside write transactions. */
+    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+    public Integer findCommittedOperation(String requestId, Long actorId, String digest) {
+        OperationRecord op = apps.findOperation(requestId);
+        if (op == null) return null;
+        require(actorId.equals(op.getActorId()) && digest.equals(op.getFingerprint()), "操作号已用于其他请求");
+        return op.getAppId();
+    }
+
+    /**
+     * Read-only precheck for CLAIM / RELEASE / REASSIGN.
+     * Exits and releases its DB connection before remote workflow verification runs.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+    public OwnershipSnapshot.Precheck precheckOwnership(ApprovalCommand cmd, SysUser user, String digest) {
+        ApprovalCommand.Snapshot s = cmd.snapshot;
+        OperationRecord op = apps.findOperation(s.requestId);
+        if (op != null) {
+            require(user.getUserId().equals(op.getActorId()) && digest.equals(op.getFingerprint()),
+                    "操作号已用于其他请求");
+            if (op.getAppId() != null) return OwnershipSnapshot.Precheck.done(op.getAppId());
+        }
+        require(s.appId != null && s.version != null && s.taskId != null && !s.taskId.isEmpty(), STALE);
+        recovery.checkAvailableReadOnly(s.appId);
+        BdapApp app = current(s);
+        require(app.getExecutionId() != null && !app.getExecutionId().isEmpty(), STALE);
+        validateOwnershipAccess(cmd, app, user);
+        return OwnershipSnapshot.Precheck.proceed(OwnershipSnapshot.of(cmd, app, user));
+    }
+
+    /**
+     * Short write transaction for CLAIM / RELEASE / REASSIGN.
+     * Preserves lock order (operation key -> application row -> blocked_app) and re-checks live state.
+     */
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public Integer commitOwnership(ApprovalCommand cmd, String digest, OwnershipSnapshot expected) {
+        ApprovalCommand.Snapshot s = cmd.snapshot;
+        apps.beginOperation(s.requestId, expected.actorId, digest, cmd.type.name(), s.taskId, s.version);
+        require(digest.equals(apps.operationFingerprint(s.requestId)), "操作号已用于其他请求");
+        Integer previous = apps.operationResult(s.requestId);
+        if (previous != null) return previous;
+
+        recovery.lockAvailable(s.appId);
+        SysUser user = access.actor();
+        require(user.getUserId().equals(expected.actorId), "操作人已变更");
+        BdapApp app = current(s);
+        require(expected.matches(app), STALE);
+        SysUser target = validateOwnershipAccess(cmd, app, user);
+
+        reserve(app, user.getUserId());
+        if (cmd.type == REASSIGN) applyTransfer(app, user, target);
+        else owner(app, cmd.type == CLAIM ? user : null);
+        require(apps.saveTask(app) == 1 && apps.finishOperation(s.requestId, app.getId()) == 1, STALE);
+        inbox.refresh(app);
+        return app.getId();
+    }
+
+    private SysUser validateOwnershipAccess(ApprovalCommand cmd, BdapApp app, SysUser user) {
+        if (cmd.type == CLAIM) {
+            require(access.candidate(app, user) && app.getOwner() == null && app.getOwnerId() == null,
+                    "无权领取或任务已被领取");
+            return null;
+        }
+        require(access.owns(app, user), "仅当前领取人可办理");
+        if (cmd.type == REASSIGN) {
+            require(access.canTransfer(app, user), "无权重新分配");
+            SysUser target = access.activeUser(cmd.targetId);
+            require(!user.getUserId().equals(target.getUserId()) && access.candidate(app, target)
+                    && user.getDeptId().equals(target.getDeptId()), "接收人不符合任务要求");
+            return target;
+        }
+        return null;
+    }
+
+    // Commit the intent before the first engine mutation. Ownership actions use precheckOwnership/commitOwnership.
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Integer prepare(ApprovalCommand cmd) throws Exception {
         ApprovalCommand.Snapshot s = cmd.snapshot;
@@ -76,13 +149,7 @@ public class ApprovalTransactions {
                 case CLAIM:
                 case RELEASE:
                 case REASSIGN:
-                    reserve(app, user.getUserId());
-                    workflow.verify(app);
-                    if (cmd.type == REASSIGN) transfer(cmd, app, user);
-                    else owner(app, cmd.type == CLAIM ? user : null);
-                    require(apps.saveTask(app) == 1 && apps.finishOperation(s.requestId, app.getId()) == 1, STALE);
-                    inbox.refresh(app);
-                    return app.getId();
+                    throw new IllegalStateException("归属变更应通过短事务协调入口执行");
                 case CLOSE:
                     action = null;
                     break;
@@ -170,11 +237,7 @@ public class ApprovalTransactions {
         app.setContactedWith(null);
     }
 
-    private void transfer(ApprovalCommand cmd, BdapApp app, SysUser user) {
-        require(access.canTransfer(app, user), "无权重新分配");
-        SysUser target = access.activeUser(cmd.targetId);
-        require(!user.getUserId().equals(target.getUserId()) && access.candidate(app, target)
-                && user.getDeptId().equals(target.getDeptId()), "接收人不符合任务要求");
+    private void applyTransfer(BdapApp app, SysUser user, SysUser target) {
         owner(app, target);
         app.setContactedWith(target.getUserName());
         comment(app, user.getUserId(), app.getAssignee(), app.getAssignGroup(),

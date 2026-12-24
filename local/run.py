@@ -180,6 +180,9 @@ def start():
         args.append('-Dbocit.'+name+'=.local/'+name)
     if '--recovery-test' in sys.argv:
         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=1800'])
+    elif '--short-tx-test' in sys.argv:
+        args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=2500',
+                     '-Dbocit.approval.test-barrier-port=18086'])
     proc = launch('app',args+['-jar',str(wars[-1])],dict(os.environ,BOCIT_DB_PORT=str(DBPORT),BOCIT_LOCAL_DB_PASSWORD=(DATA/'app.key').read_text(),
                                                          BOCIT_WORKFLOW_TOKEN=token))
     for _ in range(120):

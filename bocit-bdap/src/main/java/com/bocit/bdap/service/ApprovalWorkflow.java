@@ -5,7 +5,12 @@ import com.bocit.bdap.Enums.AppStatus;
 import com.bocit.bdap.domain.BdapApp;
 import com.bocit.bdap.entity.dto.WorkflowInfoDto;
 import lombok.RequiredArgsConstructor;
+import org.mybatis.spring.SqlSessionHolder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.datasource.ConnectionHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.net.URISyntaxException;
 import java.util.Date;
@@ -16,6 +21,7 @@ import static com.bocit.bdap.service.ApprovalAccess.require;
 @Service
 @RequiredArgsConstructor
 class ApprovalWorkflow {
+    private static final Logger LOG = LoggerFactory.getLogger(ApprovalWorkflow.class);
     private final IBdapWorkflowService engine;
     private static final String STALE = "任务已变更，请刷新后重试";
 
@@ -76,13 +82,26 @@ class ApprovalWorkflow {
         return receipt;
     }
 
-    void verify(BdapApp app) throws URISyntaxException {
+    void verify(OwnershipSnapshot expected) throws URISyntaxException {
+        boolean txActive = TransactionSynchronizationManager.isActualTransactionActive();
+        long boundConnections = TransactionSynchronizationManager.getResourceMap().values().stream()
+                .filter(v -> v instanceof ConnectionHolder).count();
+        long boundSqlSessions = TransactionSynchronizationManager.getResourceMap().values().stream()
+                .filter(v -> v instanceof SqlSessionHolder).count();
+        if (txActive || boundConnections > 0 || boundSqlSessions > 0) {
+            throw new IllegalStateException("Remote workflow verification must not hold an active DB transaction or connection");
+        }
+        LOG.info("Ownership verify app={} action={} executionId={} taskId={} txActive={} boundConnections={} boundSqlSessions={}",
+                expected.appId, expected.type, expected.executionId, expected.taskId,
+                txActive, boundConnections, boundSqlSessions);
         WorkflowInfoDto query = new WorkflowInfoDto();
-        query.setExecutionId(app.getExecutionId());
+        query.setExecutionId(expected.executionId);
         WorkflowInfoDto live = engine.searchInstanceStatus(query);
-        require(!live.isCompleted() && app.getTaskId().equals(live.getTaskId())
-                && app.getTask().equals(live.getTask()) && app.getAssignee().equals(live.getAssignee())
-                && app.getAssignGroup().equals(live.getAssignGroup()), STALE);
+        require(live != null && !live.isCompleted()
+                && expected.taskId.equals(live.getTaskId())
+                && expected.task.equals(live.getTask())
+                && expected.assignee.equals(live.getAssignee())
+                && expected.assignGroup.equals(live.getAssignGroup()), STALE);
     }
 
     void project(BdapApp app, AppActionType action, WorkflowInfoDto next) {

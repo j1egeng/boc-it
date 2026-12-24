@@ -1,0 +1,1493 @@
+{
+  "timestamp": "2026-12-24T13:12:26",
+  "baseline_mode": false,
+  "A1": {
+    "mode": "short_tx",
+    "rounds": 10,
+    "total_probes": 30,
+    "acquired_count": 30,
+    "conflict_count": 0,
+    "active_locking_trx_nonzero": 0,
+    "verify_log_count": 30,
+    "all_no_tx_no_conn": true,
+    "app_ids": [
+      176,
+      177,
+      178,
+      179,
+      180,
+      181,
+      182,
+      183,
+      184,
+      185
+    ],
+    "records": [
+      {
+        "round": 1,
+        "app_id": 176,
+        "execution_id": "35001",
+        "action": "CLAIM",
+        "request_id": "3d3677f6-94af-4fe9-9cff-ec78a85af5f3",
+        "http_ms": 625.09,
+        "probe": {
+          "app_id": 176,
+          "returncode": 0,
+          "stdout": "176",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 265.86,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 1,
+        "app_id": 176,
+        "execution_id": "35001",
+        "action": "REASSIGN",
+        "request_id": "a3f8a564-a753-49fc-9bcb-468764a89499",
+        "http_ms": 616.44,
+        "probe": {
+          "app_id": 176,
+          "returncode": 0,
+          "stdout": "176",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 267.91,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 1,
+        "app_id": 176,
+        "execution_id": "35001",
+        "action": "RELEASE",
+        "request_id": "8014508a-8412-4515-a6e2-829e7d63129d",
+        "http_ms": 619.71,
+        "probe": {
+          "app_id": 176,
+          "returncode": 0,
+          "stdout": "176",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 283.29,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 2,
+        "app_id": 177,
+        "execution_id": "35019",
+        "action": "CLAIM",
+        "request_id": "e83813be-db4d-4134-96ca-7800db4eaba0",
+        "http_ms": 587.47,
+        "probe": {
+          "app_id": 177,
+          "returncode": 0,
+          "stdout": "177",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 268.36,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 2,
+        "app_id": 177,
+        "execution_id": "35019",
+        "action": "REASSIGN",
+        "request_id": "d13b41f5-1192-4ef4-bc64-0fd0423335dd",
+        "http_ms": 597.45,
+        "probe": {
+          "app_id": 177,
+          "returncode": 0,
+          "stdout": "177",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 268.36,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 2,
+        "app_id": 177,
+        "execution_id": "35019",
+        "action": "RELEASE",
+        "request_id": "94369e67-2dad-4f50-8f21-ed7d5ba75e56",
+        "http_ms": 606.87,
+        "probe": {
+          "app_id": 177,
+          "returncode": 0,
+          "stdout": "177",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 263.76,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 3,
+        "app_id": 178,
+        "execution_id": "35037",
+        "action": "CLAIM",
+        "request_id": "ee3bebb9-abf7-44b8-95ba-2064ec9b8d8c",
+        "http_ms": 578.24,
+        "probe": {
+          "app_id": 178,
+          "returncode": 0,
+          "stdout": "178",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 267.81,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 3,
+        "app_id": 178,
+        "execution_id": "35037",
+        "action": "REASSIGN",
+        "request_id": "eaae6e79-c228-4b67-ad1e-e28b16f36762",
+        "http_ms": 579.87,
+        "probe": {
+          "app_id": 178,
+          "returncode": 0,
+          "stdout": "178",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 264.54,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 3,
+        "app_id": 178,
+        "execution_id": "35037",
+        "action": "RELEASE",
+        "request_id": "cae14a92-582b-45fa-ae25-2a58592f5084",
+        "http_ms": 568.27,
+        "probe": {
+          "app_id": 178,
+          "returncode": 0,
+          "stdout": "178",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 265.83,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 4,
+        "app_id": 179,
+        "execution_id": "35055",
+        "action": "CLAIM",
+        "request_id": "51337e7c-c474-47c4-a407-2042c5892cc1",
+        "http_ms": 564.69,
+        "probe": {
+          "app_id": 179,
+          "returncode": 0,
+          "stdout": "179",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 269.65,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 4,
+        "app_id": 179,
+        "execution_id": "35055",
+        "action": "REASSIGN",
+        "request_id": "2471412e-2f74-4ed4-9d76-5a8d718783e4",
+        "http_ms": 606.31,
+        "probe": {
+          "app_id": 179,
+          "returncode": 0,
+          "stdout": "179",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 270.25,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 4,
+        "app_id": 179,
+        "execution_id": "35055",
+        "action": "RELEASE",
+        "request_id": "e3b72206-9e34-4915-a85e-31030fa329fe",
+        "http_ms": 578.96,
+        "probe": {
+          "app_id": 179,
+          "returncode": 0,
+          "stdout": "179",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 265.41,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 5,
+        "app_id": 180,
+        "execution_id": "35073",
+        "action": "CLAIM",
+        "request_id": "6e24a017-1d30-4940-ab7a-a3034a79ca31",
+        "http_ms": 592.12,
+        "probe": {
+          "app_id": 180,
+          "returncode": 0,
+          "stdout": "180",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 259.99,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 5,
+        "app_id": 180,
+        "execution_id": "35073",
+        "action": "REASSIGN",
+        "request_id": "ce996c53-8f54-419d-820f-5231e14181ee",
+        "http_ms": 609.34,
+        "probe": {
+          "app_id": 180,
+          "returncode": 0,
+          "stdout": "180",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 270.67,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 5,
+        "app_id": 180,
+        "execution_id": "35073",
+        "action": "RELEASE",
+        "request_id": "85ef858d-1008-4650-aaf1-eb551bdfb2d8",
+        "http_ms": 583.4,
+        "probe": {
+          "app_id": 180,
+          "returncode": 0,
+          "stdout": "180",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 263.32,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 6,
+        "app_id": 181,
+        "execution_id": "35091",
+        "action": "CLAIM",
+        "request_id": "0c76758e-7f6a-48fc-870d-716698f6d1e6",
+        "http_ms": 623.07,
+        "probe": {
+          "app_id": 181,
+          "returncode": 0,
+          "stdout": "181",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 285.48,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 6,
+        "app_id": 181,
+        "execution_id": "35091",
+        "action": "REASSIGN",
+        "request_id": "5d147e2e-a685-445b-a097-81a0074b64ce",
+        "http_ms": 638.92,
+        "probe": {
+          "app_id": 181,
+          "returncode": 0,
+          "stdout": "181",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 278.22,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 6,
+        "app_id": 181,
+        "execution_id": "35091",
+        "action": "RELEASE",
+        "request_id": "14daeffd-d75e-4fed-b523-248a2f813f04",
+        "http_ms": 621.65,
+        "probe": {
+          "app_id": 181,
+          "returncode": 0,
+          "stdout": "181",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 269.93,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 7,
+        "app_id": 182,
+        "execution_id": "35109",
+        "action": "CLAIM",
+        "request_id": "57965af6-a002-4aff-87fd-bfb892d5da48",
+        "http_ms": 602.68,
+        "probe": {
+          "app_id": 182,
+          "returncode": 0,
+          "stdout": "182",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 283.78,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 7,
+        "app_id": 182,
+        "execution_id": "35109",
+        "action": "REASSIGN",
+        "request_id": "691c822c-7c25-4c71-8e20-f4ab72403998",
+        "http_ms": 597.53,
+        "probe": {
+          "app_id": 182,
+          "returncode": 0,
+          "stdout": "182",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 268.82,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 7,
+        "app_id": 182,
+        "execution_id": "35109",
+        "action": "RELEASE",
+        "request_id": "6723e0bd-c2c3-4a48-8803-58caf9ae3fca",
+        "http_ms": 586.08,
+        "probe": {
+          "app_id": 182,
+          "returncode": 0,
+          "stdout": "182",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 271.29,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 8,
+        "app_id": 183,
+        "execution_id": "35127",
+        "action": "CLAIM",
+        "request_id": "537a7ede-634a-479a-b2d3-530ff1ccc12b",
+        "http_ms": 603.31,
+        "probe": {
+          "app_id": 183,
+          "returncode": 0,
+          "stdout": "183",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 276.25,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 8,
+        "app_id": 183,
+        "execution_id": "35127",
+        "action": "REASSIGN",
+        "request_id": "5736f7b4-e2e7-4122-bb59-504fdbf71be2",
+        "http_ms": 606.41,
+        "probe": {
+          "app_id": 183,
+          "returncode": 0,
+          "stdout": "183",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 262.62,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 8,
+        "app_id": 183,
+        "execution_id": "35127",
+        "action": "RELEASE",
+        "request_id": "10d961aa-1b42-498f-b3bc-d334522662fb",
+        "http_ms": 563.77,
+        "probe": {
+          "app_id": 183,
+          "returncode": 0,
+          "stdout": "183",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 266.31,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 9,
+        "app_id": 184,
+        "execution_id": "35145",
+        "action": "CLAIM",
+        "request_id": "f1d65436-d744-4c5f-840e-72cb63e763f3",
+        "http_ms": 583.72,
+        "probe": {
+          "app_id": 184,
+          "returncode": 0,
+          "stdout": "184",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 269.34,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 9,
+        "app_id": 184,
+        "execution_id": "35145",
+        "action": "REASSIGN",
+        "request_id": "c4541657-0edb-4fc7-94b1-33319b1beec8",
+        "http_ms": 586.53,
+        "probe": {
+          "app_id": 184,
+          "returncode": 0,
+          "stdout": "184",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 263.91,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 9,
+        "app_id": 184,
+        "execution_id": "35145",
+        "action": "RELEASE",
+        "request_id": "9666466f-1ff4-4687-b5d5-10ae6e6d89fe",
+        "http_ms": 599.73,
+        "probe": {
+          "app_id": 184,
+          "returncode": 0,
+          "stdout": "184",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 263.83,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 10,
+        "app_id": 185,
+        "execution_id": "35163",
+        "action": "CLAIM",
+        "request_id": "7e821bb5-1545-4c78-8e24-72582852a6d7",
+        "http_ms": 601.2,
+        "probe": {
+          "app_id": 185,
+          "returncode": 0,
+          "stdout": "185",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 269.39,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 10,
+        "app_id": 185,
+        "execution_id": "35163",
+        "action": "REASSIGN",
+        "request_id": "89520340-791a-438a-8b7c-75657f6ddf6d",
+        "http_ms": 583.94,
+        "probe": {
+          "app_id": 185,
+          "returncode": 0,
+          "stdout": "185",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 266.69,
+          "active_locking_trx": 0
+        }
+      },
+      {
+        "round": 10,
+        "app_id": 185,
+        "execution_id": "35163",
+        "action": "RELEASE",
+        "request_id": "a9eb8799-3022-467e-926c-d9334142f134",
+        "http_ms": 582.54,
+        "probe": {
+          "app_id": 185,
+          "returncode": 0,
+          "stdout": "185",
+          "stderr": "",
+          "acquired": true,
+          "lock_conflict": false,
+          "probe_ms": 262.59,
+          "active_locking_trx": 0
+        }
+      }
+    ],
+    "verify_logs": [
+      {
+        "app_id": 176,
+        "action": "CLAIM",
+        "execution_id": "35001",
+        "task_id": "35014",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 176,
+        "action": "REASSIGN",
+        "execution_id": "35001",
+        "task_id": "35014",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 176,
+        "action": "RELEASE",
+        "execution_id": "35001",
+        "task_id": "35014",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 177,
+        "action": "CLAIM",
+        "execution_id": "35019",
+        "task_id": "35032",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 177,
+        "action": "REASSIGN",
+        "execution_id": "35019",
+        "task_id": "35032",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 177,
+        "action": "RELEASE",
+        "execution_id": "35019",
+        "task_id": "35032",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 178,
+        "action": "CLAIM",
+        "execution_id": "35037",
+        "task_id": "35050",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 178,
+        "action": "REASSIGN",
+        "execution_id": "35037",
+        "task_id": "35050",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 178,
+        "action": "RELEASE",
+        "execution_id": "35037",
+        "task_id": "35050",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 179,
+        "action": "CLAIM",
+        "execution_id": "35055",
+        "task_id": "35068",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 179,
+        "action": "REASSIGN",
+        "execution_id": "35055",
+        "task_id": "35068",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 179,
+        "action": "RELEASE",
+        "execution_id": "35055",
+        "task_id": "35068",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 180,
+        "action": "CLAIM",
+        "execution_id": "35073",
+        "task_id": "35086",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 180,
+        "action": "REASSIGN",
+        "execution_id": "35073",
+        "task_id": "35086",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 180,
+        "action": "RELEASE",
+        "execution_id": "35073",
+        "task_id": "35086",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 181,
+        "action": "CLAIM",
+        "execution_id": "35091",
+        "task_id": "35104",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 181,
+        "action": "REASSIGN",
+        "execution_id": "35091",
+        "task_id": "35104",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 181,
+        "action": "RELEASE",
+        "execution_id": "35091",
+        "task_id": "35104",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 182,
+        "action": "CLAIM",
+        "execution_id": "35109",
+        "task_id": "35122",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 182,
+        "action": "REASSIGN",
+        "execution_id": "35109",
+        "task_id": "35122",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 182,
+        "action": "RELEASE",
+        "execution_id": "35109",
+        "task_id": "35122",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 183,
+        "action": "CLAIM",
+        "execution_id": "35127",
+        "task_id": "35140",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 183,
+        "action": "REASSIGN",
+        "execution_id": "35127",
+        "task_id": "35140",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 183,
+        "action": "RELEASE",
+        "execution_id": "35127",
+        "task_id": "35140",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 184,
+        "action": "CLAIM",
+        "execution_id": "35145",
+        "task_id": "35158",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 184,
+        "action": "REASSIGN",
+        "execution_id": "35145",
+        "task_id": "35158",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 184,
+        "action": "RELEASE",
+        "execution_id": "35145",
+        "task_id": "35158",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 185,
+        "action": "CLAIM",
+        "execution_id": "35163",
+        "task_id": "35176",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 185,
+        "action": "REASSIGN",
+        "execution_id": "35163",
+        "task_id": "35176",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      },
+      {
+        "app_id": 185,
+        "action": "RELEASE",
+        "execution_id": "35163",
+        "task_id": "35176",
+        "txActive": false,
+        "boundConnections": 0,
+        "boundSqlSessions": 0
+      }
+    ],
+    "raw_verify_log_lines": [
+      "13:12:26 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=176 action=CLAIM executionId=35001 taskId=35014 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:27 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=176 action=REASSIGN executionId=35001 taskId=35014 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:28 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=176 action=RELEASE executionId=35001 taskId=35014 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:29 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=177 action=CLAIM executionId=35019 taskId=35032 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:29 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=177 action=REASSIGN executionId=35019 taskId=35032 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:30 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=177 action=RELEASE executionId=35019 taskId=35032 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:31 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=178 action=CLAIM executionId=35037 taskId=35050 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:32 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=178 action=REASSIGN executionId=35037 taskId=35050 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:32 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=178 action=RELEASE executionId=35037 taskId=35050 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:33 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=179 action=CLAIM executionId=35055 taskId=35068 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:34 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=179 action=REASSIGN executionId=35055 taskId=35068 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:34 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=179 action=RELEASE executionId=35055 taskId=35068 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:36 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=180 action=CLAIM executionId=35073 taskId=35086 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:36 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=180 action=REASSIGN executionId=35073 taskId=35086 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:37 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=180 action=RELEASE executionId=35073 taskId=35086 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:38 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=181 action=CLAIM executionId=35091 taskId=35104 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:38 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=181 action=REASSIGN executionId=35091 taskId=35104 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:39 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=181 action=RELEASE executionId=35091 taskId=35104 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:40 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=182 action=CLAIM executionId=35109 taskId=35122 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:41 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=182 action=REASSIGN executionId=35109 taskId=35122 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:41 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=182 action=RELEASE executionId=35109 taskId=35122 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:42 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=183 action=CLAIM executionId=35127 taskId=35140 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:43 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=183 action=REASSIGN executionId=35127 taskId=35140 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:44 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=183 action=RELEASE executionId=35127 taskId=35140 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:45 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=184 action=CLAIM executionId=35145 taskId=35158 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:45 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=184 action=REASSIGN executionId=35145 taskId=35158 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:46 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=184 action=RELEASE executionId=35145 taskId=35158 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:47 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=185 action=CLAIM executionId=35163 taskId=35176 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:47 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=185 action=REASSIGN executionId=35163 taskId=35176 txActive=false boundConnections=0 boundSqlSessions=0",
+      "13:12:48 INFO  c.b.b.service.ApprovalWorkflow - Ownership verify app=185 action=RELEASE executionId=35163 taskId=35176 txActive=false boundConnections=0 boundSqlSessions=0"
+    ]
+  },
+  "A2": {
+    "a2_1_b_claims_first": {
+      "app_id": 186,
+      "a_response": {
+        "msg": "任务已变更，请刷新后重试",
+        "code": 500
+      },
+      "before_resume": {
+        "app_id": 186,
+        "version": 2,
+        "status": "p",
+        "owner_id": 43,
+        "owner": "Local Reviewer Two",
+        "task_id": "35194",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 2,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "after_resume": {
+        "app_id": 186,
+        "version": 2,
+        "status": "p",
+        "owner_id": 43,
+        "owner": "Local Reviewer Two",
+        "task_id": "35194",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 2,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "timeline": [
+        {
+          "event": "request_start",
+          "ts_ms": 1798089169554.79
+        },
+        {
+          "event": "paused_after_verify",
+          "ts_ms": 1798089169606.96,
+          "meta": {
+            "appId": 186,
+            "action": "CLAIM",
+            "executionId": "35181",
+            "taskId": "35194",
+            "version": 1
+          }
+        },
+        {
+          "event": "b_claim_start",
+          "ts_ms": 1798089169606.96
+        },
+        {
+          "event": "b_claim_done",
+          "ts_ms": 1798089169684.14
+        },
+        {
+          "event": "request_end",
+          "ts_ms": 1798089171051.09
+        },
+        {
+          "event": "barrier_released",
+          "ts_ms": 1798089171031.47
+        }
+      ]
+    },
+    "a2_2_release_and_reclaim": {
+      "app_id": 187,
+      "a_response": {
+        "msg": "任务已变更，请刷新后重试",
+        "code": 500
+      },
+      "before_resume": {
+        "app_id": 187,
+        "version": 4,
+        "status": "p",
+        "owner_id": 46,
+        "owner": "Local Dispatcher",
+        "task_id": "35212",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 4,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "after_resume": {
+        "app_id": 187,
+        "version": 4,
+        "status": "p",
+        "owner_id": 46,
+        "owner": "Local Dispatcher",
+        "task_id": "35212",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 4,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "timeline": [
+        {
+          "event": "request_start",
+          "ts_ms": 1798089173076.65
+        },
+        {
+          "event": "paused_after_verify",
+          "ts_ms": 1798089173134.11,
+          "meta": {
+            "appId": 187,
+            "action": "REASSIGN",
+            "executionId": "35199",
+            "taskId": "35212",
+            "version": 2
+          }
+        },
+        {
+          "event": "release_start",
+          "ts_ms": 1798089173134.11
+        },
+        {
+          "event": "reclaim_done",
+          "ts_ms": 1798089173246.15,
+          "version": 4
+        },
+        {
+          "event": "request_end",
+          "ts_ms": 1798089174616.7
+        },
+        {
+          "event": "barrier_released",
+          "ts_ms": 1798089174606.23
+        }
+      ]
+    },
+    "a2_3_target_disabled": {
+      "app_id": 188,
+      "a_response": {
+        "msg": "用户或部门不可用",
+        "code": 500
+      },
+      "before": {
+        "app_id": 188,
+        "version": 2,
+        "status": "p",
+        "owner_id": 46,
+        "owner": "Local Dispatcher",
+        "task_id": "35230",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 2,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "after": {
+        "app_id": 188,
+        "version": 2,
+        "status": "p",
+        "owner_id": 46,
+        "owner": "Local Dispatcher",
+        "task_id": "35230",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 2,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "timeline": [
+        {
+          "event": "request_start",
+          "ts_ms": 1798089177988.87
+        },
+        {
+          "event": "paused_after_verify",
+          "ts_ms": 1798089178049.85,
+          "meta": {
+            "appId": 188,
+            "action": "REASSIGN",
+            "executionId": "35217",
+            "taskId": "35230",
+            "version": 2
+          }
+        },
+        {
+          "event": "target_disabled",
+          "ts_ms": 1798089178322.42,
+          "target_id": 43
+        },
+        {
+          "event": "request_end",
+          "ts_ms": 1798089179667.35
+        },
+        {
+          "event": "barrier_released",
+          "ts_ms": 1798089179653.29
+        }
+      ]
+    },
+    "a2_4a_claim_role_revoked": {
+      "app_id": 189,
+      "a_response": {
+        "msg": "无权领取或任务已被领取",
+        "code": 500
+      },
+      "before": {
+        "app_id": 189,
+        "version": 1,
+        "status": "p",
+        "owner_id": 0,
+        "owner": "",
+        "task_id": "35248",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 1,
+        "comments": 1,
+        "inbox_live": 3,
+        "inbox_total": 3
+      },
+      "after": {
+        "app_id": 189,
+        "version": 1,
+        "status": "p",
+        "owner_id": 0,
+        "owner": "",
+        "task_id": "35248",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 1,
+        "comments": 1,
+        "inbox_live": 3,
+        "inbox_total": 3
+      },
+      "timeline": [
+        {
+          "event": "request_start",
+          "ts_ms": 1798089183204.72
+        },
+        {
+          "event": "paused_after_verify",
+          "ts_ms": 1798089183257.29,
+          "meta": {
+            "appId": 189,
+            "action": "CLAIM",
+            "executionId": "35235",
+            "taskId": "35248",
+            "version": 1
+          }
+        },
+        {
+          "event": "role_revoked",
+          "ts_ms": 1798089183544.46,
+          "user_id": 43,
+          "role_id": 2
+        },
+        {
+          "event": "request_end",
+          "ts_ms": 1798089184900.01
+        },
+        {
+          "event": "barrier_released",
+          "ts_ms": 1798089184886.37
+        }
+      ]
+    },
+    "a2_4b_transfer_role_revoked": {
+      "app_id": 190,
+      "a_response": {
+        "msg": "无权重新分配",
+        "code": 500
+      },
+      "before": {
+        "app_id": 190,
+        "version": 2,
+        "status": "p",
+        "owner_id": 46,
+        "owner": "Local Dispatcher",
+        "task_id": "35266",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 2,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "after": {
+        "app_id": 190,
+        "version": 2,
+        "status": "p",
+        "owner_id": 46,
+        "owner": "Local Dispatcher",
+        "task_id": "35266",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 2,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "timeline": [
+        {
+          "event": "request_start",
+          "ts_ms": 1798089188592.38
+        },
+        {
+          "event": "paused_after_verify",
+          "ts_ms": 1798089188630.56,
+          "meta": {
+            "appId": 190,
+            "action": "REASSIGN",
+            "executionId": "35253",
+            "taskId": "35266",
+            "version": 2
+          }
+        },
+        {
+          "event": "transfer_role_disabled",
+          "ts_ms": 1798089188916.87,
+          "role_id": 46
+        },
+        {
+          "event": "request_end",
+          "ts_ms": 1798089190311.83
+        },
+        {
+          "event": "barrier_released",
+          "ts_ms": 1798089190301.83
+        }
+      ]
+    },
+    "a2_5_pending_reconciliation": {
+      "app_id": 191,
+      "a_response": {
+        "msg": "任务已变更或正在对账，请稍后刷新",
+        "code": 500
+      },
+      "blocked_snapshot": {
+        "app_id": 191,
+        "version": 2,
+        "status": "p",
+        "owner_id": 2,
+        "owner": "Local Reviewer",
+        "task_id": "35284",
+        "task": "usertask2",
+        "contacted_with": "",
+        "operations": 2,
+        "comments": 1,
+        "inbox_live": 1,
+        "inbox_total": 3
+      },
+      "final_snapshot": {
+        "app_id": 191,
+        "version": 3,
+        "status": "c",
+        "owner_id": 0,
+        "owner": "",
+        "task_id": "",
+        "task": "",
+        "contacted_with": "",
+        "operations": 3,
+        "comments": 2,
+        "inbox_live": 1,
+        "inbox_total": 4
+      },
+      "timeline": [
+        {
+          "event": "request_start",
+          "ts_ms": 1798089192647.33
+        },
+        {
+          "event": "paused_after_verify",
+          "ts_ms": 1798089192683.64,
+          "meta": {
+            "appId": 191,
+            "action": "RELEASE",
+            "executionId": "35271",
+            "taskId": "35284",
+            "version": 2
+          }
+        },
+        {
+          "event": "approve_timeout_start",
+          "ts_ms": 1798089192683.64,
+          "approve_key": "dc48f278-398b-4f7a-8bcd-772e2b952edd"
+        },
+        {
+          "event": "app_blocked_for_recovery",
+          "ts_ms": 1798089195782.2,
+          "blocked_app": 191
+        },
+        {
+          "event": "request_end",
+          "ts_ms": 1798089197098.81
+        },
+        {
+          "event": "barrier_released",
+          "ts_ms": 1798089197085.48
+        }
+      ]
+    }
+  },
+  "A3": {
+    "same_key_and_replay": {
+      "app_id": 192,
+      "execution_id": "35289",
+      "claim_4way_ok": 4,
+      "reassign_4way_ok": 4,
+      "release_4way_ok": 4,
+      "engine_calls_during_replay_and_tamper": 0,
+      "snapshots": {
+        "claimed": {
+          "app_id": 192,
+          "version": 2,
+          "status": "p",
+          "owner_id": 46,
+          "owner": "Local Dispatcher",
+          "task_id": "35302",
+          "task": "usertask2",
+          "contacted_with": "",
+          "operations": 2,
+          "comments": 1,
+          "inbox_live": 1,
+          "inbox_total": 3
+        },
+        "reassigned": {
+          "app_id": 192,
+          "version": 3,
+          "status": "p",
+          "owner_id": 2,
+          "owner": "Local Reviewer",
+          "task_id": "35302",
+          "task": "usertask2",
+          "contacted_with": "Local Reviewer",
+          "operations": 3,
+          "comments": 2,
+          "inbox_live": 1,
+          "inbox_total": 3
+        },
+        "released": {
+          "app_id": 192,
+          "version": 4,
+          "status": "p",
+          "owner_id": 0,
+          "owner": "",
+          "task_id": "35302",
+          "task": "usertask2",
+          "contacted_with": "",
+          "operations": 4,
+          "comments": 2,
+          "inbox_live": 3,
+          "inbox_total": 3
+        }
+      },
+      "tamper_rejections": {
+        "different_user_claim": "操作号已用于其他请求",
+        "modified_target_reassign": "操作号已用于其他请求",
+        "different_user_reassign": "操作号已用于其他请求",
+        "different_user_release": "操作号已用于其他请求"
+      }
+    },
+    "two_way_claim_races": [
+      {
+        "round": 1,
+        "app_id": 193,
+        "winner": "reviewer",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 2,
+        "app_id": 194,
+        "winner": "reviewer2",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 3,
+        "app_id": 195,
+        "winner": "reviewer",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 4,
+        "app_id": 196,
+        "winner": "reviewer2",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 5,
+        "app_id": 197,
+        "winner": "reviewer",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 6,
+        "app_id": 198,
+        "winner": "reviewer2",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 7,
+        "app_id": 199,
+        "winner": "reviewer",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 8,
+        "app_id": 200,
+        "winner": "reviewer",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 9,
+        "app_id": 201,
+        "winner": "reviewer2",
+        "loser_msg": "任务已变更，请刷新后重试"
+      },
+      {
+        "round": 10,
+        "app_id": 202,
+        "winner": "reviewer",
+        "loser_msg": "任务已变更，请刷新后重试"
+      }
+    ]
+  },
+  "A4": {
+    "a4_1_timeout": {
+      "app_id": 203,
+      "fault_resp": "运行时异常:I/O error on POST request for \"http://127.0.0.1:18085/boc-core/workflow/searchInstanceStatus\": Read timed out; nested exception is java.net.SocketTimeoutException: Read timed out",
+      "retry_code": 0
+    },
+    "a4_2_http_503": {
+      "app_id": 204,
+      "claim_503": "运行时异常:503 Service Unavailable",
+      "reassign_503": "运行时异常:503 Service Unavailable",
+      "release_503": "运行时异常:503 Service Unavailable"
+    },
+    "a4_3_4_engine_mismatch": {
+      "app_id": 205,
+      "completed_msg": "任务已变更，请刷新后重试",
+      "task_mismatch_msg": "任务已变更，请刷新后重试",
+      "role_mismatch_msg": "任务已变更，请刷新后重试"
+    },
+    "a4_5_mixed_batch_claim": {
+      "fail_app_id": 206,
+      "ok_app_id": 207,
+      "first_items": [
+        {
+          "appId": 206,
+          "requestId": "7aaf76c3-cc65-45d0-98e7-48811e12c0f3",
+          "state": "UNKNOWN"
+        },
+        {
+          "appId": 207,
+          "requestId": "6c30dfab-0733-4a38-bf7f-2fadf9513d0d",
+          "state": "DONE"
+        }
+      ],
+      "retry_items": [
+        {
+          "appId": 206,
+          "requestId": "7aaf76c3-cc65-45d0-98e7-48811e12c0f3",
+          "state": "DONE"
+        },
+        {
+          "appId": 207,
+          "requestId": "6c30dfab-0733-4a38-bf7f-2fadf9513d0d",
+          "state": "DONE"
+        }
+      ],
+      "b_extra_engine_calls_on_retry": 0
+    }
+  },
+  "A5": {
+    "app_id": 208,
+    "before": {
+      "app_id": 208,
+      "version": 2,
+      "status": "p",
+      "owner_id": 46,
+      "owner": "Local Dispatcher",
+      "task_id": "35590",
+      "task": "usertask2",
+      "contacted_with": "",
+      "operations": 2,
+      "comments": 1,
+      "inbox_live": 1,
+      "inbox_total": 3
+    },
+    "fail_resp": "运行时异常:PreparedStatementCallback; uncategorized SQLException for SQL [insert into bdap_inbox(app_id,task_id,recipient,app_version,kind,due_at,next_at) select a.id,?,u.user_id,a.version,?,?,? from bdap_app a cross join sys_user u join sys_dept d on d.dept_id=u.dept_id where a.id=? and u.status='0' and u.del_flag='0' and d.status='0' and d.del_flag='0' and ( (a.status='c' and u.user_id=a.app_created_by) or  (d.dept_name=a.assign_group and (   (a.status in ('r','rt') and a.task='usertask1' and u.user_id=a.app_created_by and u.dept_id=a.submitted_dep)   or (a.status='p' and a.task in ('usertask2','usertask3','opwttask') and u.user_id<>a.app_created_by     and (a.owner_id=u.user_id or (a.owner_id is null and a.owner is null))     and exists(select 1 from sys_user_role ur join sys_role r on r.role_id=ur.role_id       where ur.user_id=u.user_id and r.role_key=a.assignee and r.status='0' and r.del_flag='0')) ))) on duplicate key update app_version=a.version, read_at=if(retired_at is null,read_at,null),retired_at=null]; SQL state [45000]; error code [1644]; injected A5 reassign inbox failure; nested exception is java.sql.SQLException: injected A5 reassign inbox failure",
+    "after_fail": {
+      "app_id": 208,
+      "version": 2,
+      "status": "p",
+      "owner_id": 46,
+      "owner": "Local Dispatcher",
+      "task_id": "35590",
+      "task": "usertask2",
+      "contacted_with": "",
+      "operations": 2,
+      "comments": 1,
+      "inbox_live": 1,
+      "inbox_total": 3
+    },
+    "after_retry": {
+      "app_id": 208,
+      "version": 3,
+      "status": "p",
+      "owner_id": 2,
+      "owner": "Local Reviewer",
+      "task_id": "35590",
+      "task": "usertask2",
+      "contacted_with": "Local Reviewer",
+      "operations": 3,
+      "comments": 2,
+      "inbox_live": 1,
+      "inbox_total": 3
+    }
+  }
+}

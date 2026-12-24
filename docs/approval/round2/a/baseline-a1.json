@@ -1,0 +1,569 @@
+{
+  "timestamp": "2026-12-24T13:06:10",
+  "baseline_mode": true,
+  "A1": {
+    "mode": "baseline",
+    "rounds": 10,
+    "total_probes": 30,
+    "acquired_count": 0,
+    "conflict_count": 30,
+    "active_locking_trx_nonzero": 30,
+    "verify_log_count": 0,
+    "all_no_tx_no_conn": null,
+    "app_ids": [
+      155,
+      156,
+      157,
+      158,
+      159,
+      160,
+      161,
+      162,
+      163,
+      164
+    ],
+    "records": [
+      {
+        "round": 1,
+        "app_id": 155,
+        "execution_id": "30001",
+        "action": "CLAIM",
+        "request_id": "3d2b100f-322f-4945-8b8c-d42480032893",
+        "http_ms": 799.82,
+        "probe": {
+          "app_id": 155,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 352.51,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 1,
+        "app_id": 155,
+        "execution_id": "30001",
+        "action": "REASSIGN",
+        "request_id": "cb334d00-3506-4c4f-aabd-881e1028c60b",
+        "http_ms": 700.84,
+        "probe": {
+          "app_id": 155,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 327.76,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 1,
+        "app_id": 155,
+        "execution_id": "30001",
+        "action": "RELEASE",
+        "request_id": "7b2412d4-d1e4-4c83-ac86-f8b70a699d9c",
+        "http_ms": 654.25,
+        "probe": {
+          "app_id": 155,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 298.22,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 2,
+        "app_id": 156,
+        "execution_id": "30019",
+        "action": "CLAIM",
+        "request_id": "86e116c9-ee90-46e2-a8e9-8a741e7ad214",
+        "http_ms": 640.52,
+        "probe": {
+          "app_id": 156,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 294.33,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 2,
+        "app_id": 156,
+        "execution_id": "30019",
+        "action": "REASSIGN",
+        "request_id": "0c82bb5c-ab15-4e00-b69e-2ff90cbb4cfc",
+        "http_ms": 718.35,
+        "probe": {
+          "app_id": 156,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 351.8,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 2,
+        "app_id": 156,
+        "execution_id": "30019",
+        "action": "RELEASE",
+        "request_id": "31452dc4-f535-40db-a859-e00a8ed77535",
+        "http_ms": 653.12,
+        "probe": {
+          "app_id": 156,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 312.32,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 3,
+        "app_id": 157,
+        "execution_id": "30037",
+        "action": "CLAIM",
+        "request_id": "3e01767e-8490-41a5-9acc-e5e63dfb4010",
+        "http_ms": 797.28,
+        "probe": {
+          "app_id": 157,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 369.2,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 3,
+        "app_id": 157,
+        "execution_id": "30037",
+        "action": "REASSIGN",
+        "request_id": "ace055b9-4153-47dd-92b5-a97654552b68",
+        "http_ms": 714.45,
+        "probe": {
+          "app_id": 157,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 328.05,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 3,
+        "app_id": 157,
+        "execution_id": "30037",
+        "action": "RELEASE",
+        "request_id": "1d1044e7-43b9-4c76-8bbc-29c3a5a6e0e0",
+        "http_ms": 691.36,
+        "probe": {
+          "app_id": 157,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 325.49,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 4,
+        "app_id": 158,
+        "execution_id": "30055",
+        "action": "CLAIM",
+        "request_id": "f11bc569-2185-4e5d-802f-03243572f6cb",
+        "http_ms": 723.34,
+        "probe": {
+          "app_id": 158,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 320.0,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 4,
+        "app_id": 158,
+        "execution_id": "30055",
+        "action": "REASSIGN",
+        "request_id": "09ec3508-23ff-49a1-8069-0b65e178b8ba",
+        "http_ms": 711.17,
+        "probe": {
+          "app_id": 158,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 324.52,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 4,
+        "app_id": 158,
+        "execution_id": "30055",
+        "action": "RELEASE",
+        "request_id": "07335c43-e848-4366-863e-e15cb0df521b",
+        "http_ms": 804.67,
+        "probe": {
+          "app_id": 158,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 373.07,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 5,
+        "app_id": 159,
+        "execution_id": "30073",
+        "action": "CLAIM",
+        "request_id": "2ad291cc-a185-4532-b033-1f14485885c7",
+        "http_ms": 787.19,
+        "probe": {
+          "app_id": 159,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 359.73,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 5,
+        "app_id": 159,
+        "execution_id": "30073",
+        "action": "REASSIGN",
+        "request_id": "e890486c-0f0a-43bc-a197-25b7ab5f696f",
+        "http_ms": 791.23,
+        "probe": {
+          "app_id": 159,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 366.62,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 5,
+        "app_id": 159,
+        "execution_id": "30073",
+        "action": "RELEASE",
+        "request_id": "32998d82-f508-41e2-91d2-2d194815ca44",
+        "http_ms": 848.13,
+        "probe": {
+          "app_id": 159,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 376.66,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 6,
+        "app_id": 160,
+        "execution_id": "30091",
+        "action": "CLAIM",
+        "request_id": "9962f767-54b4-4527-bd54-6d643110d537",
+        "http_ms": 766.43,
+        "probe": {
+          "app_id": 160,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 382.57,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 6,
+        "app_id": 160,
+        "execution_id": "30091",
+        "action": "REASSIGN",
+        "request_id": "70741118-d5de-4788-9da9-e7e9afd631e5",
+        "http_ms": 708.58,
+        "probe": {
+          "app_id": 160,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 344.54,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 6,
+        "app_id": 160,
+        "execution_id": "30091",
+        "action": "RELEASE",
+        "request_id": "7d858ef2-2958-4ec1-bd7a-851fe213e9ae",
+        "http_ms": 740.79,
+        "probe": {
+          "app_id": 160,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 338.43,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 7,
+        "app_id": 161,
+        "execution_id": "30109",
+        "action": "CLAIM",
+        "request_id": "b4aa1d96-e107-48fc-9709-0b36fa7d3b5b",
+        "http_ms": 641.09,
+        "probe": {
+          "app_id": 161,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 307.33,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 7,
+        "app_id": 161,
+        "execution_id": "30109",
+        "action": "REASSIGN",
+        "request_id": "112bacde-7d41-4b3f-a498-a4afb0eb8902",
+        "http_ms": 805.72,
+        "probe": {
+          "app_id": 161,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 364.08,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 7,
+        "app_id": 161,
+        "execution_id": "30109",
+        "action": "RELEASE",
+        "request_id": "3ec70378-e4b4-43df-8b81-1d08a9c5aca2",
+        "http_ms": 667.52,
+        "probe": {
+          "app_id": 161,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 311.73,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 8,
+        "app_id": 162,
+        "execution_id": "30127",
+        "action": "CLAIM",
+        "request_id": "30ccfa22-6c08-4fc0-a383-c6a1e0b103ab",
+        "http_ms": 630.96,
+        "probe": {
+          "app_id": 162,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 291.03,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 8,
+        "app_id": 162,
+        "execution_id": "30127",
+        "action": "REASSIGN",
+        "request_id": "dfb4742f-d29f-49df-bff4-fe6715a36232",
+        "http_ms": 630.51,
+        "probe": {
+          "app_id": 162,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 289.89,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 8,
+        "app_id": 162,
+        "execution_id": "30127",
+        "action": "RELEASE",
+        "request_id": "a970027b-cbee-42ef-b493-86f7ed02f264",
+        "http_ms": 643.51,
+        "probe": {
+          "app_id": 162,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 290.22,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 9,
+        "app_id": 163,
+        "execution_id": "30145",
+        "action": "CLAIM",
+        "request_id": "242d6f0a-63eb-4cbf-b63c-2db542085e14",
+        "http_ms": 648.49,
+        "probe": {
+          "app_id": 163,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 292.19,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 9,
+        "app_id": 163,
+        "execution_id": "30145",
+        "action": "REASSIGN",
+        "request_id": "52ee0c6d-1c59-4edf-b293-224b0f976560",
+        "http_ms": 616.32,
+        "probe": {
+          "app_id": 163,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 288.75,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 9,
+        "app_id": 163,
+        "execution_id": "30145",
+        "action": "RELEASE",
+        "request_id": "745f0985-52d0-4fad-b271-df782232cb88",
+        "http_ms": 630.77,
+        "probe": {
+          "app_id": 163,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 291.76,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 10,
+        "app_id": 164,
+        "execution_id": "30163",
+        "action": "CLAIM",
+        "request_id": "5cafa876-b72e-446c-8d10-51297f741815",
+        "http_ms": 621.77,
+        "probe": {
+          "app_id": 164,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 290.32,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 10,
+        "app_id": 164,
+        "execution_id": "30163",
+        "action": "REASSIGN",
+        "request_id": "828c3b22-5954-4b44-9719-bff7c07aee18",
+        "http_ms": 604.4,
+        "probe": {
+          "app_id": 164,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 283.43,
+          "active_locking_trx": 1
+        }
+      },
+      {
+        "round": 10,
+        "app_id": 164,
+        "execution_id": "30163",
+        "action": "RELEASE",
+        "request_id": "8ac818ee-fdeb-4f20-bf47-3c5d9bb0a3f0",
+        "http_ms": 611.07,
+        "probe": {
+          "app_id": 164,
+          "returncode": 0,
+          "stdout": "",
+          "stderr": "ERROR 3572 (HY000) at line 2: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+          "acquired": false,
+          "lock_conflict": true,
+          "probe_ms": 284.91,
+          "active_locking_trx": 1
+        }
+      }
+    ],
+    "verify_logs": []
+  }
+}

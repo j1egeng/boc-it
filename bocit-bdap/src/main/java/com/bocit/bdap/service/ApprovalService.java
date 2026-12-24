@@ -2,25 +2,47 @@ package com.bocit.bdap.service;
 
 import com.bocit.bdap.entity.dto.WorkflowInfoDto;
 import com.bocit.common.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
+import com.bocit.system.domain.SysUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.util.Map;
 
 import static com.bocit.bdap.service.ApprovalAccess.require;
+import static com.bocit.bdap.service.ApprovalCommand.Type.*;
 
 @Service
-@RequiredArgsConstructor
 public class ApprovalService {
     private static final Logger LOG = LoggerFactory.getLogger(ApprovalService.class);
     private final ApprovalTransactions transactions;
     private final ApprovalWorkflow workflow;
     private final RecoveryStore recovery;
+    private final ApprovalAccess access;
+    private final OwnershipTestHook testHook;
+
+    @Autowired
+    public ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
+            RecoveryStore recovery, ApprovalAccess access, ObjectProvider<OwnershipTestHook> testHook) {
+        this(transactions, workflow, recovery, access, testHook.getIfAvailable(() -> OwnershipTestHook.NOOP));
+    }
+
+    ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
+            RecoveryStore recovery, ApprovalAccess access, OwnershipTestHook testHook) {
+        this.transactions = transactions;
+        this.workflow = workflow;
+        this.recovery = recovery;
+        this.access = access;
+        this.testHook = testHook == null ? OwnershipTestHook.NOOP : testHook;
+    }
 
     public Integer execute(ApprovalCommand cmd) throws Exception {
+        if (cmd != null && (cmd.type == CLAIM || cmd.type == RELEASE || cmd.type == REASSIGN)) {
+            return executeOwnership(cmd);
+        }
         Integer result = transactions.prepare(cmd);
         if (result != null) return result;
         String id = cmd.snapshot.requestId;
@@ -35,6 +57,35 @@ public class ApprovalService {
             Thread.sleep(50);
         }
         throw new PendingApprovalException("PENDING", id, "操作已受理，正在对账，请勿重新发起。操作号 ");
+    }
+
+    private Integer executeOwnership(ApprovalCommand cmd) throws Exception {
+        ApprovalCommand.Snapshot s = cmd.snapshot;
+        require(s != null && s.requestId != null &&
+                s.requestId.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "缺少有效操作号");
+        SysUser user = access.actor();
+        String digest = cmd.fingerprint(user.getUserId());
+
+        OwnershipSnapshot.Precheck precheck;
+        try {
+            precheck = transactions.precheckOwnership(cmd, user, digest);
+        } catch (BusinessException ex) {
+            Integer committed = transactions.findCommittedOperation(s.requestId, user.getUserId(), digest);
+            if (committed != null) return committed;
+            throw ex;
+        }
+        if (precheck.committedAppId != null) return precheck.committedAppId;
+
+        try {
+            workflow.verify(precheck.snapshot);
+        } catch (Exception ex) {
+            Integer committed = transactions.findCommittedOperation(s.requestId, user.getUserId(), digest);
+            if (committed != null) return committed;
+            throw ex;
+        }
+
+        testHook.afterVerifyBeforeCommit(cmd, precheck.snapshot);
+        return transactions.commitOwnership(cmd, digest, precheck.snapshot);
     }
 
     void attempt(String id) {
