@@ -6,6 +6,7 @@ Uses dedicated schemas benchc_<run_id>_10000 and benchc_<run_id>_100000.
 import argparse
 import concurrent.futures as futures
 import csv
+import hashlib
 import json
 import math
 import os
@@ -16,8 +17,10 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import zipfile
 import requests
 
 import run as local_env
@@ -25,6 +28,7 @@ from run import DATA, ROOT, database, ensure_task_indexes, listening, mappers, s
 
 DIR = DATA / 'bench_c'
 OUT_DIR = ROOT / 'docs' / 'approval' / 'round2' / 'c'
+DEFAULT_BASELINE_REF = '9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa'
 BASE = 'http://127.0.0.1:18084/it/'
 LIST = 'bdap/bdapApp/list'
 SIZES = [10000, 100000]
@@ -42,6 +46,19 @@ ROUND_ORDERS = [
 CLIENTS = 16
 DURATION = 30
 PAGES = (1, 2, 10, 50)
+BENCH_MODE = 'real'  # 'real' (C0/C1 use baseline-ref WAR+mappers, C2/C3 use candidate) or 'simulated'
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for chunk in iter(lambda: f.read(65536), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def git_rev(ref):
+    return subprocess.check_output(['git', 'rev-parse', ref], cwd=ROOT, text=True).strip()
 
 
 def save_json(path, data):
@@ -55,16 +72,90 @@ def percentile(values, p):
     return round(s[idx], 2)
 
 
-def build_war():
+def build_variant(label, source_dir, git_sha, source_label):
+    out_dir = DIR / label
+    out_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run([shutil.which('mvn.cmd'), '-B', '-ntp', '-Plocal', 'clean', 'package', '-DskipTests'],
+                   cwd=source_dir, check=True)
+    mapper_dir = out_dir / 'mapper'
+    if mapper_dir.exists():
+        shutil.rmtree(mapper_dir)
+    mappers(mapper_dir, source_dir)
+    war_src = max((Path(source_dir) / 'bocit-admin/target').glob('bocit-admin-local-*.war'), key=lambda p: p.stat().st_mtime)
+    war_dst = out_dir / 'app.war'
+    shutil.copyfile(war_src, war_dst)
+    info = {
+        'label': label,
+        'git_sha': git_sha,
+        'source': source_label,
+        'war_path': str(war_dst.relative_to(ROOT)) if war_dst.is_relative_to(ROOT) else str(war_dst),
+        'war_sha256': sha256_file(war_dst),
+        'mapper_dir': str(mapper_dir.relative_to(ROOT)) if mapper_dir.is_relative_to(ROOT) else str(mapper_dir),
+    }
+    print(f"Built {label} WAR ({git_sha[:12]}): {war_dst} sha256={info['war_sha256'][:16]}", flush=True)
+    return info
+
+
+def build_war(baseline_ref=DEFAULT_BASELINE_REF, mode='real'):
     if listening(8082) or listening(18084):
         raise RuntimeError('Stop local app (8082) and benchmark (18084) before building')
     DIR.mkdir(parents=True, exist_ok=True)
-    subprocess.run([shutil.which('mvn.cmd'), '-B', '-ntp', '-Plocal', 'clean', 'package', '-DskipTests'],
-                   cwd=ROOT, check=True)
-    mappers(DIR / 'mapper', ROOT)
-    war = max((ROOT / 'bocit-admin/target').glob('bocit-admin-local-*.war'), key=lambda p: p.stat().st_mtime)
-    shutil.copyfile(war, DIR / 'app.war')
-    print('Built benchmark WAR:', DIR / 'app.war', flush=True)
+    manifest = {
+        'mode': mode,
+        'baseline_ref': baseline_ref,
+        'built_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
+        'variants': {},
+    }
+    head_sha = git_rev('HEAD')
+    manifest['variants']['candidate'] = build_variant('candidate', ROOT, head_sha, 'working-tree')
+    if mode == 'real':
+        base_sha = git_rev(baseline_ref)
+        with tempfile.TemporaryDirectory(dir=DIR, prefix='src-base-') as tmp:
+            archive = Path(tmp) / 'baseline.zip'
+            subprocess.run(['git', 'archive', '--format=zip', '-o', str(archive), base_sha], cwd=ROOT, check=True)
+            src_dir = Path(tmp) / 'src'
+            src_dir.mkdir()
+            with zipfile.ZipFile(archive) as z:
+                z.extractall(src_dir)
+            manifest['variants']['baseline'] = build_variant('baseline', src_dir, base_sha, f'git-archive:{base_sha}')
+    save_json(DIR / 'build-manifest.json', manifest)
+    return manifest
+
+
+def load_manifest():
+    p = DIR / 'build-manifest.json'
+    if not p.exists():
+        raise RuntimeError('Missing .local/bench_c/build-manifest.json. Run bench_c.py build first.')
+    return json.loads(p.read_text(encoding='utf-8'))
+
+
+def group_variant(group_name, manifest=None):
+    m = manifest or load_manifest()
+    if BENCH_MODE == 'real' and group_name in ('C0', 'C1'):
+        if 'baseline' not in m['variants']:
+            raise RuntimeError('Real-baseline mode requires baseline build. Re-run: bench_c.py build --mode real --baseline-ref <sha>')
+        return m['variants']['baseline']
+    return m['variants']['candidate']
+
+
+def provenance_summary():
+    m = load_manifest()
+    groups = {}
+    for g in ('C0', 'C1', 'C2', 'C3'):
+        v = group_variant(g, m)
+        groups[g] = {
+            'variant': v['label'],
+            'git_sha': v['git_sha'],
+            'source': v['source'],
+            'war_sha256': v['war_sha256'],
+            'mapper_dir': v['mapper_dir'],
+        }
+    return {
+        'comparison_mode': BENCH_MODE,
+        'baseline_ref': m.get('baseline_ref'),
+        'built_at': m.get('built_at'),
+        'groups': groups,
+    }
 
 
 def install_all_indexes(db):
@@ -137,6 +228,10 @@ def start_server(group_name, db, user):
     if listening(18084):
         raise RuntimeError('Port 18084 already occupied')
     cfg = GROUPS[group_name]
+    variant = group_variant(group_name)
+    war_path = (ROOT / variant['war_path']) if not Path(variant['war_path']).is_absolute() else Path(variant['war_path'])
+    mapper_path = (ROOT / variant['mapper_dir']) if not Path(variant['mapper_dir']).is_absolute() else Path(variant['mapper_dir'])
+    print(f"Starting {group_name} [{BENCH_MODE}]: variant={variant['label']} sha={variant['git_sha'][:12]} war_sha256={variant['war_sha256'][:12]}", flush=True)
     apply_group_indexes(db, cfg['candidate_idx'])
     url = (
         f'jdbc:mysql://127.0.0.1:{local_env.DBPORT}/{db}'
@@ -144,14 +239,14 @@ def start_server(group_name, db, user):
     )
     cmd = [
         'java', '-Xmx512m', '-Dfile.encoding=UTF-8', '-Dspring.profiles.active=local',
-        '-jar', str(DIR / 'app.war'),
+        '-jar', str(war_path),
         '--server.port=18084',
         '--server.address=127.0.0.1',
         '--bocit.recovery.enabled=false',
         f"--bocit.query.deferred-join={'true' if cfg['deferred'] else 'false'}",
         '--spring.datasource.druid.master.url=' + url,
         '--spring.datasource.druid.master.username=' + user,
-        '--mybatis.mapperLocations=file:./.local/bench_c/mapper/**/*Mapper.xml',
+        '--mybatis.mapperLocations=file:' + mapper_path.as_posix() + '/**/*Mapper.xml',
     ]
     with (DIR / f'{group_name}.log').open('wb') as log:
         p = subprocess.Popen(
@@ -234,7 +329,8 @@ def oracle_rows(db, kind, dept, roles, viewer_id, order_col='submittedTime', dir
         )
     else:
         q = (
-            f"SELECT a.id, m.id, IFNULL(r.user_name,'') "
+            f"SELECT a.id, m.id, IFNULL(r.user_name,''), IFNULL(m.action_type,''), "
+            f"DATE_FORMAT(m.created_time,'%Y-%m-%d %H:%i:%s') "
             f"FROM bdap_comment m INNER JOIN bdap_app a ON a.id=m.app_id "
             f"LEFT JOIN bdap_business b ON a.biz_id=b.id "
             f"LEFT JOIN sys_user r ON r.user_id=m.created_by "
@@ -248,10 +344,28 @@ def oracle_rows(db, kind, dept, roles, viewer_id, order_col='submittedTime', dir
             continue
         p = line.split('\t')
         if kind == 'Processed':
-            rows.append((int(p[0]), int(p[1]), p[2]))
+            rows.append((int(p[0]), int(p[1]), p[2], p[3], p[4]))
         else:
             rows.append((int(p[0]), int(p[1]), p[2]))
     return rows
+
+
+def extract_processed_tuple(row, require_comment_id):
+    params = row.get('params') or {}
+    if require_comment_id:
+        assert 'commentId' in params and params['commentId'] is not None, f'Candidate build must return params.commentId: {row}'
+        return (row['id'], int(params['commentId']), params.get('checker', ''))
+    if 'commentId' in params and params['commentId'] is not None:
+        return (row['id'], int(params['commentId']), params.get('checker', ''))
+    return (row['id'], params.get('checker', ''), str(params.get('actionType', '')), str(params.get('createdTime', ''))[:19])
+
+
+def project_oracle(kind, expected, use_comment_id):
+    if kind != 'Processed':
+        return expected
+    if use_comment_id:
+        return [(r[0], r[1], r[2]) for r in expected]
+    return [(r[0], r[2], r[3], r[4]) for r in expected]
 
 
 def verify_equivalence(user):
@@ -277,21 +391,25 @@ def verify_equivalence(user):
             for direction in ('asc', 'desc'):
                 sort_oracles[(kind, col, direction)] = oracle_rows(db, kind, 'ITD', ['checker'], 2, col, direction)
 
-    report = {}
+    report = {'provenance': provenance_summary(), 'groups': {}}
     for group in ('C0', 'C1', 'C2', 'C3'):
+        variant = group_variant(group)
+        is_candidate = variant['label'] == 'candidate'
         proc = start_server(group, db, user)
         checks = 0
+        used_comment_id = is_candidate
         try:
             # 1. reviewer full pagination at pageSize = 20, 37, 50 across Pending, Processing, Processed
             with login('reviewer', warmup_nav=False) as s:
                 for kind in ('Pending', 'Processing', 'Processed'):
-                    expected = oracles[('reviewer', kind)]
+                    expected_raw = oracles[('reviewer', kind)]
                     for size in (20, 37, 50):
-                        pages = max(1, (len(expected) + size - 1) // size)
+                        pages = max(1, (len(expected_raw) + size - 1) // size)
                         collected = []
+                        detected_cid = None
                         for num in range(1, pages + 1):
                             data = fetch_page(s, kind, size, num)
-                            assert data['total'] == len(expected), (group, kind, size, num, data['total'], len(expected))
+                            assert data['total'] == len(expected_raw), (group, kind, size, num, data['total'], len(expected_raw))
                             for r in data['rows']:
                                 if kind == 'Pending':
                                     assert r['appCreatedBy'] != 2
@@ -300,22 +418,34 @@ def verify_equivalence(user):
                                     assert r['ownerId'] == 2
                                     collected.append((r['id'], r['ownerId'], r['owner']))
                                 else:
-                                    collected.append((r['id'], int(r['params']['commentId']), r['params']['checker']))
+                                    if detected_cid is None:
+                                        detected_cid = is_candidate or ('commentId' in (r.get('params') or {}))
+                                        used_comment_id = detected_cid
+                                    collected.append(extract_processed_tuple(r, is_candidate))
                             checks += 1
+                        expected = project_oracle(kind, expected_raw, detected_cid if detected_cid is not None else is_candidate)
                         assert collected == expected, (group, kind, size, len(collected), len(expected))
+                        if kind == 'Processed':
+                            # Confirm repeated approvals per app_id are preserved (not deduplicated by app_id).
+                            distinct_apps = len({t[0] for t in collected})
+                            assert len(collected) == 2 * distinct_apps == 2000, (group, len(collected), distinct_apps)
 
-                    # Check asc/desc for submittedTime, refNo, params.bizName (first + last page!)
+                    # Check asc/desc for submittedTime, refNo, params.bizName (first page!)
                     for col in ('submittedTime', 'refNo', 'params.bizName'):
                         for direction in ('asc', 'desc'):
-                            exp = sort_oracles[(kind, col, direction)]
+                            exp_raw = sort_oracles[(kind, col, direction)]
                             first = fetch_page(s, kind, 50, 1, col, direction)
-                            assert first['total'] == len(exp)
+                            assert first['total'] == len(exp_raw)
                             if kind == 'Processed':
-                                got_first = [(r['id'], int(r['params']['commentId']), r['params']['checker']) for r in first['rows']]
+                                has_cid = is_candidate or bool(first['rows'] and 'commentId' in (first['rows'][0].get('params') or {}))
+                                got_first = [extract_processed_tuple(r, is_candidate) for r in first['rows']]
+                                exp = project_oracle(kind, exp_raw, has_cid)
                             elif kind == 'Processing':
                                 got_first = [(r['id'], r['ownerId'], r['owner']) for r in first['rows']]
+                                exp = exp_raw
                             else:
                                 got_first = [(r['id'], r['appCreatedBy'], r['params']['applicant']) for r in first['rows']]
+                                exp = exp_raw
                             assert got_first == exp[:50], (group, kind, col, direction)
                             checks += 1
 
@@ -323,12 +453,13 @@ def verify_equivalence(user):
             for uname, uid in (('dispatcher', 46), ('outside', 44), ('emptyuser', 47)):
                 with login(uname, warmup_nav=False) as s:
                     for kind in ('Pending', 'Processing', 'Processed'):
-                        expected = oracles[(uname, kind)]
-                        pages = max(1, (len(expected) + 49) // 50)
+                        expected_raw = oracles[(uname, kind)]
+                        pages = max(1, (len(expected_raw) + 49) // 50)
                         collected = []
+                        detected_cid = None
                         for num in range(1, pages + 1):
                             data = fetch_page(s, kind, 50, num)
-                            assert data['total'] == len(expected), (group, uname, kind, data['total'], len(expected))
+                            assert data['total'] == len(expected_raw), (group, uname, kind, data['total'], len(expected_raw))
                             for r in data['rows']:
                                 if kind == 'Pending':
                                     assert r['appCreatedBy'] != uid
@@ -337,18 +468,28 @@ def verify_equivalence(user):
                                     assert r['ownerId'] == uid
                                     collected.append((r['id'], r['ownerId'], r['owner']))
                                 else:
-                                    collected.append((r['id'], int(r['params']['commentId']), r['params']['checker']))
+                                    if detected_cid is None:
+                                        detected_cid = is_candidate or ('commentId' in (r.get('params') or {}))
+                                    collected.append(extract_processed_tuple(r, is_candidate))
                             checks += 1
+                        expected = project_oracle(kind, expected_raw, detected_cid if detected_cid is not None else is_candidate)
                         assert collected == expected, (group, uname, kind, len(collected), len(expected))
         finally:
             stop_server(proc)
-        report[group] = {
+        report['groups'][group] = {
             'status': 'PASS',
             'differences': 0,
             'page_checks': checks,
+            'variant': variant['label'],
+            'git_sha': variant['git_sha'],
+            'processed_match_mode': 'exact_commentId' if used_comment_id else 'comparable_fields_without_commentId',
             'totals': {f'{u}_{k}': len(v) for (u, k), v in oracles.items()},
         }
-        print(f'PASS equivalence {group}: 0 differences across {checks} page checks', flush=True)
+        print(
+            f"PASS equivalence {group} ({variant['label']} {variant['git_sha'][:8]}, "
+            f"processed={report['groups'][group]['processed_match_mode']}): 0 differences across {checks} page checks",
+            flush=True,
+        )
     save_json(OUT_DIR / 'equivalence-10k.json', report)
     return report
 
@@ -421,7 +562,7 @@ def probe_sql(user):
         finally:
             stop_server(proc)
         all_probes[group] = group_probes
-    save_json(OUT_DIR / 'sql-probes-100k.json', all_probes)
+    save_json(OUT_DIR / 'sql-probes-100k.json', {'provenance': provenance_summary(), 'groups': all_probes})
     return all_probes
 
 
@@ -545,7 +686,12 @@ def run_perf(user):
                 'total_page_errors': sum(r['page_errors'] for r in rows),
                 'round_p95s': [r['p95_ms'] for r in rows],
             }
-    save_json(OUT_DIR / 'perf-aggregate-100k.json', {'orders': ROUND_ORDERS, 'aggregate': agg, 'rounds': all_summaries})
+    save_json(OUT_DIR / 'perf-aggregate-100k.json', {
+        'provenance': provenance_summary(),
+        'orders': ROUND_ORDERS,
+        'aggregate': agg,
+        'rounds': all_summaries,
+    })
     return agg
 
 
@@ -734,17 +880,28 @@ def run_write_regression(user):
 
     # Restore all indexes cleanly on bench DB
     install_all_indexes(db)
-    save_json(OUT_DIR / 'write-regression-100k.json', results)
+    save_json(OUT_DIR / 'write-regression-100k.json', {'provenance': provenance_summary(), 'results': results})
     return results
 
 
 def main():
+    global OUT_DIR, BENCH_MODE
     parser = argparse.ArgumentParser()
     parser.add_argument('step', choices=['build', 'seed', 'verify', 'probe', 'perf', 'write', 'all'])
+    parser.add_argument('--mode', choices=['real', 'simulated'], default='real',
+                        help='real: C0/C1 run baseline-ref WAR+mappers, C2/C3 run candidate; simulated: single-WAR toggle')
+    parser.add_argument('--baseline-ref', default=DEFAULT_BASELINE_REF,
+                        help='Git commit/ref for real B2 baseline build (default: 9b2c0b1)')
+    parser.add_argument('--out-dir', default=str(OUT_DIR),
+                        help='Output directory for JSON/CSV artifacts (default: docs/approval/round2/c)')
     args = parser.parse_args()
+    BENCH_MODE = args.mode
+    OUT_DIR = Path(args.out_dir)
+    if not OUT_DIR.is_absolute():
+        OUT_DIR = ROOT / OUT_DIR
 
     if args.step in ('build', 'all'):
-        build_war()
+        build_war(baseline_ref=args.baseline_ref, mode=args.mode)
     if args.step == 'build':
         return
 
@@ -763,7 +920,7 @@ def main():
         run_perf(user)
     if args.step in ('write', 'all'):
         run_write_regression(user)
-    print('PASS bench_c', args.step, flush=True)
+    print('PASS bench_c', args.step, f'mode={BENCH_MODE}', flush=True)
 
 
 if __name__ == '__main__':

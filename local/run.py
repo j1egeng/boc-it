@@ -4,8 +4,8 @@ import os, re, secrets, shutil, socket, subprocess as sp, sys, time, urllib.requ
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
-DATA = ROOT / '.local'
-DATA.mkdir(exist_ok=True)
+DATA = Path(os.environ['BOCIT_DATA_DIR']).resolve() if os.environ.get('BOCIT_DATA_DIR') else (ROOT / '.local')
+DATA.mkdir(parents=True, exist_ok=True)
 URL = 'http://127.0.0.1:8082/it/login'
 PORT_FILE = DATA/'mysql.port'
 DBPORT = int(PORT_FILE.read_text()) if PORT_FILE.exists() else 13306
@@ -46,12 +46,16 @@ def database(*, benchmark=False):
     print('Local MySQL port:', DBPORT)
     base = Path(shutil.which('mysqld')).parent.parent
     # MySQL 8 on Windows can truncate non-ASCII datadir names.
-    import _winapi
-    link = next(p for p in DATA.parents if str(p).isascii())/'.bocit-local'
-    if not link.exists():
-        _winapi.CreateJunction(str(DATA), str(link))
-    if link.resolve() != DATA.resolve():
-        raise RuntimeError('Local database junction is already used by another project')
+    if str(DATA).isascii():
+        link = DATA
+    else:
+        import _winapi, hashlib
+        suffix = '' if DATA.resolve() == (ROOT / '.local').resolve() else '-' + hashlib.sha256(str(DATA.resolve()).encode('utf-8')).hexdigest()[:8]
+        link = next(p for p in DATA.parents if str(p).isascii())/('.bocit-local' + suffix)
+        if not link.exists():
+            _winapi.CreateJunction(str(DATA), str(link))
+        if link.resolve() != DATA.resolve():
+            raise RuntimeError('Local database junction is already used by another project')
     db = link/'mysql'
     cmd = [str(base/'bin/mysqld.exe'),'--no-defaults','--console',
            '--basedir='+str(base),'--datadir='+str(db),'--mysqlx=OFF',
@@ -98,15 +102,84 @@ def ensure_task_indexes(db):
         if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
             sql(statement, db)
 
-def ensure_query_indexes_c(db):
-    for statement in Path('local/query_indexes_c.sql').read_text(encoding='utf8').splitlines():
+def ensure_index_statements(db, statements):
+    for statement in statements:
         if not statement.startswith('CREATE INDEX '):
             continue
         _, _, index, _, table, *_ = statement.split()
         if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
             sql(statement, db)
-    if sql("SHOW INDEX FROM bdap_app WHERE Key_name='ix_app_pending'", db):
-        sql("DROP INDEX ix_app_pending ON bdap_app", db)
+
+def ensure_index_policy_table(db):
+    sql(
+        "CREATE TABLE IF NOT EXISTS bdap_index_policy ("
+        "policy_key VARCHAR(32) NOT NULL PRIMARY KEY, "
+        "mode VARCHAR(32) NOT NULL, "
+        "updated_at DATETIME NOT NULL"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        db,
+    )
+
+def get_persisted_index_policy(db):
+    ensure_index_policy_table(db)
+    val = sql("SELECT mode FROM bdap_index_policy WHERE policy_key='task_list'", db).strip()
+    return val if val in ('c3', 'baseline') else None
+
+def set_persisted_index_policy(db, mode):
+    assert mode in ('c3', 'baseline'), f'Unsupported index policy: {mode}'
+    ensure_index_policy_table(db)
+    sql(
+        f"INSERT INTO bdap_index_policy(policy_key, mode, updated_at) VALUES ('task_list', '{mode}', NOW()) "
+        f"ON DUPLICATE KEY UPDATE mode=VALUES(mode), updated_at=VALUES(updated_at)",
+        db,
+    )
+
+def reconcile_task_indexes(db, requested_policy=None):
+    """Apply and persist the selected index policy AFTER required columns (e.g. owner_id) exist.
+
+    - Always preserves ix_comment_review and all business rows.
+    - Creates target indexes BEFORE removing superseded indexes.
+    - Persists policy in bdap_index_policy so rollbacks survive restarts without churn.
+    """
+    ensure_approval_columns(db)
+    if requested_policy is not None:
+        if requested_policy not in ('c3', 'baseline'):
+            raise ValueError(f'Invalid --index-policy value: {requested_policy} (expected c3 or baseline)')
+        mode = requested_policy
+        set_persisted_index_policy(db, mode)
+    else:
+        mode = get_persisted_index_policy(db)
+        if mode is None:
+            mode = 'c3'
+            set_persisted_index_policy(db, mode)
+
+    base_stmts = [s.strip() for s in Path('local/task_indexes.sql').read_text(encoding='utf8').splitlines() if s.strip().startswith('CREATE INDEX ')]
+    comment_stmts = [s for s in base_stmts if ' ON bdap_comment ' in s]
+    pending_legacy_stmts = [s for s in base_stmts if ' ON bdap_app ' in s]
+    c_stmts = [s.strip() for s in Path('local/query_indexes_c.sql').read_text(encoding='utf8').splitlines() if s.strip().startswith('CREATE INDEX ')]
+
+    # Always keep ix_comment_review present in both policies.
+    ensure_index_statements(db, comment_stmts)
+
+    if mode == 'c3':
+        # Install candidate indexes first, then drop superseded ix_app_pending only if present.
+        ensure_index_statements(db, c_stmts)
+        if sql("SHOW INDEX FROM bdap_app WHERE Key_name='ix_app_pending'", db):
+            sql("DROP INDEX ix_app_pending ON bdap_app", db)
+    else:
+        # Install baseline ix_app_pending first, then drop candidate indexes only if present.
+        ensure_index_statements(db, pending_legacy_stmts)
+        for idx in ('ix_app_pending_c', 'ix_app_processing_c'):
+            if sql(f"SHOW INDEX FROM bdap_app WHERE Key_name='{idx}'", db):
+                sql(f"DROP INDEX {idx} ON bdap_app", db)
+    print('Index policy:', mode)
+    return mode
+
+def parse_option(prefix):
+    for arg in sys.argv[1:]:
+        if arg.startswith(prefix):
+            return arg.split('=', 1)[1].strip().lower()
+    return None
 
 def ensure_approval_columns(db):
     for column, kind in [('task_id','VARCHAR(100)'), ('owner_id','BIGINT')]:
@@ -180,15 +253,23 @@ def start():
     if not jar.exists() or '--build' in sys.argv:
         sp.run([shutil.which('mvn.cmd'),'-B','-ntp','-f','boc-core-workflow/pom.xml','clean','package'],check=True)
     database()
-    ensure_task_indexes('bocit_local')
-    ensure_query_indexes_c('bocit_local')
     mappers()
     token = workflow(jar)
     migrate_approvals()
+    requested_policy = parse_option('--index-policy=') or (os.environ.get('BOCIT_INDEX_POLICY') or '').strip().lower() or None
+    reconcile_task_indexes('bocit_local', requested_policy)
     args = ['java','-Xmx512m','-Dfile.encoding=UTF-8','-Dspring.profiles.active=local']
     for name in ['workflowPath','outputPath','attachmentPath']:
         (DATA/name).mkdir(exist_ok=True)
-        args.append('-Dbocit.'+name+'=.local/'+name)
+        path_val = ('.local/' + name) if DATA.resolve() == (ROOT / '.local').resolve() else str(DATA/name)
+        args.append('-Dbocit.'+name+'='+path_val)
+    if DATA.resolve() != (ROOT / '.local').resolve():
+        (DATA/'files').mkdir(exist_ok=True)
+        args.append('-Dbocit.profile=' + str(DATA/'files') + '/')
+        args.append('-Dmybatis.mapperLocations=file:' + (DATA/'mapper').as_posix() + '/**/*Mapper.xml')
+    deferred_opt = parse_option('--deferred-join=')
+    if deferred_opt in ('true', 'false'):
+        args.append('-Dbocit.query.deferred-join=' + deferred_opt)
     if '--recovery-test' in sys.argv:
         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=1800'])
     elif '--short-tx-test' in sys.argv:

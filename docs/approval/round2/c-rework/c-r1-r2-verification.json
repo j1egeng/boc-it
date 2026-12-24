@@ -1,0 +1,243 @@
+{
+  "fresh1_normal_and_repeat": {
+    "first_boot": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "c3",
+      "app_count": 0,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending_c": {
+          "visible": "YES",
+          "columns": "assign_group,status,owner,assignee,submitted_time,id,app_created_by"
+        },
+        "bdap_app.ix_app_processing_c": {
+          "visible": "YES",
+          "columns": "owner_id,status,assign_group,submitted_time,id,assignee"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      },
+      "http_totals": {
+        "Pending": 0,
+        "Processing": 0,
+        "Processed": 0
+      }
+    },
+    "repeat_restart": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "c3",
+      "app_count": 0,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending_c": {
+          "visible": "YES",
+          "columns": "assign_group,status,owner,assignee,submitted_time,id,app_created_by"
+        },
+        "bdap_app.ix_app_processing_c": {
+          "visible": "YES",
+          "columns": "owner_id,status,assign_group,submitted_time,id,assignee"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      }
+    }
+  },
+  "fresh2_b1test_and_rollback": {
+    "before_rollback": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "c3",
+      "app_count": 1,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending_c": {
+          "visible": "YES",
+          "columns": "assign_group,status,owner,assignee,submitted_time,id,app_created_by"
+        },
+        "bdap_app.ix_app_processing_c": {
+          "visible": "YES",
+          "columns": "owner_id,status,assign_group,submitted_time,id,assignee"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      }
+    },
+    "after_rollback_sql": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "baseline",
+      "app_count": 1,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending": {
+          "visible": "YES",
+          "columns": "assign_group,assignee,owner,submitted_time,id,app_created_by"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      }
+    },
+    "after_restart_1": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "baseline",
+      "app_count": 1,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending": {
+          "visible": "YES",
+          "columns": "assign_group,assignee,owner,submitted_time,id,app_created_by"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      },
+      "http_totals": {
+        "Pending": 1,
+        "Processing": 0,
+        "Processed": 0
+      }
+    },
+    "after_restart_2": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "baseline",
+      "app_count": 1,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending": {
+          "visible": "YES",
+          "columns": "assign_group,assignee,owner,submitted_time,id,app_created_by"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      }
+    },
+    "sql_off_baseline": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "baseline",
+      "app_count": 1,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending": {
+          "visible": "YES",
+          "columns": "assign_group,assignee,owner,submitted_time,id,app_created_by"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      },
+      "http_totals": {
+        "Pending": 1,
+        "Processing": 0,
+        "Processed": 0
+      }
+    },
+    "after_reenable_c3": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "c3",
+      "app_count": 1,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending_c": {
+          "visible": "YES",
+          "columns": "assign_group,status,owner,assignee,submitted_time,id,app_created_by"
+        },
+        "bdap_app.ix_app_processing_c": {
+          "visible": "YES",
+          "columns": "owner_id,status,assign_group,submitted_time,id,assignee"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      }
+    },
+    "after_c3_persist_restart": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "c3",
+      "app_count": 1,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending_c": {
+          "visible": "YES",
+          "columns": "assign_group,status,owner,assignee,submitted_time,id,app_created_by"
+        },
+        "bdap_app.ix_app_processing_c": {
+          "visible": "YES",
+          "columns": "owner_id,status,assign_group,submitted_time,id,assignee"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      }
+    },
+    "inflight_preserved": "CR-INFLIGHT-001\tp\ttc-inflight-1"
+  },
+  "legacy_upgrade": {
+    "before_upgrade": {
+      "columns": [],
+      "app_count": 1
+    },
+    "after_upgrade": {
+      "columns": [
+        "owner_id",
+        "task_id"
+      ],
+      "policy": "c3",
+      "app_count": 1,
+      "comment_count": 0,
+      "indexes": {
+        "bdap_app.ix_app_pending_c": {
+          "visible": "YES",
+          "columns": "assign_group,status,owner,assignee,submitted_time,id,app_created_by"
+        },
+        "bdap_app.ix_app_processing_c": {
+          "visible": "YES",
+          "columns": "owner_id,status,assign_group,submitted_time,id,assignee"
+        },
+        "bdap_comment.ix_comment_review": {
+          "visible": "YES",
+          "columns": "assign_group,action_event,assignee,app_id"
+        }
+      },
+      "legacy_row_preserved": "LEG-001\tp"
+    }
+  }
+}

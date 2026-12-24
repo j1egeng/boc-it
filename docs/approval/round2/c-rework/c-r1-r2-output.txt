@@ -1,0 +1,61 @@
+Isolated ASCII test root: E:\bocit_c_rework_ln7p_zcj
+>>> [C-R1 fresh1 normal first boot] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py
+    Local MySQL port: 13306
+    Installing the local demo database...
+    Index policy: c3
+    Ready: http://127.0.0.1:8082/it/login
+>>> [fresh1 stop #1] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop
+    BOC IT local demo stopped.
+>>> [C-R1 fresh1 repeat restart] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py
+    Local MySQL port: 13306
+    Index policy: c3
+    Ready: http://127.0.0.1:8082/it/login
+BOC IT local demo stopped.
+PASS C-R1 fresh DB #1 (normal first boot + idempotent repeat restart)
+>>> [C-R1 fresh2 --b1-test first boot] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --b1-test
+    Local MySQL port: 13306
+    Installing the local demo database...
+    Index policy: c3
+    Ready: http://127.0.0.1:8082/it/login
+>>> [fresh2 stop before restart #1] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop
+    BOC IT local demo stopped.
+>>> [C-R2 restart #1 after rollback] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py
+    Local MySQL port: 13306
+    Index policy: baseline
+    Ready: http://127.0.0.1:8082/it/login
+>>> [fresh2 stop before restart #2] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop
+    BOC IT local demo stopped.
+>>> [C-R2 restart #2 after rollback] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py
+    Local MySQL port: 13306
+    Index policy: baseline
+    Ready: http://127.0.0.1:8082/it/login
+>>> [fresh2 stop before sql-off] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop
+    BOC IT local demo stopped.
+>>> [C-R2 SQL off + baseline indexes] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --deferred-join=false
+    Local MySQL port: 13306
+    Index policy: baseline
+    Ready: http://127.0.0.1:8082/it/login
+>>> [fresh2 stop before re-enable c3] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop
+    BOC IT local demo stopped.
+>>> [C-R2 re-enable --index-policy=c3] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --index-policy=c3
+    Local MySQL port: 13306
+    Index policy: c3
+    Ready: http://127.0.0.1:8082/it/login
+>>> [fresh2 stop before c3 persistence restart] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop
+    BOC IT local demo stopped.
+>>> [C-R2 normal restart after re-enable c3] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py
+    Local MySQL port: 13306
+    Index policy: c3
+    Ready: http://127.0.0.1:8082/it/login
+BOC IT local demo stopped.
+PASS C-R1 fresh DB #2 (--b1-test) + C-R2 persistent rollback across 2 restarts + re-enable c3
+>>> [C-R1 seed legacy DB without owner_id/task_id] E:\Apps\Anaconda3\python.exe -X utf8 -c import sys; sys.path.insert(0,'local'); import run as r; r.database(); r.ensure_task_indexes('bocit_local'); r.sql("INSERT INTO bdap_app(version,biz_id,workflow_id,execution_id,ref_no,assignee_id,status,submitted_time,submitted_dep,app_created_by,app_created_time,assignee,assign_group,task) VALUES (1,1,'local-review','legacy-exec-1','LEG-001',1,'p',NOW(),101,1,NOW(),'checker','ITD','usertask2')", 'bocit_local')
+    Local MySQL port: 13306
+    Installing the local demo database...
+>>> [C-R1 legacy DB lossless upgrade] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py
+    Local MySQL port: 13306
+    Index policy: c3
+    Ready: http://127.0.0.1:8082/it/login
+BOC IT local demo stopped.
+PASS C-R1 legacy DB lossless upgrade (missing owner_id/task_id + ix_app_pending -> c3)
+PASS verify_c_rework all scenarios -> E:\study flies\秋招复习\项目\boc-it\docs\approval\round2\c-rework\c-r1-r2-verification.json

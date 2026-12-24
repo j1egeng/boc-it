@@ -1,0 +1,943 @@
+diff --git a/docs/approval/round2/c/README.md b/docs/approval/round2/c/README.md
+index fd26993..2a87ac7 100644
+--- a/docs/approval/round2/c/README.md
++++ b/docs/approval/round2/c/README.md
+@@ -14,7 +14,7 @@
+ | `bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java` | 新增延迟关联显式计数与分页查询方法（`countAppByAssignee` / `listAppByAssigneeDeferred`、`countAppByOwner` / `listAppByOwnerDeferred`、`countProcessedApp` / `listProcessedAppDeferred`），原方法保留用于非默认排序与开关回退 |
+ | `bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml` | 映射 `m.id as comment_id -> params.commentId` 便于精确核对重复审批记录；新增内层筛选+稳定排序+`LIMIT`、外层关联展示表并重排的 3 组延迟关联 SQL；保持原 `listAppByAssignee` / `listAppByOwner` / `listProcessedApp` 不变 |
+ | `bocit-bdap/src/main/java/com/bocit/bdap/service/impl/BdapAppServiceImpl.java` | 引入开关 `bocit.query.deferred-join`（代码级默认 `false` 保护生产 SQL Server 方言），仅在默认 `submittedTime` 排序启用延迟关联并包装 `Page<BdapApp>` 避免 PageHelper 二次分页；越界页码按 `pagehelper.reasonable=true` 语义钳位至末页；`refNo` / `params.bizName` 等排序及开关关闭时回退原实现 |
+-| `bocit-admin/src/main/resources/application-local.yml` | 在 MySQL 8 本地配置中开启 `bocit.query.deferred-join: true`（可通过命令行 `--bocit.query.deferred-join=false` 无代码发布即时关闭） |
++| `bocit-admin/src/main/resources/application-local.yml` | 在 MySQL 8 本地配置中开启 `bocit.query.deferred-join: true`（可通过启动参数 `--bocit.query.deferred-join=false` 或 `local/run.py --deferred-join=false` 在重启应用后关闭，与索引策略互相独立） |
+ | `local/query_indexes_c.sql` | 独立的 C 批 MySQL 8 索引脚本：`ix_app_pending_c` 与 `ix_app_processing_c` |
+ | `local/run.py` | 保留 `ensure_task_indexes()` 供历史 `local/bench.py` 使用；新增 `ensure_query_indexes_c('bocit_local')` 在常规本地启动时安装 C 批索引并移除已被替代的旧 `ix_app_pending` |
+ | `bocit-bdap/src/test/java/com/bocit/bdap/service/impl/DeferredJoinQueryTest.java` | 5 个单元测试覆盖默认排序判定、越界页码钳位、空结果跳过明细查询、在办操作权限标记保留及非默认排序回退 |
+@@ -182,10 +182,13 @@ python -X utf8 local/audit_notifications.py <first_id> <last_id>
+ python -X utf8 local/run.py --stop
+ ```
+ 
+-### 回退步骤（零数据破坏）
++### 回退步骤（零数据破坏，SQL 开关与索引开关解耦）
+ 
+-1. **运行期秒级关闭延迟关联（回退至 C1/原 SQL）**：启动参数覆盖 `--bocit.query.deferred-join=false`（或将 `application-local.yml` 中 `bocit.query.deferred-join` 改为 `false`）。
+-2. **仅撤销本批新增索引（回退至 C2 或 C0，不触碰业务数据与 `ix_comment_review`）**：对目标 MySQL 库执行 `docs/approval/round2/c/rollback-indexes.sql`（幂等删除 `ix_app_pending_c`、`ix_app_processing_c` 并重建 `ix_app_pending`）。
++1. **仅关闭延迟关联 SQL（需重启应用生效；不影响索引策略）**：
++   - 停服后使用 `python -X utf8 local/run.py --deferred-join=false` 启动（或向 JVM 传递 `--bocit.query.deferred-join=false` / 将 `application-local.yml` 中 `bocit.query.deferred-join` 改为 `false` 后重启应用）。
++2. **仅撤销本批新增索引并跨重启保持（不触碰业务数据与 `ix_comment_review`，不影响 SQL 开关）**：
++   - 方式 A：对目标 MySQL 库执行 `docs/approval/round2/c/rollback-indexes.sql`（先建 `ix_app_pending`，再幂等删除 `ix_app_pending_c`、`ix_app_processing_c`，并在 `bdap_index_policy` 持久化 `mode='baseline'`，后续普通 `local/run.py` 连续重启仍保持回滚状态）。
++   - 方式 B：停服后直接以 `python -X utf8 local/run.py --index-policy=baseline` 启动（自动持久化 `baseline`）；如需重新启用 C 批索引，使用 `python -X utf8 local/run.py --index-policy=c3`。
+ 3. **代码整批回退**：`git revert <C_COMMIT_SHA>` 或检出基线 `9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa`。
+ 
+ ---
+diff --git a/docs/approval/round2/c/rollback-indexes.sql b/docs/approval/round2/c/rollback-indexes.sql
+index 5534764..cd5a1a5 100644
+--- a/docs/approval/round2/c/rollback-indexes.sql
++++ b/docs/approval/round2/c/rollback-indexes.sql
+@@ -1,7 +1,20 @@
+ -- Batch C DDL Rollback Script (MySQL 8, bocit_local).
+--- Safely removes ONLY the two Batch C indexes on bdap_app and restores Phase 2 ix_app_pending.
++-- Safely restores Phase 2 ix_app_pending FIRST, then removes ONLY the two Batch C indexes on bdap_app,
++-- and persists mode='baseline' in bdap_index_policy so subsequent local/run.py restarts preserve the rollback.
+ -- Does NOT modify, truncate, or drop any table data or ix_comment_review.
+ 
++SET @restore_pending = (
++    SELECT IF(
++        NOT EXISTS(
++            SELECT 1 FROM information_schema.STATISTICS
++            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bdap_app' AND INDEX_NAME = 'ix_app_pending'
++        ),
++        'CREATE INDEX ix_app_pending ON bdap_app (assign_group, assignee, owner, submitted_time, id, app_created_by)',
++        'SELECT 1'
++    )
++);
++PREPARE stmt FROM @restore_pending; EXECUTE stmt; DEALLOCATE PREPARE stmt;
++
+ SET @drop_pending_c = (
+     SELECT IF(
+         EXISTS(
+@@ -26,16 +39,14 @@ SET @drop_processing_c = (
+ );
+ PREPARE stmt FROM @drop_processing_c; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+ 
+-SET @restore_pending = (
+-    SELECT IF(
+-        NOT EXISTS(
+-            SELECT 1 FROM information_schema.STATISTICS
+-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bdap_app' AND INDEX_NAME = 'ix_app_pending'
+-        ),
+-        'CREATE INDEX ix_app_pending ON bdap_app (assign_group, assignee, owner, submitted_time, id, app_created_by)',
+-        'SELECT 1'
+-    )
+-);
+-PREPARE stmt FROM @restore_pending; EXECUTE stmt; DEALLOCATE PREPARE stmt;
++CREATE TABLE IF NOT EXISTS bdap_index_policy (
++    policy_key VARCHAR(32) NOT NULL PRIMARY KEY,
++    mode VARCHAR(32) NOT NULL,
++    updated_at DATETIME NOT NULL
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++INSERT INTO bdap_index_policy(policy_key, mode, updated_at)
++VALUES ('task_list', 'baseline', NOW())
++ON DUPLICATE KEY UPDATE mode = VALUES(mode), updated_at = VALUES(updated_at);
+ 
+ ANALYZE TABLE bdap_app;
+diff --git a/local/bench_c.py b/local/bench_c.py
+index 3938adf..1507219 100644
+--- a/local/bench_c.py
++++ b/local/bench_c.py
+@@ -6,6 +6,7 @@ Uses dedicated schemas benchc_<run_id>_10000 and benchc_<run_id>_100000.
+ import argparse
+ import concurrent.futures as futures
+ import csv
++import hashlib
+ import json
+ import math
+ import os
+@@ -16,8 +17,10 @@ import shutil
+ import statistics
+ import subprocess
+ import sys
++import tempfile
+ import threading
+ import time
++import zipfile
+ import requests
+ 
+ import run as local_env
+@@ -25,6 +28,7 @@ from run import DATA, ROOT, database, ensure_task_indexes, listening, mappers, s
+ 
+ DIR = DATA / 'bench_c'
+ OUT_DIR = ROOT / 'docs' / 'approval' / 'round2' / 'c'
++DEFAULT_BASELINE_REF = '9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa'
+ BASE = 'http://127.0.0.1:18084/it/'
+ LIST = 'bdap/bdapApp/list'
+ SIZES = [10000, 100000]
+@@ -42,6 +46,19 @@ ROUND_ORDERS = [
+ CLIENTS = 16
+ DURATION = 30
+ PAGES = (1, 2, 10, 50)
++BENCH_MODE = 'real'  # 'real' (C0/C1 use baseline-ref WAR+mappers, C2/C3 use candidate) or 'simulated'
++
++
++def sha256_file(path):
++    h = hashlib.sha256()
++    with Path(path).open('rb') as f:
++        for chunk in iter(lambda: f.read(65536), b''):
++            h.update(chunk)
++    return h.hexdigest()
++
++
++def git_rev(ref):
++    return subprocess.check_output(['git', 'rev-parse', ref], cwd=ROOT, text=True).strip()
+ 
+ 
+ def save_json(path, data):
+@@ -55,16 +72,90 @@ def percentile(values, p):
+     return round(s[idx], 2)
+ 
+ 
+-def build_war():
++def build_variant(label, source_dir, git_sha, source_label):
++    out_dir = DIR / label
++    out_dir.mkdir(parents=True, exist_ok=True)
++    subprocess.run([shutil.which('mvn.cmd'), '-B', '-ntp', '-Plocal', 'clean', 'package', '-DskipTests'],
++                   cwd=source_dir, check=True)
++    mapper_dir = out_dir / 'mapper'
++    if mapper_dir.exists():
++        shutil.rmtree(mapper_dir)
++    mappers(mapper_dir, source_dir)
++    war_src = max((Path(source_dir) / 'bocit-admin/target').glob('bocit-admin-local-*.war'), key=lambda p: p.stat().st_mtime)
++    war_dst = out_dir / 'app.war'
++    shutil.copyfile(war_src, war_dst)
++    info = {
++        'label': label,
++        'git_sha': git_sha,
++        'source': source_label,
++        'war_path': str(war_dst.relative_to(ROOT)) if war_dst.is_relative_to(ROOT) else str(war_dst),
++        'war_sha256': sha256_file(war_dst),
++        'mapper_dir': str(mapper_dir.relative_to(ROOT)) if mapper_dir.is_relative_to(ROOT) else str(mapper_dir),
++    }
++    print(f"Built {label} WAR ({git_sha[:12]}): {war_dst} sha256={info['war_sha256'][:16]}", flush=True)
++    return info
++
++
++def build_war(baseline_ref=DEFAULT_BASELINE_REF, mode='real'):
+     if listening(8082) or listening(18084):
+         raise RuntimeError('Stop local app (8082) and benchmark (18084) before building')
+     DIR.mkdir(parents=True, exist_ok=True)
+-    subprocess.run([shutil.which('mvn.cmd'), '-B', '-ntp', '-Plocal', 'clean', 'package', '-DskipTests'],
+-                   cwd=ROOT, check=True)
+-    mappers(DIR / 'mapper', ROOT)
+-    war = max((ROOT / 'bocit-admin/target').glob('bocit-admin-local-*.war'), key=lambda p: p.stat().st_mtime)
+-    shutil.copyfile(war, DIR / 'app.war')
+-    print('Built benchmark WAR:', DIR / 'app.war', flush=True)
++    manifest = {
++        'mode': mode,
++        'baseline_ref': baseline_ref,
++        'built_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
++        'variants': {},
++    }
++    head_sha = git_rev('HEAD')
++    manifest['variants']['candidate'] = build_variant('candidate', ROOT, head_sha, 'working-tree')
++    if mode == 'real':
++        base_sha = git_rev(baseline_ref)
++        with tempfile.TemporaryDirectory(dir=DIR, prefix='src-base-') as tmp:
++            archive = Path(tmp) / 'baseline.zip'
++            subprocess.run(['git', 'archive', '--format=zip', '-o', str(archive), base_sha], cwd=ROOT, check=True)
++            src_dir = Path(tmp) / 'src'
++            src_dir.mkdir()
++            with zipfile.ZipFile(archive) as z:
++                z.extractall(src_dir)
++            manifest['variants']['baseline'] = build_variant('baseline', src_dir, base_sha, f'git-archive:{base_sha}')
++    save_json(DIR / 'build-manifest.json', manifest)
++    return manifest
++
++
++def load_manifest():
++    p = DIR / 'build-manifest.json'
++    if not p.exists():
++        raise RuntimeError('Missing .local/bench_c/build-manifest.json. Run bench_c.py build first.')
++    return json.loads(p.read_text(encoding='utf-8'))
++
++
++def group_variant(group_name, manifest=None):
++    m = manifest or load_manifest()
++    if BENCH_MODE == 'real' and group_name in ('C0', 'C1'):
++        if 'baseline' not in m['variants']:
++            raise RuntimeError('Real-baseline mode requires baseline build. Re-run: bench_c.py build --mode real --baseline-ref <sha>')
++        return m['variants']['baseline']
++    return m['variants']['candidate']
++
++
++def provenance_summary():
++    m = load_manifest()
++    groups = {}
++    for g in ('C0', 'C1', 'C2', 'C3'):
++        v = group_variant(g, m)
++        groups[g] = {
++            'variant': v['label'],
++            'git_sha': v['git_sha'],
++            'source': v['source'],
++            'war_sha256': v['war_sha256'],
++            'mapper_dir': v['mapper_dir'],
++        }
++    return {
++        'comparison_mode': BENCH_MODE,
++        'baseline_ref': m.get('baseline_ref'),
++        'built_at': m.get('built_at'),
++        'groups': groups,
++    }
+ 
+ 
+ def install_all_indexes(db):
+@@ -137,6 +228,10 @@ def start_server(group_name, db, user):
+     if listening(18084):
+         raise RuntimeError('Port 18084 already occupied')
+     cfg = GROUPS[group_name]
++    variant = group_variant(group_name)
++    war_path = (ROOT / variant['war_path']) if not Path(variant['war_path']).is_absolute() else Path(variant['war_path'])
++    mapper_path = (ROOT / variant['mapper_dir']) if not Path(variant['mapper_dir']).is_absolute() else Path(variant['mapper_dir'])
++    print(f"Starting {group_name} [{BENCH_MODE}]: variant={variant['label']} sha={variant['git_sha'][:12]} war_sha256={variant['war_sha256'][:12]}", flush=True)
+     apply_group_indexes(db, cfg['candidate_idx'])
+     url = (
+         f'jdbc:mysql://127.0.0.1:{local_env.DBPORT}/{db}'
+@@ -144,14 +239,14 @@ def start_server(group_name, db, user):
+     )
+     cmd = [
+         'java', '-Xmx512m', '-Dfile.encoding=UTF-8', '-Dspring.profiles.active=local',
+-        '-jar', str(DIR / 'app.war'),
++        '-jar', str(war_path),
+         '--server.port=18084',
+         '--server.address=127.0.0.1',
+         '--bocit.recovery.enabled=false',
+         f"--bocit.query.deferred-join={'true' if cfg['deferred'] else 'false'}",
+         '--spring.datasource.druid.master.url=' + url,
+         '--spring.datasource.druid.master.username=' + user,
+-        '--mybatis.mapperLocations=file:./.local/bench_c/mapper/**/*Mapper.xml',
++        '--mybatis.mapperLocations=file:' + mapper_path.as_posix() + '/**/*Mapper.xml',
+     ]
+     with (DIR / f'{group_name}.log').open('wb') as log:
+         p = subprocess.Popen(
+@@ -234,7 +329,8 @@ def oracle_rows(db, kind, dept, roles, viewer_id, order_col='submittedTime', dir
+         )
+     else:
+         q = (
+-            f"SELECT a.id, m.id, IFNULL(r.user_name,'') "
++            f"SELECT a.id, m.id, IFNULL(r.user_name,''), IFNULL(m.action_type,''), "
++            f"DATE_FORMAT(m.created_time,'%Y-%m-%d %H:%i:%s') "
+             f"FROM bdap_comment m INNER JOIN bdap_app a ON a.id=m.app_id "
+             f"LEFT JOIN bdap_business b ON a.biz_id=b.id "
+             f"LEFT JOIN sys_user r ON r.user_id=m.created_by "
+@@ -248,12 +344,30 @@ def oracle_rows(db, kind, dept, roles, viewer_id, order_col='submittedTime', dir
+             continue
+         p = line.split('\t')
+         if kind == 'Processed':
+-            rows.append((int(p[0]), int(p[1]), p[2]))
++            rows.append((int(p[0]), int(p[1]), p[2], p[3], p[4]))
+         else:
+             rows.append((int(p[0]), int(p[1]), p[2]))
+     return rows
+ 
+ 
++def extract_processed_tuple(row, require_comment_id):
++    params = row.get('params') or {}
++    if require_comment_id:
++        assert 'commentId' in params and params['commentId'] is not None, f'Candidate build must return params.commentId: {row}'
++        return (row['id'], int(params['commentId']), params.get('checker', ''))
++    if 'commentId' in params and params['commentId'] is not None:
++        return (row['id'], int(params['commentId']), params.get('checker', ''))
++    return (row['id'], params.get('checker', ''), str(params.get('actionType', '')), str(params.get('createdTime', ''))[:19])
++
++
++def project_oracle(kind, expected, use_comment_id):
++    if kind != 'Processed':
++        return expected
++    if use_comment_id:
++        return [(r[0], r[1], r[2]) for r in expected]
++    return [(r[0], r[2], r[3], r[4]) for r in expected]
++
++
+ def verify_equivalence(user):
+     """Full 10k equivalence across C0, C1, C2, C3 against independent oracle: differences MUST be 0."""
+     db = f'{user}_10000'
+@@ -277,21 +391,25 @@ def verify_equivalence(user):
+             for direction in ('asc', 'desc'):
+                 sort_oracles[(kind, col, direction)] = oracle_rows(db, kind, 'ITD', ['checker'], 2, col, direction)
+ 
+-    report = {}
++    report = {'provenance': provenance_summary(), 'groups': {}}
+     for group in ('C0', 'C1', 'C2', 'C3'):
++        variant = group_variant(group)
++        is_candidate = variant['label'] == 'candidate'
+         proc = start_server(group, db, user)
+         checks = 0
++        used_comment_id = is_candidate
+         try:
+             # 1. reviewer full pagination at pageSize = 20, 37, 50 across Pending, Processing, Processed
+             with login('reviewer', warmup_nav=False) as s:
+                 for kind in ('Pending', 'Processing', 'Processed'):
+-                    expected = oracles[('reviewer', kind)]
++                    expected_raw = oracles[('reviewer', kind)]
+                     for size in (20, 37, 50):
+-                        pages = max(1, (len(expected) + size - 1) // size)
++                        pages = max(1, (len(expected_raw) + size - 1) // size)
+                         collected = []
++                        detected_cid = None
+                         for num in range(1, pages + 1):
+                             data = fetch_page(s, kind, size, num)
+-                            assert data['total'] == len(expected), (group, kind, size, num, data['total'], len(expected))
++                            assert data['total'] == len(expected_raw), (group, kind, size, num, data['total'], len(expected_raw))
+                             for r in data['rows']:
+                                 if kind == 'Pending':
+                                     assert r['appCreatedBy'] != 2
+@@ -300,22 +418,34 @@ def verify_equivalence(user):
+                                     assert r['ownerId'] == 2
+                                     collected.append((r['id'], r['ownerId'], r['owner']))
+                                 else:
+-                                    collected.append((r['id'], int(r['params']['commentId']), r['params']['checker']))
++                                    if detected_cid is None:
++                                        detected_cid = is_candidate or ('commentId' in (r.get('params') or {}))
++                                        used_comment_id = detected_cid
++                                    collected.append(extract_processed_tuple(r, is_candidate))
+                             checks += 1
++                        expected = project_oracle(kind, expected_raw, detected_cid if detected_cid is not None else is_candidate)
+                         assert collected == expected, (group, kind, size, len(collected), len(expected))
++                        if kind == 'Processed':
++                            # Confirm repeated approvals per app_id are preserved (not deduplicated by app_id).
++                            distinct_apps = len({t[0] for t in collected})
++                            assert len(collected) == 2 * distinct_apps == 2000, (group, len(collected), distinct_apps)
+ 
+-                    # Check asc/desc for submittedTime, refNo, params.bizName (first + last page!)
++                    # Check asc/desc for submittedTime, refNo, params.bizName (first page!)
+                     for col in ('submittedTime', 'refNo', 'params.bizName'):
+                         for direction in ('asc', 'desc'):
+-                            exp = sort_oracles[(kind, col, direction)]
++                            exp_raw = sort_oracles[(kind, col, direction)]
+                             first = fetch_page(s, kind, 50, 1, col, direction)
+-                            assert first['total'] == len(exp)
++                            assert first['total'] == len(exp_raw)
+                             if kind == 'Processed':
+-                                got_first = [(r['id'], int(r['params']['commentId']), r['params']['checker']) for r in first['rows']]
++                                has_cid = is_candidate or bool(first['rows'] and 'commentId' in (first['rows'][0].get('params') or {}))
++                                got_first = [extract_processed_tuple(r, is_candidate) for r in first['rows']]
++                                exp = project_oracle(kind, exp_raw, has_cid)
+                             elif kind == 'Processing':
+                                 got_first = [(r['id'], r['ownerId'], r['owner']) for r in first['rows']]
++                                exp = exp_raw
+                             else:
+                                 got_first = [(r['id'], r['appCreatedBy'], r['params']['applicant']) for r in first['rows']]
++                                exp = exp_raw
+                             assert got_first == exp[:50], (group, kind, col, direction)
+                             checks += 1
+ 
+@@ -323,12 +453,13 @@ def verify_equivalence(user):
+             for uname, uid in (('dispatcher', 46), ('outside', 44), ('emptyuser', 47)):
+                 with login(uname, warmup_nav=False) as s:
+                     for kind in ('Pending', 'Processing', 'Processed'):
+-                        expected = oracles[(uname, kind)]
+-                        pages = max(1, (len(expected) + 49) // 50)
++                        expected_raw = oracles[(uname, kind)]
++                        pages = max(1, (len(expected_raw) + 49) // 50)
+                         collected = []
++                        detected_cid = None
+                         for num in range(1, pages + 1):
+                             data = fetch_page(s, kind, 50, num)
+-                            assert data['total'] == len(expected), (group, uname, kind, data['total'], len(expected))
++                            assert data['total'] == len(expected_raw), (group, uname, kind, data['total'], len(expected_raw))
+                             for r in data['rows']:
+                                 if kind == 'Pending':
+                                     assert r['appCreatedBy'] != uid
+@@ -337,18 +468,28 @@ def verify_equivalence(user):
+                                     assert r['ownerId'] == uid
+                                     collected.append((r['id'], r['ownerId'], r['owner']))
+                                 else:
+-                                    collected.append((r['id'], int(r['params']['commentId']), r['params']['checker']))
++                                    if detected_cid is None:
++                                        detected_cid = is_candidate or ('commentId' in (r.get('params') or {}))
++                                    collected.append(extract_processed_tuple(r, is_candidate))
+                             checks += 1
++                        expected = project_oracle(kind, expected_raw, detected_cid if detected_cid is not None else is_candidate)
+                         assert collected == expected, (group, uname, kind, len(collected), len(expected))
+         finally:
+             stop_server(proc)
+-        report[group] = {
++        report['groups'][group] = {
+             'status': 'PASS',
+             'differences': 0,
+             'page_checks': checks,
++            'variant': variant['label'],
++            'git_sha': variant['git_sha'],
++            'processed_match_mode': 'exact_commentId' if used_comment_id else 'comparable_fields_without_commentId',
+             'totals': {f'{u}_{k}': len(v) for (u, k), v in oracles.items()},
+         }
+-        print(f'PASS equivalence {group}: 0 differences across {checks} page checks', flush=True)
++        print(
++            f"PASS equivalence {group} ({variant['label']} {variant['git_sha'][:8]}, "
++            f"processed={report['groups'][group]['processed_match_mode']}): 0 differences across {checks} page checks",
++            flush=True,
++        )
+     save_json(OUT_DIR / 'equivalence-10k.json', report)
+     return report
+ 
+@@ -421,7 +562,7 @@ def probe_sql(user):
+         finally:
+             stop_server(proc)
+         all_probes[group] = group_probes
+-    save_json(OUT_DIR / 'sql-probes-100k.json', all_probes)
++    save_json(OUT_DIR / 'sql-probes-100k.json', {'provenance': provenance_summary(), 'groups': all_probes})
+     return all_probes
+ 
+ 
+@@ -545,7 +686,12 @@ def run_perf(user):
+                 'total_page_errors': sum(r['page_errors'] for r in rows),
+                 'round_p95s': [r['p95_ms'] for r in rows],
+             }
+-    save_json(OUT_DIR / 'perf-aggregate-100k.json', {'orders': ROUND_ORDERS, 'aggregate': agg, 'rounds': all_summaries})
++    save_json(OUT_DIR / 'perf-aggregate-100k.json', {
++        'provenance': provenance_summary(),
++        'orders': ROUND_ORDERS,
++        'aggregate': agg,
++        'rounds': all_summaries,
++    })
+     return agg
+ 
+ 
+@@ -734,17 +880,28 @@ def run_write_regression(user):
+ 
+     # Restore all indexes cleanly on bench DB
+     install_all_indexes(db)
+-    save_json(OUT_DIR / 'write-regression-100k.json', results)
++    save_json(OUT_DIR / 'write-regression-100k.json', {'provenance': provenance_summary(), 'results': results})
+     return results
+ 
+ 
+ def main():
++    global OUT_DIR, BENCH_MODE
+     parser = argparse.ArgumentParser()
+     parser.add_argument('step', choices=['build', 'seed', 'verify', 'probe', 'perf', 'write', 'all'])
++    parser.add_argument('--mode', choices=['real', 'simulated'], default='real',
++                        help='real: C0/C1 run baseline-ref WAR+mappers, C2/C3 run candidate; simulated: single-WAR toggle')
++    parser.add_argument('--baseline-ref', default=DEFAULT_BASELINE_REF,
++                        help='Git commit/ref for real B2 baseline build (default: 9b2c0b1)')
++    parser.add_argument('--out-dir', default=str(OUT_DIR),
++                        help='Output directory for JSON/CSV artifacts (default: docs/approval/round2/c)')
+     args = parser.parse_args()
++    BENCH_MODE = args.mode
++    OUT_DIR = Path(args.out_dir)
++    if not OUT_DIR.is_absolute():
++        OUT_DIR = ROOT / OUT_DIR
+ 
+     if args.step in ('build', 'all'):
+-        build_war()
++        build_war(baseline_ref=args.baseline_ref, mode=args.mode)
+     if args.step == 'build':
+         return
+ 
+@@ -763,7 +920,7 @@ def main():
+         run_perf(user)
+     if args.step in ('write', 'all'):
+         run_write_regression(user)
+-    print('PASS bench_c', args.step, flush=True)
++    print('PASS bench_c', args.step, f'mode={BENCH_MODE}', flush=True)
+ 
+ 
+ if __name__ == '__main__':
+diff --git a/local/run.py b/local/run.py
+index 686112e..d093310 100644
+--- a/local/run.py
++++ b/local/run.py
+@@ -4,8 +4,8 @@ import os, re, secrets, shutil, socket, subprocess as sp, sys, time, urllib.requ
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ os.chdir(ROOT)
+-DATA = ROOT / '.local'
+-DATA.mkdir(exist_ok=True)
++DATA = Path(os.environ['BOCIT_DATA_DIR']).resolve() if os.environ.get('BOCIT_DATA_DIR') else (ROOT / '.local')
++DATA.mkdir(parents=True, exist_ok=True)
+ URL = 'http://127.0.0.1:8082/it/login'
+ PORT_FILE = DATA/'mysql.port'
+ DBPORT = int(PORT_FILE.read_text()) if PORT_FILE.exists() else 13306
+@@ -46,12 +46,16 @@ def database(*, benchmark=False):
+     print('Local MySQL port:', DBPORT)
+     base = Path(shutil.which('mysqld')).parent.parent
+     # MySQL 8 on Windows can truncate non-ASCII datadir names.
+-    import _winapi
+-    link = next(p for p in DATA.parents if str(p).isascii())/'.bocit-local'
+-    if not link.exists():
+-        _winapi.CreateJunction(str(DATA), str(link))
+-    if link.resolve() != DATA.resolve():
+-        raise RuntimeError('Local database junction is already used by another project')
++    if str(DATA).isascii():
++        link = DATA
++    else:
++        import _winapi, hashlib
++        suffix = '' if DATA.resolve() == (ROOT / '.local').resolve() else '-' + hashlib.sha256(str(DATA.resolve()).encode('utf-8')).hexdigest()[:8]
++        link = next(p for p in DATA.parents if str(p).isascii())/('.bocit-local' + suffix)
++        if not link.exists():
++            _winapi.CreateJunction(str(DATA), str(link))
++        if link.resolve() != DATA.resolve():
++            raise RuntimeError('Local database junction is already used by another project')
+     db = link/'mysql'
+     cmd = [str(base/'bin/mysqld.exe'),'--no-defaults','--console',
+            '--basedir='+str(base),'--datadir='+str(db),'--mysqlx=OFF',
+@@ -98,15 +102,84 @@ def ensure_task_indexes(db):
+         if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
+             sql(statement, db)
+ 
+-def ensure_query_indexes_c(db):
+-    for statement in Path('local/query_indexes_c.sql').read_text(encoding='utf8').splitlines():
++def ensure_index_statements(db, statements):
++    for statement in statements:
+         if not statement.startswith('CREATE INDEX '):
+             continue
+         _, _, index, _, table, *_ = statement.split()
+         if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
+             sql(statement, db)
+-    if sql("SHOW INDEX FROM bdap_app WHERE Key_name='ix_app_pending'", db):
+-        sql("DROP INDEX ix_app_pending ON bdap_app", db)
++
++def ensure_index_policy_table(db):
++    sql(
++        "CREATE TABLE IF NOT EXISTS bdap_index_policy ("
++        "policy_key VARCHAR(32) NOT NULL PRIMARY KEY, "
++        "mode VARCHAR(32) NOT NULL, "
++        "updated_at DATETIME NOT NULL"
++        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
++        db,
++    )
++
++def get_persisted_index_policy(db):
++    ensure_index_policy_table(db)
++    val = sql("SELECT mode FROM bdap_index_policy WHERE policy_key='task_list'", db).strip()
++    return val if val in ('c3', 'baseline') else None
++
++def set_persisted_index_policy(db, mode):
++    assert mode in ('c3', 'baseline'), f'Unsupported index policy: {mode}'
++    ensure_index_policy_table(db)
++    sql(
++        f"INSERT INTO bdap_index_policy(policy_key, mode, updated_at) VALUES ('task_list', '{mode}', NOW()) "
++        f"ON DUPLICATE KEY UPDATE mode=VALUES(mode), updated_at=VALUES(updated_at)",
++        db,
++    )
++
++def reconcile_task_indexes(db, requested_policy=None):
++    """Apply and persist the selected index policy AFTER required columns (e.g. owner_id) exist.
++
++    - Always preserves ix_comment_review and all business rows.
++    - Creates target indexes BEFORE removing superseded indexes.
++    - Persists policy in bdap_index_policy so rollbacks survive restarts without churn.
++    """
++    ensure_approval_columns(db)
++    if requested_policy is not None:
++        if requested_policy not in ('c3', 'baseline'):
++            raise ValueError(f'Invalid --index-policy value: {requested_policy} (expected c3 or baseline)')
++        mode = requested_policy
++        set_persisted_index_policy(db, mode)
++    else:
++        mode = get_persisted_index_policy(db)
++        if mode is None:
++            mode = 'c3'
++            set_persisted_index_policy(db, mode)
++
++    base_stmts = [s.strip() for s in Path('local/task_indexes.sql').read_text(encoding='utf8').splitlines() if s.strip().startswith('CREATE INDEX ')]
++    comment_stmts = [s for s in base_stmts if ' ON bdap_comment ' in s]
++    pending_legacy_stmts = [s for s in base_stmts if ' ON bdap_app ' in s]
++    c_stmts = [s.strip() for s in Path('local/query_indexes_c.sql').read_text(encoding='utf8').splitlines() if s.strip().startswith('CREATE INDEX ')]
++
++    # Always keep ix_comment_review present in both policies.
++    ensure_index_statements(db, comment_stmts)
++
++    if mode == 'c3':
++        # Install candidate indexes first, then drop superseded ix_app_pending only if present.
++        ensure_index_statements(db, c_stmts)
++        if sql("SHOW INDEX FROM bdap_app WHERE Key_name='ix_app_pending'", db):
++            sql("DROP INDEX ix_app_pending ON bdap_app", db)
++    else:
++        # Install baseline ix_app_pending first, then drop candidate indexes only if present.
++        ensure_index_statements(db, pending_legacy_stmts)
++        for idx in ('ix_app_pending_c', 'ix_app_processing_c'):
++            if sql(f"SHOW INDEX FROM bdap_app WHERE Key_name='{idx}'", db):
++                sql(f"DROP INDEX {idx} ON bdap_app", db)
++    print('Index policy:', mode)
++    return mode
++
++def parse_option(prefix):
++    for arg in sys.argv[1:]:
++        if arg.startswith(prefix):
++            return arg.split('=', 1)[1].strip().lower()
++    return None
+ 
+ def ensure_approval_columns(db):
+     for column, kind in [('task_id','VARCHAR(100)'), ('owner_id','BIGINT')]:
+@@ -180,15 +253,23 @@ def start():
+     if not jar.exists() or '--build' in sys.argv:
+         sp.run([shutil.which('mvn.cmd'),'-B','-ntp','-f','boc-core-workflow/pom.xml','clean','package'],check=True)
+     database()
+-    ensure_task_indexes('bocit_local')
+-    ensure_query_indexes_c('bocit_local')
+     mappers()
+     token = workflow(jar)
+     migrate_approvals()
++    requested_policy = parse_option('--index-policy=') or (os.environ.get('BOCIT_INDEX_POLICY') or '').strip().lower() or None
++    reconcile_task_indexes('bocit_local', requested_policy)
+     args = ['java','-Xmx512m','-Dfile.encoding=UTF-8','-Dspring.profiles.active=local']
+     for name in ['workflowPath','outputPath','attachmentPath']:
+         (DATA/name).mkdir(exist_ok=True)
+-        args.append('-Dbocit.'+name+'=.local/'+name)
++        path_val = ('.local/' + name) if DATA.resolve() == (ROOT / '.local').resolve() else str(DATA/name)
++        args.append('-Dbocit.'+name+'='+path_val)
++    if DATA.resolve() != (ROOT / '.local').resolve():
++        (DATA/'files').mkdir(exist_ok=True)
++        args.append('-Dbocit.profile=' + str(DATA/'files') + '/')
++        args.append('-Dmybatis.mapperLocations=file:' + (DATA/'mapper').as_posix() + '/**/*Mapper.xml')
++    deferred_opt = parse_option('--deferred-join=')
++    if deferred_opt in ('true', 'false'):
++        args.append('-Dbocit.query.deferred-join=' + deferred_opt)
+     if '--recovery-test' in sys.argv:
+         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=1800'])
+     elif '--short-tx-test' in sys.argv:
+diff --git a/local/verify_c_rework.py b/local/verify_c_rework.py
+new file mode 100644
+index 0000000..c8671e8
+--- /dev/null
++++ b/local/verify_c_rework.py
+@@ -0,0 +1,300 @@
++"""Batch C rework verification (C-R1 fresh DB & legacy upgrade; C-R2 persistent index rollback & switches).
++
++Uses strictly isolated temporary ASCII data directories (BOCIT_DATA_DIR) and fictional rows only.
++Never touches the daily demo database under .local/.
++"""
++import argparse
++import json
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++import tempfile
++import requests
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT_DIR = ROOT / 'docs' / 'approval' / 'round2' / 'c-rework'
++
++
++def run_cmd(cmd, env, label):
++    print(f'>>> [{label}] ' + ' '.join(cmd), flush=True)
++    p = subprocess.run(
++        cmd,
++        cwd=ROOT,
++        env=env,
++        capture_output=True,
++        text=True,
++        encoding='utf-8',
++        errors='replace',
++    )
++    out = (p.stdout or '') + (p.stderr or '')
++    for line in out.splitlines():
++        print('    ' + line, flush=True)
++    if p.returncode != 0:
++        raise RuntimeError(f'{label} failed with exit code {p.returncode}')
++    return out
++
++
++def query_sql(data_dir, query, db=None):
++    port = int((data_dir / 'mysql.port').read_text(encoding='utf-8').strip())
++    pwd = (data_dir / 'root.key').read_text(encoding='utf-8').strip()
++    cmd = ['mysql', '--no-defaults', '-h127.0.0.1', f'-P{port}', '-uroot', '--default-character-set=utf8mb4', '-BN']
++    if db:
++        cmd.append(db)
++    p = subprocess.run(cmd, input=query.encode('utf-8'), capture_output=True, env=dict(os.environ, MYSQL_PWD=pwd))
++    if p.returncode != 0:
++        raise RuntimeError(p.stderr.decode('utf-8', 'replace')[:500])
++    return p.stdout.decode('utf-8', 'replace').strip()
++
++
++def inspect_db(data_dir):
++    idx_rows = query_sql(
++        data_dir,
++        "SELECT TABLE_NAME, INDEX_NAME, IS_VISIBLE, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) "
++        "FROM information_schema.STATISTICS "
++        "WHERE TABLE_SCHEMA='bocit_local' AND TABLE_NAME IN ('bdap_app','bdap_comment') "
++        "  AND INDEX_NAME LIKE 'ix_%' "
++        "GROUP BY TABLE_NAME, INDEX_NAME, IS_VISIBLE "
++        "ORDER BY TABLE_NAME, INDEX_NAME",
++    )
++    indexes = {}
++    for line in filter(None, idx_rows.splitlines()):
++        tbl, name, vis, cols = line.split('\t')
++        indexes[f'{tbl}.{name}'] = {'visible': vis, 'columns': cols}
++    cols = query_sql(
++        data_dir,
++        "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
++        "WHERE TABLE_SCHEMA='bocit_local' AND TABLE_NAME='bdap_app' "
++        "  AND COLUMN_NAME IN ('owner_id','task_id') ORDER BY COLUMN_NAME",
++    ).splitlines()
++    policy = query_sql(
++        data_dir,
++        "SELECT mode FROM bdap_index_policy WHERE policy_key='task_list'",
++        'bocit_local',
++    )
++    app_count = int(query_sql(data_dir, "SELECT COUNT(*) FROM bdap_app", 'bocit_local'))
++    comment_count = int(query_sql(data_dir, "SELECT COUNT(*) FROM bdap_comment", 'bocit_local'))
++    return {
++        'columns': cols,
++        'policy': policy,
++        'app_count': app_count,
++        'comment_count': comment_count,
++        'indexes': indexes,
++    }
++
++
++def check_http_lists():
++    s = requests.Session()
++    s.trust_env = False
++    r = s.post('http://127.0.0.1:8082/it/login', data=dict(username='reviewer', password='BocitDemo8!', rememberMe='false'), timeout=20)
++    assert r.json()['code'] == 0, r.text[:200]
++    totals = {}
++    for kind in ('Pending', 'Processing', 'Processed'):
++        resp = s.post(
++            f'http://127.0.0.1:8082/it/bdap/bdapApp/list{kind}',
++            data=dict(pageNum=1, pageSize=20, orderByColumn='submittedTime', isAsc='desc'),
++            timeout=20,
++        )
++        resp.raise_for_status()
++        body = resp.json()
++        assert body.get('code') == 0 and isinstance(body.get('rows'), list), (kind, body)
++        totals[kind] = body['total']
++    s.close()
++    return totals
++
++
++def assert_c3_indexes(snap):
++    assert snap['columns'] == ['owner_id', 'task_id'], snap
++    assert snap['policy'] == 'c3', snap
++    idxs = snap['indexes']
++    assert 'bdap_app.ix_app_pending_c' in idxs and idxs['bdap_app.ix_app_pending_c']['visible'] == 'YES', idxs
++    assert idxs['bdap_app.ix_app_pending_c']['columns'] == 'assign_group,status,owner,assignee,submitted_time,id,app_created_by', idxs
++    assert 'bdap_app.ix_app_processing_c' in idxs and idxs['bdap_app.ix_app_processing_c']['visible'] == 'YES', idxs
++    assert idxs['bdap_app.ix_app_processing_c']['columns'] == 'owner_id,status,assign_group,submitted_time,id,assignee', idxs
++    assert 'bdap_app.ix_app_pending' not in idxs, idxs
++    assert 'bdap_comment.ix_comment_review' in idxs and idxs['bdap_comment.ix_comment_review']['visible'] == 'YES', idxs
++
++
++def assert_baseline_indexes(snap):
++    assert snap['columns'] == ['owner_id', 'task_id'], snap
++    assert snap['policy'] == 'baseline', snap
++    idxs = snap['indexes']
++    assert 'bdap_app.ix_app_pending' in idxs and idxs['bdap_app.ix_app_pending']['visible'] == 'YES', idxs
++    assert idxs['bdap_app.ix_app_pending']['columns'] == 'assign_group,assignee,owner,submitted_time,id,app_created_by', idxs
++    assert 'bdap_app.ix_app_pending_c' not in idxs, idxs
++    assert 'bdap_app.ix_app_processing_c' not in idxs, idxs
++    assert 'bdap_comment.ix_comment_review' in idxs and idxs['bdap_comment.ix_comment_review']['visible'] == 'YES', idxs
++
++
++def make_env(data_dir):
++    env = dict(os.environ)
++    env['BOCIT_DATA_DIR'] = str(data_dir)
++    env.pop('BOCIT_INDEX_POLICY', None)
++    return env
++
++
++def test_fresh_normal_and_repeat(base_tmp):
++    d1 = base_tmp / 'fresh1'
++    env = make_env(d1)
++    result = {}
++    try:
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py'], env, 'C-R1 fresh1 normal first boot')
++        s1 = inspect_db(d1)
++        assert_c3_indexes(s1)
++        s1['http_totals'] = check_http_lists()
++        result['first_boot'] = s1
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], env, 'fresh1 stop #1')
++
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py'], env, 'C-R1 fresh1 repeat restart')
++        s2 = inspect_db(d1)
++        assert_c3_indexes(s2)
++        assert s2['app_count'] == s1['app_count'] and s2['comment_count'] == s1['comment_count']
++        result['repeat_restart'] = s2
++    finally:
++        subprocess.run([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], cwd=ROOT, env=env)
++    print('PASS C-R1 fresh DB #1 (normal first boot + idempotent repeat restart)', flush=True)
++    return result
++
++
++def test_fresh_b1_and_rollback_persistence(base_tmp):
++    d2 = base_tmp / 'fresh2'
++    env = make_env(d2)
++    result = {}
++    try:
++        # 1. Fresh DB #2 first boot in --b1-test mode (exact repro of independent acceptance failure)
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--b1-test'], env, 'C-R1 fresh2 --b1-test first boot')
++        s0 = inspect_db(d2)
++        assert_c3_indexes(s0)
++        # Insert a fictional in-flight app row to verify row & in-flight preservation across rollback & restarts
++        query_sql(
++            d2,
++            "INSERT INTO bdap_app(version,biz_id,workflow_id,execution_id,ref_no,assignee_id,status,"
++            "submitted_time,submitted_dep,app_created_by,app_created_time,assignee,assign_group,task,task_id) "
++            "VALUES (1,1,'it-COMMON','crework-inflight-1','CR-INFLIGHT-001',1,'p',NOW(),101,1,NOW(),'checker','ITD','usertask2','tc-inflight-1')",
++            'bocit_local',
++        )
++        s_before = inspect_db(d2)
++        assert_c3_indexes(s_before)
++        expected_apps = s_before['app_count']
++        expected_comments = s_before['comment_count']
++        result['before_rollback'] = s_before
++
++        # 2. Execute docs/approval/round2/c/rollback-indexes.sql directly against bocit_local
++        rollback_sql = (ROOT / 'docs/approval/round2/c/rollback-indexes.sql').read_text(encoding='utf-8')
++        query_sql(d2, rollback_sql, 'bocit_local')
++        s_after_sql = inspect_db(d2)
++        assert_baseline_indexes(s_after_sql)
++        assert s_after_sql['app_count'] == expected_apps and s_after_sql['comment_count'] == expected_comments
++        result['after_rollback_sql'] = s_after_sql
++
++        # 3. Stop and perform TWO consecutive normal restarts -> rollback MUST persist!
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], env, 'fresh2 stop before restart #1')
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py'], env, 'C-R2 restart #1 after rollback')
++        s_r1 = inspect_db(d2)
++        assert_baseline_indexes(s_r1)
++        assert s_r1['app_count'] == expected_apps and s_r1['comment_count'] == expected_comments
++        s_r1['http_totals'] = check_http_lists()
++        result['after_restart_1'] = s_r1
++
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], env, 'fresh2 stop before restart #2')
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py'], env, 'C-R2 restart #2 after rollback')
++        s_r2 = inspect_db(d2)
++        assert_baseline_indexes(s_r2)
++        assert s_r2['app_count'] == expected_apps and s_r2['comment_count'] == expected_comments
++        result['after_restart_2'] = s_r2
++
++        # 4. Orthogonal SQL switch (--deferred-join=false) does NOT alter persisted baseline index policy
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], env, 'fresh2 stop before sql-off')
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--deferred-join=false'], env, 'C-R2 SQL off + baseline indexes')
++        s_sqloff = inspect_db(d2)
++        assert_baseline_indexes(s_sqloff)
++        s_sqloff['http_totals'] = check_http_lists()
++        result['sql_off_baseline'] = s_sqloff
++
++        # 5. Re-enable C3 explicitly (--index-policy=c3) and confirm persistence on next normal restart
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], env, 'fresh2 stop before re-enable c3')
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--index-policy=c3'], env, 'C-R2 re-enable --index-policy=c3')
++        s_reenable = inspect_db(d2)
++        assert_c3_indexes(s_reenable)
++        assert s_reenable['app_count'] == expected_apps and s_reenable['comment_count'] == expected_comments
++        result['after_reenable_c3'] = s_reenable
++
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], env, 'fresh2 stop before c3 persistence restart')
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py'], env, 'C-R2 normal restart after re-enable c3')
++        s_c3_persist = inspect_db(d2)
++        assert_c3_indexes(s_c3_persist)
++        assert s_c3_persist['app_count'] == expected_apps and s_c3_persist['comment_count'] == expected_comments
++        # Confirm fictional in-flight row untouched
++        inflight = query_sql(d2, "SELECT ref_no, status, task_id FROM bdap_app WHERE ref_no='CR-INFLIGHT-001'", 'bocit_local')
++        assert inflight == 'CR-INFLIGHT-001\tp\ttc-inflight-1', inflight
++        result['after_c3_persist_restart'] = s_c3_persist
++        result['inflight_preserved'] = inflight
++    finally:
++        subprocess.run([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], cwd=ROOT, env=env)
++    print('PASS C-R1 fresh DB #2 (--b1-test) + C-R2 persistent rollback across 2 restarts + re-enable c3', flush=True)
++    return result
++
++
++def test_legacy_db_upgrade(base_tmp):
++    d3 = base_tmp / 'legacy'
++    env = make_env(d3)
++    result = {}
++    try:
++        # Bootstrap ONLY pre-Phase-3 legacy schema (no owner_id, no task_id, Phase 2 ix_app_pending only)
++        prep = (
++            "import sys; sys.path.insert(0,'local'); import run as r; "
++            "r.database(); r.ensure_task_indexes('bocit_local'); "
++            "r.sql(\"INSERT INTO bdap_app(version,biz_id,workflow_id,execution_id,ref_no,assignee_id,status,"
++            "submitted_time,submitted_dep,app_created_by,app_created_time,assignee,assign_group,task) "
++            "VALUES (1,1,'local-review','legacy-exec-1','LEG-001',1,'p',NOW(),101,1,NOW(),'checker','ITD','usertask2')\", 'bocit_local')"
++        )
++        run_cmd([sys.executable, '-X', 'utf8', '-c', prep], env, 'C-R1 seed legacy DB without owner_id/task_id')
++        legacy_cols = query_sql(
++            d3,
++            "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
++            "WHERE TABLE_SCHEMA='bocit_local' AND TABLE_NAME='bdap_app' AND COLUMN_NAME IN ('owner_id','task_id')",
++        )
++        assert legacy_cols == '', f'Legacy DB must start without owner_id/task_id, got {legacy_cols!r}'
++        legacy_count = int(query_sql(d3, "SELECT COUNT(*) FROM bdap_app", 'bocit_local'))
++        result['before_upgrade'] = {'columns': [], 'app_count': legacy_count}
++
++        # Now start normally via local/run.py -> must upgrade losslessly without manual SQL
++        run_cmd([sys.executable, '-X', 'utf8', 'local/run.py'], env, 'C-R1 legacy DB lossless upgrade')
++        s_up = inspect_db(d3)
++        assert_c3_indexes(s_up)
++        assert s_up['app_count'] == legacy_count, (s_up['app_count'], legacy_count)
++        leg_row = query_sql(d3, "SELECT ref_no, status FROM bdap_app WHERE ref_no='LEG-001'", 'bocit_local')
++        assert leg_row == 'LEG-001\tp', leg_row
++        s_up['legacy_row_preserved'] = leg_row
++        result['after_upgrade'] = s_up
++    finally:
++        subprocess.run([sys.executable, '-X', 'utf8', 'local/run.py', '--stop'], cwd=ROOT, env=env)
++    print('PASS C-R1 legacy DB lossless upgrade (missing owner_id/task_id + ix_app_pending -> c3)', flush=True)
++    return result
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--out', default=str(OUT_DIR / 'c-r1-r2-verification.json'))
++    args = parser.parse_args()
++
++    # Use a short ASCII temp directory on the same drive so MySQL datadir needs no junction and leaves zero clutter.
++    base_tmp = Path(tempfile.mkdtemp(prefix='bocit_c_rework_', dir=str(ROOT.anchor)))
++    print('Isolated ASCII test root:', base_tmp, flush=True)
++    report = {}
++    try:
++        report['fresh1_normal_and_repeat'] = test_fresh_normal_and_repeat(base_tmp)
++        report['fresh2_b1test_and_rollback'] = test_fresh_b1_and_rollback_persistence(base_tmp)
++        report['legacy_upgrade'] = test_legacy_db_upgrade(base_tmp)
++    finally:
++        shutil.rmtree(base_tmp, ignore_errors=True)
++
++    out_path = Path(args.out)
++    out_path.parent.mkdir(parents=True, exist_ok=True)
++    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
++    print('PASS verify_c_rework all scenarios ->', out_path, flush=True)
++
++
++if __name__ == '__main__':
++    main()

@@ -14,7 +14,7 @@
 | `bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java` | 新增延迟关联显式计数与分页查询方法（`countAppByAssignee` / `listAppByAssigneeDeferred`、`countAppByOwner` / `listAppByOwnerDeferred`、`countProcessedApp` / `listProcessedAppDeferred`），原方法保留用于非默认排序与开关回退 |
 | `bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml` | 映射 `m.id as comment_id -> params.commentId` 便于精确核对重复审批记录；新增内层筛选+稳定排序+`LIMIT`、外层关联展示表并重排的 3 组延迟关联 SQL；保持原 `listAppByAssignee` / `listAppByOwner` / `listProcessedApp` 不变 |
 | `bocit-bdap/src/main/java/com/bocit/bdap/service/impl/BdapAppServiceImpl.java` | 引入开关 `bocit.query.deferred-join`（代码级默认 `false` 保护生产 SQL Server 方言），仅在默认 `submittedTime` 排序启用延迟关联并包装 `Page<BdapApp>` 避免 PageHelper 二次分页；越界页码按 `pagehelper.reasonable=true` 语义钳位至末页；`refNo` / `params.bizName` 等排序及开关关闭时回退原实现 |
-| `bocit-admin/src/main/resources/application-local.yml` | 在 MySQL 8 本地配置中开启 `bocit.query.deferred-join: true`（可通过命令行 `--bocit.query.deferred-join=false` 无代码发布即时关闭） |
+| `bocit-admin/src/main/resources/application-local.yml` | 在 MySQL 8 本地配置中开启 `bocit.query.deferred-join: true`（可通过启动参数 `--bocit.query.deferred-join=false` 或 `local/run.py --deferred-join=false` 在重启应用后关闭，与索引策略互相独立） |
 | `local/query_indexes_c.sql` | 独立的 C 批 MySQL 8 索引脚本：`ix_app_pending_c` 与 `ix_app_processing_c` |
 | `local/run.py` | 保留 `ensure_task_indexes()` 供历史 `local/bench.py` 使用；新增 `ensure_query_indexes_c('bocit_local')` 在常规本地启动时安装 C 批索引并移除已被替代的旧 `ix_app_pending` |
 | `bocit-bdap/src/test/java/com/bocit/bdap/service/impl/DeferredJoinQueryTest.java` | 5 个单元测试覆盖默认排序判定、越界页码钳位、空结果跳过明细查询、在办操作权限标记保留及非默认排序回退 |
@@ -182,10 +182,13 @@ python -X utf8 local/audit_notifications.py <first_id> <last_id>
 python -X utf8 local/run.py --stop
 ```
 
-### 回退步骤（零数据破坏）
+### 回退步骤（零数据破坏，SQL 开关与索引开关解耦）
 
-1. **运行期秒级关闭延迟关联（回退至 C1/原 SQL）**：启动参数覆盖 `--bocit.query.deferred-join=false`（或将 `application-local.yml` 中 `bocit.query.deferred-join` 改为 `false`）。
-2. **仅撤销本批新增索引（回退至 C2 或 C0，不触碰业务数据与 `ix_comment_review`）**：对目标 MySQL 库执行 `docs/approval/round2/c/rollback-indexes.sql`（幂等删除 `ix_app_pending_c`、`ix_app_processing_c` 并重建 `ix_app_pending`）。
+1. **仅关闭延迟关联 SQL（需重启应用生效；不影响索引策略）**：
+   - 停服后使用 `python -X utf8 local/run.py --deferred-join=false` 启动（或向 JVM 传递 `--bocit.query.deferred-join=false` / 将 `application-local.yml` 中 `bocit.query.deferred-join` 改为 `false` 后重启应用）。
+2. **仅撤销本批新增索引并跨重启保持（不触碰业务数据与 `ix_comment_review`，不影响 SQL 开关）**：
+   - 方式 A：对目标 MySQL 库执行 `docs/approval/round2/c/rollback-indexes.sql`（先建 `ix_app_pending`，再幂等删除 `ix_app_pending_c`、`ix_app_processing_c`，并在 `bdap_index_policy` 持久化 `mode='baseline'`，后续普通 `local/run.py` 连续重启仍保持回滚状态）。
+   - 方式 B：停服后直接以 `python -X utf8 local/run.py --index-policy=baseline` 启动（自动持久化 `baseline`）；如需重新启用 C 批索引，使用 `python -X utf8 local/run.py --index-policy=c3`。
 3. **代码整批回退**：`git revert <C_COMMIT_SHA>` 或检出基线 `9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa`。
 
 ---

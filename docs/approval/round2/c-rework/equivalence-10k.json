@@ -1,0 +1,127 @@
+{
+  "provenance": {
+    "comparison_mode": "real",
+    "baseline_ref": "9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+    "built_at": "2026-12-24T20:48:37+0800",
+    "groups": {
+      "C0": {
+        "variant": "baseline",
+        "git_sha": "9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+        "source": "git-archive:9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+        "war_sha256": "15e082a10bb7f0c2f4d8a1bfa93e51d3b3574d340f321193039bffb772551345",
+        "mapper_dir": ".local\\bench_c\\baseline\\mapper"
+      },
+      "C1": {
+        "variant": "baseline",
+        "git_sha": "9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+        "source": "git-archive:9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+        "war_sha256": "15e082a10bb7f0c2f4d8a1bfa93e51d3b3574d340f321193039bffb772551345",
+        "mapper_dir": ".local\\bench_c\\baseline\\mapper"
+      },
+      "C2": {
+        "variant": "candidate",
+        "git_sha": "d815ae2f649665efe0fd7dbe2ea902f981c8e2ef",
+        "source": "working-tree",
+        "war_sha256": "d9db14eece2701e73d1a0be47c802aa1c5187e609b8617a90a4579b6d18b73bd",
+        "mapper_dir": ".local\\bench_c\\candidate\\mapper"
+      },
+      "C3": {
+        "variant": "candidate",
+        "git_sha": "d815ae2f649665efe0fd7dbe2ea902f981c8e2ef",
+        "source": "working-tree",
+        "war_sha256": "d9db14eece2701e73d1a0be47c802aa1c5187e609b8617a90a4579b6d18b73bd",
+        "mapper_dir": ".local\\bench_c\\candidate\\mapper"
+      }
+    }
+  },
+  "groups": {
+    "C0": {
+      "status": "PASS",
+      "differences": 0,
+      "page_checks": 454,
+      "variant": "baseline",
+      "git_sha": "9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+      "processed_match_mode": "comparable_fields_without_commentId",
+      "totals": {
+        "reviewer_Pending": 800,
+        "reviewer_Processing": 500,
+        "reviewer_Processed": 2000,
+        "dispatcher_Pending": 1250,
+        "dispatcher_Processing": 250,
+        "dispatcher_Processed": 2000,
+        "outside_Pending": 1000,
+        "outside_Processing": 0,
+        "outside_Processed": 1000,
+        "emptyuser_Pending": 0,
+        "emptyuser_Processing": 0,
+        "emptyuser_Processed": 0
+      }
+    },
+    "C1": {
+      "status": "PASS",
+      "differences": 0,
+      "page_checks": 454,
+      "variant": "baseline",
+      "git_sha": "9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+      "processed_match_mode": "comparable_fields_without_commentId",
+      "totals": {
+        "reviewer_Pending": 800,
+        "reviewer_Processing": 500,
+        "reviewer_Processed": 2000,
+        "dispatcher_Pending": 1250,
+        "dispatcher_Processing": 250,
+        "dispatcher_Processed": 2000,
+        "outside_Pending": 1000,
+        "outside_Processing": 0,
+        "outside_Processed": 1000,
+        "emptyuser_Pending": 0,
+        "emptyuser_Processing": 0,
+        "emptyuser_Processed": 0
+      }
+    },
+    "C2": {
+      "status": "PASS",
+      "differences": 0,
+      "page_checks": 454,
+      "variant": "candidate",
+      "git_sha": "d815ae2f649665efe0fd7dbe2ea902f981c8e2ef",
+      "processed_match_mode": "exact_commentId",
+      "totals": {
+        "reviewer_Pending": 800,
+        "reviewer_Processing": 500,
+        "reviewer_Processed": 2000,
+        "dispatcher_Pending": 1250,
+        "dispatcher_Processing": 250,
+        "dispatcher_Processed": 2000,
+        "outside_Pending": 1000,
+        "outside_Processing": 0,
+        "outside_Processed": 1000,
+        "emptyuser_Pending": 0,
+        "emptyuser_Processing": 0,
+        "emptyuser_Processed": 0
+      }
+    },
+    "C3": {
+      "status": "PASS",
+      "differences": 0,
+      "page_checks": 454,
+      "variant": "candidate",
+      "git_sha": "d815ae2f649665efe0fd7dbe2ea902f981c8e2ef",
+      "processed_match_mode": "exact_commentId",
+      "totals": {
+        "reviewer_Pending": 800,
+        "reviewer_Processing": 500,
+        "reviewer_Processed": 2000,
+        "dispatcher_Pending": 1250,
+        "dispatcher_Processing": 250,
+        "dispatcher_Processed": 2000,
+        "outside_Pending": 1000,
+        "outside_Processing": 0,
+        "outside_Processed": 1000,
+        "emptyuser_Pending": 0,
+        "emptyuser_Processing": 0,
+        "emptyuser_Processed": 0
+      }
+    }
+  }
+}

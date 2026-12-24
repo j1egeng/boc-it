@@ -1,0 +1,1871 @@
+{
+  "provenance": {
+    "comparison_mode": "real",
+    "baseline_ref": "9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+    "built_at": "2026-12-24T20:48:37+0800",
+    "groups": {
+      "C0": {
+        "variant": "baseline",
+        "git_sha": "9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+        "source": "git-archive:9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+        "war_sha256": "15e082a10bb7f0c2f4d8a1bfa93e51d3b3574d340f321193039bffb772551345",
+        "mapper_dir": ".local\\bench_c\\baseline\\mapper"
+      },
+      "C1": {
+        "variant": "baseline",
+        "git_sha": "9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+        "source": "git-archive:9b2c0b1df878dd64a50fb71dbb60c4f5716c74fa",
+        "war_sha256": "15e082a10bb7f0c2f4d8a1bfa93e51d3b3574d340f321193039bffb772551345",
+        "mapper_dir": ".local\\bench_c\\baseline\\mapper"
+      },
+      "C2": {
+        "variant": "candidate",
+        "git_sha": "d815ae2f649665efe0fd7dbe2ea902f981c8e2ef",
+        "source": "working-tree",
+        "war_sha256": "d9db14eece2701e73d1a0be47c802aa1c5187e609b8617a90a4579b6d18b73bd",
+        "mapper_dir": ".local\\bench_c\\candidate\\mapper"
+      },
+      "C3": {
+        "variant": "candidate",
+        "git_sha": "d815ae2f649665efe0fd7dbe2ea902f981c8e2ef",
+        "source": "working-tree",
+        "war_sha256": "d9db14eece2701e73d1a0be47c802aa1c5187e609b8617a90a4579b6d18b73bd",
+        "mapper_dir": ".local\\bench_c\\candidate\\mapper"
+      }
+    }
+  },
+  "groups": {
+    "C0": [
+      {
+        "group": "C0",
+        "user": "reviewer",
+        "kind": "Pending",
+        "pageSize": 20,
+        "total": 8000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 48023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 8000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t1209\tconst,const,const\t18962\t9.00\tUsing index condition; Using where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 40023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner IS NULL AND a.status = 'p' AND a.app_created_by <> 2 AND a.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t1209\tconst,const,const\t18962\t9.00\tUsing index condition; Using where; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "reviewer",
+        "kind": "Pending",
+        "pageSize": 50,
+        "total": 8000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 48053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 8000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t1209\tconst,const,const\t18962\t9.00\tUsing index condition; Using where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 40053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner IS NULL AND a.status = 'p' AND a.app_created_by <> 2 AND a.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t1209\tconst,const,const\t18962\t9.00\tUsing index condition; Using where; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "reviewer",
+        "kind": "Processing",
+        "pageSize": 20,
+        "total": 5000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 85023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 45000,
+            "sql": "SELECT count(0) FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 2 AND a.status = 'p' AND a.assignee IN ('checker')",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t806\tconst,const\t45500\t3.33\tUsing where",
+              "1\tSIMPLE\tb\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.a.biz_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 40023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 2 AND a.status = 'p' AND a.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t806\tconst,const\t45500\t3.33\tUsing where; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "reviewer",
+        "kind": "Processing",
+        "pageSize": 50,
+        "total": 5000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 85053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 45000,
+            "sql": "SELECT count(0) FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 2 AND a.status = 'p' AND a.assignee IN ('checker')",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t806\tconst,const\t45500\t3.33\tUsing where",
+              "1\tSIMPLE\tb\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.a.biz_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 40053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 2 AND a.status = 'p' AND a.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t806\tconst,const\t45500\t3.33\tUsing where; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "reviewer",
+        "kind": "Processed",
+        "pageSize": 20,
+        "total": 20000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 180023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 140023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, m.created_time AS comment_created_time, reviewer.user_name AS checker, m.action_type AS action_type, m.assign_group AS checker_dept, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id INNER JOIN bdap_comment m ON a.id = m.app_id LEFT JOIN sys_user reviewer ON reviewer.user_id = m.created_by WHERE m.assign_group = 'ITD' AND m.action_event = 'check' AND m.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC, m.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "reviewer",
+        "kind": "Processed",
+        "pageSize": 50,
+        "total": 20000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 180053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 140053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, m.created_time AS comment_created_time, reviewer.user_name AS checker, m.action_type AS action_type, m.assign_group AS checker_dept, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id INNER JOIN bdap_comment m ON a.id = m.app_id LEFT JOIN sys_user reviewer ON reviewer.user_id = m.created_by WHERE m.assign_group = 'ITD' AND m.action_event = 'check' AND m.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC, m.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "dispatcher",
+        "kind": "Pending",
+        "pageSize": 20,
+        "total": 12500,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 250023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 100000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.82\tUsing where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 150023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner IS NULL AND a.status = 'p' AND a.app_created_by <> 46 AND a.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.82\tUsing where; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "dispatcher",
+        "kind": "Pending",
+        "pageSize": 50,
+        "total": 12500,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 250053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 100000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.82\tUsing where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 150053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner IS NULL AND a.status = 'p' AND a.app_created_by <> 46 AND a.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.82\tUsing where; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "dispatcher",
+        "kind": "Processing",
+        "pageSize": 20,
+        "total": 2500,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 222523,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 112500,
+            "sql": "SELECT count(0) FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 46 AND a.status = 'p' AND a.assignee IN ('developer', 'checker')",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.18\tUsing where",
+              "1\tSIMPLE\tb\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.a.biz_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 110023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 46 AND a.status = 'p' AND a.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.18\tUsing where; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "dispatcher",
+        "kind": "Processing",
+        "pageSize": 50,
+        "total": 2500,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 222553,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 112500,
+            "sql": "SELECT count(0) FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 46 AND a.status = 'p' AND a.assignee IN ('developer', 'checker')",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.18\tUsing where",
+              "1\tSIMPLE\tb\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.a.biz_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 110053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 46 AND a.status = 'p' AND a.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.18\tUsing where; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "dispatcher",
+        "kind": "Processed",
+        "pageSize": 20,
+        "total": 20000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 180023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 140023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, m.created_time AS comment_created_time, reviewer.user_name AS checker, m.action_type AS action_type, m.assign_group AS checker_dept, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id INNER JOIN bdap_comment m ON a.id = m.app_id LEFT JOIN sys_user reviewer ON reviewer.user_id = m.created_by WHERE m.assign_group = 'ITD' AND m.action_event = 'check' AND m.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC, m.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C0",
+        "user": "dispatcher",
+        "kind": "Processed",
+        "pageSize": 50,
+        "total": 20000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 180053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 140053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, m.created_time AS comment_created_time, reviewer.user_name AS checker, m.action_type AS action_type, m.assign_group AS checker_dept, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id INNER JOIN bdap_comment m ON a.id = m.app_id LEFT JOIN sys_user reviewer ON reviewer.user_id = m.created_by WHERE m.assign_group = 'ITD' AND m.action_event = 'check' AND m.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC, m.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      }
+    ],
+    "C1": [
+      {
+        "group": "C1",
+        "user": "reviewer",
+        "kind": "Pending",
+        "pageSize": 20,
+        "total": 8000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 50023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 10000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c\tix_app_pending_c\t1244\tconst,const,const,const\t16818\t90.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 40023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner IS NULL AND a.status = 'p' AND a.app_created_by <> 2 AND a.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c\tix_app_pending_c\t1244\tconst,const,const,const\t16818\t90.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "reviewer",
+        "kind": "Pending",
+        "pageSize": 50,
+        "total": 8000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 50053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 10000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c\tix_app_pending_c\t1244\tconst,const,const,const\t16818\t90.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 40053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner IS NULL AND a.status = 'p' AND a.app_created_by <> 2 AND a.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c\tix_app_pending_c\t1244\tconst,const,const,const\t16818\t90.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "reviewer",
+        "kind": "Processing",
+        "pageSize": 20,
+        "total": 5000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 55023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 30000,
+            "sql": "SELECT count(0) FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 2 AND a.status = 'p' AND a.assignee IN ('checker')",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t9092\t10.00\tUsing index condition",
+              "1\tSIMPLE\tb\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.a.biz_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 25023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 2 AND a.status = 'p' AND a.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t9092\t10.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "reviewer",
+        "kind": "Processing",
+        "pageSize": 50,
+        "total": 5000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 55053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 30000,
+            "sql": "SELECT count(0) FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 2 AND a.status = 'p' AND a.assignee IN ('checker')",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t9092\t10.00\tUsing index condition",
+              "1\tSIMPLE\tb\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.a.biz_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 25053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 2 AND a.status = 'p' AND a.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t9092\t10.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "reviewer",
+        "kind": "Processed",
+        "pageSize": 20,
+        "total": 20000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 180023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 140023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, m.created_time AS comment_created_time, reviewer.user_name AS checker, m.action_type AS action_type, m.assign_group AS checker_dept, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id INNER JOIN bdap_comment m ON a.id = m.app_id LEFT JOIN sys_user reviewer ON reviewer.user_id = m.created_by WHERE m.assign_group = 'ITD' AND m.action_event = 'check' AND m.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC, m.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "reviewer",
+        "kind": "Processed",
+        "pageSize": 50,
+        "total": 20000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 180053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 140053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, m.created_time AS comment_created_time, reviewer.user_name AS checker, m.action_type AS action_type, m.assign_group AS checker_dept, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id INNER JOIN bdap_comment m ON a.id = m.app_id LEFT JOIN sys_user reviewer ON reviewer.user_id = m.created_by WHERE m.assign_group = 'ITD' AND m.action_event = 'check' AND m.assignee IN ('checker') order by a.submitted_time DESC, a.id DESC, m.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "dispatcher",
+        "kind": "Pending",
+        "pageSize": 20,
+        "total": 12500,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 75023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 12500,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\trange\tix_app_pending_c\tix_app_pending_c\t1244\tNULL\t19318\t90.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 62523,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner IS NULL AND a.status = 'p' AND a.app_created_by <> 46 AND a.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\trange\tix_app_pending_c\tix_app_pending_c\t1244\tNULL\t19318\t90.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "dispatcher",
+        "kind": "Pending",
+        "pageSize": 50,
+        "total": 12500,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 75053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 12500,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\trange\tix_app_pending_c\tix_app_pending_c\t1244\tNULL\t19318\t90.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 62553,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner IS NULL AND a.status = 'p' AND a.app_created_by <> 46 AND a.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\trange\tix_app_pending_c\tix_app_pending_c\t1244\tNULL\t19318\t90.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "dispatcher",
+        "kind": "Processing",
+        "pageSize": 20,
+        "total": 2500,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 27523,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 15000,
+            "sql": "SELECT count(0) FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 46 AND a.status = 'p' AND a.assignee IN ('developer', 'checker')",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t2500\t20.00\tUsing index condition",
+              "1\tSIMPLE\tb\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.a.biz_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 12523,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 46 AND a.status = 'p' AND a.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t2500\t20.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "dispatcher",
+        "kind": "Processing",
+        "pageSize": 50,
+        "total": 2500,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 27553,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 15000,
+            "sql": "SELECT count(0) FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 46 AND a.status = 'p' AND a.assignee IN ('developer', 'checker')",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t2500\t20.00\tUsing index condition",
+              "1\tSIMPLE\tb\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.a.biz_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tUsing index",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 12553,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id WHERE a.assign_group = 'ITD' AND a.owner_id = 46 AND a.status = 'p' AND a.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t2500\t20.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "dispatcher",
+        "kind": "Processed",
+        "pageSize": 20,
+        "total": 20000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 180023,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 140023,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, m.created_time AS comment_created_time, reviewer.user_name AS checker, m.action_type AS action_type, m.assign_group AS checker_dept, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id INNER JOIN bdap_comment m ON a.id = m.app_id LEFT JOIN sys_user reviewer ON reviewer.user_id = m.created_by WHERE m.assign_group = 'ITD' AND m.action_event = 'check' AND m.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC, m.id DESC LIMIT 20",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C1",
+        "user": "dispatcher",
+        "kind": "Processed",
+        "pageSize": 50,
+        "total": 20000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 180053,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 140053,
+            "sql": "SELECT a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name AS biz_name, b.form_id, b.wf_model_id, m.created_time AS comment_created_time, reviewer.user_name AS checker, m.action_type AS action_type, m.assign_group AS checker_dept, u.user_name AS applicant, u.dept_id AS user_dept_id, d.dept_name, f.dept_name AS assignee_dept FROM bdap_app a LEFT JOIN bdap_business b ON a.biz_id = b.id LEFT JOIN sys_user u ON u.user_id = a.app_created_by LEFT JOIN sys_user s ON s.user_id = a.assignee_id LEFT JOIN sys_dept d ON d.dept_id = u.dept_id LEFT JOIN sys_dept f ON f.dept_id = s.dept_id INNER JOIN bdap_comment m ON a.id = m.app_id LEFT JOIN sys_user reviewer ON reviewer.user_id = m.created_by WHERE m.assign_group = 'ITD' AND m.action_event = 'check' AND m.assignee IN ('developer', 'checker') order by a.submitted_time DESC, a.id DESC, m.id DESC LIMIT 50",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing index condition; Using temporary; Using filesort",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tSIMPLE\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tSIMPLE\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tSIMPLE\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      }
+    ],
+    "C2": [
+      {
+        "group": "C2",
+        "user": "reviewer",
+        "kind": "Pending",
+        "pageSize": 20,
+        "total": 8000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 8143,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 8000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t1209\tconst,const,const\t18962\t9.00\tUsing index condition; Using where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 143,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 20 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending\tix_app_pending\t1209\tconst,const,const\t18962\t9.00\tUsing where; Backward index scan"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "reviewer",
+        "kind": "Pending",
+        "pageSize": 50,
+        "total": 8000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 8353,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 8000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t1209\tconst,const,const\t18962\t9.00\tUsing index condition; Using where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 353,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 50 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending\tix_app_pending\t1209\tconst,const,const\t18962\t9.00\tUsing where; Backward index scan"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "reviewer",
+        "kind": "Processing",
+        "pageSize": 20,
+        "total": 5000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 20143,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 20000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner_id=2 and a.status='p' and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t806\tconst,const\t45500\t3.33\tUsing where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 143,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner_id=2 and a.status='p' and a.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 20 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending\tix_app_pending\t806\tconst,const\t45500\t3.33\tUsing where; Using filesort"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "reviewer",
+        "kind": "Processing",
+        "pageSize": 50,
+        "total": 5000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 20353,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 20000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner_id=2 and a.status='p' and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending\tix_app_pending\t806\tconst,const\t45500\t3.33\tUsing where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 353,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner_id=2 and a.status='p' and a.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 50 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending\tix_app_pending\t806\tconst,const\t45500\t3.33\tUsing where; Using filesort"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "reviewer",
+        "kind": "Processed",
+        "pageSize": 20,
+        "total": 20000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 40183,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 183,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select m.id as comment_id, a.id as app_id, a.submitted_time from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC, m.id DESC limit 0, 20 ) page_rows inner join bdap_comment m on m.id = page_rows.comment_id inner join bdap_app a on a.id = page_rows.app_id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id left join sys_user reviewer on reviewer.user_id = m.created_by order by a.submitted_time DESC, a.id DESC, m.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.app_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tm\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.comment_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "2\tDERIVED\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index; Using temporary; Using filesort",
+              "2\tDERIVED\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "reviewer",
+        "kind": "Processed",
+        "pageSize": 50,
+        "total": 20000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 40453,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 453,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select m.id as comment_id, a.id as app_id, a.submitted_time from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC, m.id DESC limit 0, 50 ) page_rows inner join bdap_comment m on m.id = page_rows.comment_id inner join bdap_app a on a.id = page_rows.app_id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id left join sys_user reviewer on reviewer.user_id = m.created_by order by a.submitted_time DESC, a.id DESC, m.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.app_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tm\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.comment_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "2\tDERIVED\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index; Using temporary; Using filesort",
+              "2\tDERIVED\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "dispatcher",
+        "kind": "Pending",
+        "pageSize": 20,
+        "total": 12500,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 100143,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 100000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.82\tUsing where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 143,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 20 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.82\tUsing where; Using filesort"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "dispatcher",
+        "kind": "Pending",
+        "pageSize": 50,
+        "total": 12500,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 100353,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 100000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.82\tUsing where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 353,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 50 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.82\tUsing where; Using filesort"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "dispatcher",
+        "kind": "Processing",
+        "pageSize": 20,
+        "total": 2500,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 100143,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 100000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner_id=46 and a.status='p' and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.18\tUsing where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 143,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner_id=46 and a.status='p' and a.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 20 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.18\tUsing where; Using filesort"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "dispatcher",
+        "kind": "Processing",
+        "pageSize": 50,
+        "total": 2500,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 100353,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 100000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner_id=46 and a.status='p' and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.18\tUsing where"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 353,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner_id=46 and a.status='p' and a.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 50 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tALL\tix_app_pending\tNULL\tNULL\tNULL\t99240\t2.18\tUsing where; Using filesort"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "dispatcher",
+        "kind": "Processed",
+        "pageSize": 20,
+        "total": 20000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 40183,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 183,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select m.id as comment_id, a.id as app_id, a.submitted_time from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC, m.id DESC limit 0, 20 ) page_rows inner join bdap_comment m on m.id = page_rows.comment_id inner join bdap_app a on a.id = page_rows.app_id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id left join sys_user reviewer on reviewer.user_id = m.created_by order by a.submitted_time DESC, a.id DESC, m.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.app_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tm\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.comment_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "2\tDERIVED\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index; Using temporary; Using filesort",
+              "2\tDERIVED\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C2",
+        "user": "dispatcher",
+        "kind": "Processed",
+        "pageSize": 50,
+        "total": 20000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 40453,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 453,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select m.id as comment_id, a.id as app_id, a.submitted_time from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC, m.id DESC limit 0, 50 ) page_rows inner join bdap_comment m on m.id = page_rows.comment_id inner join bdap_app a on a.id = page_rows.app_id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id left join sys_user reviewer on reviewer.user_id = m.created_by order by a.submitted_time DESC, a.id DESC, m.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.app_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tm\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.comment_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "2\tDERIVED\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index; Using temporary; Using filesort",
+              "2\tDERIVED\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      }
+    ],
+    "C3": [
+      {
+        "group": "C3",
+        "user": "reviewer",
+        "kind": "Pending",
+        "pageSize": 20,
+        "total": 8000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 10143,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 10000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c\tix_app_pending_c\t1244\tconst,const,const,const\t16818\t90.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 143,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 20 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending_c\tix_app_pending_c\t1244\tconst,const,const,const\t16818\t90.00\tUsing where; Backward index scan; Using index"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "reviewer",
+        "kind": "Pending",
+        "pageSize": 50,
+        "total": 8000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 10353,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 10000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c\tix_app_pending_c\t1244\tconst,const,const,const\t16818\t90.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 353,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 2 and a.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 50 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending_c\tix_app_pending_c\t1244\tconst,const,const,const\t16818\t90.00\tUsing where; Backward index scan; Using index"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "reviewer",
+        "kind": "Processing",
+        "pageSize": 20,
+        "total": 5000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 5143,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 5000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner_id=2 and a.status='p' and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t9092\t10.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 143,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner_id=2 and a.status='p' and a.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 20 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t9092\t10.00\tUsing where; Backward index scan; Using index"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "reviewer",
+        "kind": "Processing",
+        "pageSize": 50,
+        "total": 5000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 5353,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 5000,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner_id=2 and a.status='p' and a.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t9092\t10.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 353,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner_id=2 and a.status='p' and a.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 50 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t9092\t10.00\tUsing where; Backward index scan; Using index"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "reviewer",
+        "kind": "Processed",
+        "pageSize": 20,
+        "total": 20000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 40183,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 183,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select m.id as comment_id, a.id as app_id, a.submitted_time from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC, m.id DESC limit 0, 20 ) page_rows inner join bdap_comment m on m.id = page_rows.comment_id inner join bdap_app a on a.id = page_rows.app_id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id left join sys_user reviewer on reviewer.user_id = m.created_by order by a.submitted_time DESC, a.id DESC, m.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.app_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tm\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.comment_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "2\tDERIVED\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index; Using temporary; Using filesort",
+              "2\tDERIVED\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "reviewer",
+        "kind": "Processed",
+        "pageSize": 50,
+        "total": 20000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 40453,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 453,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select m.id as comment_id, a.id as app_id, a.submitted_time from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'checker' ) order by a.submitted_time DESC, a.id DESC, m.id DESC limit 0, 50 ) page_rows inner join bdap_comment m on m.id = page_rows.comment_id inner join bdap_app a on a.id = page_rows.app_id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id left join sys_user reviewer on reviewer.user_id = m.created_by order by a.submitted_time DESC, a.id DESC, m.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.app_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tm\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.comment_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "2\tDERIVED\tm\tNULL\tref\tix_comment_review\tix_comment_review\t1009\tconst,const,const\t41792\t100.00\tUsing where; Using index; Using temporary; Using filesort",
+              "2\tDERIVED\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "dispatcher",
+        "kind": "Pending",
+        "pageSize": 20,
+        "total": 12500,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 12643,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 12500,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\trange\tix_app_pending_c\tix_app_pending_c\t1244\tNULL\t19318\t90.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 143,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 20 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\trange\tix_app_pending_c\tix_app_pending_c\t1244\tNULL\t19318\t90.00\tUsing where; Using index; Using filesort"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "dispatcher",
+        "kind": "Pending",
+        "pageSize": 50,
+        "total": 12500,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 12853,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 12500,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\trange\tix_app_pending_c\tix_app_pending_c\t1244\tNULL\t19318\t90.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 353,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner is null and a.status='p' and a.app_created_by <> 46 and a.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 50 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\trange\tix_app_pending_c\tix_app_pending_c\t1244\tNULL\t19318\t90.00\tUsing where; Using index; Using filesort"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "dispatcher",
+        "kind": "Processing",
+        "pageSize": 20,
+        "total": 2500,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 2643,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 2500,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner_id=46 and a.status='p' and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t2500\t20.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 143,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner_id=46 and a.status='p' and a.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 20 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t2500\t20.00\tUsing where; Backward index scan; Using index"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "dispatcher",
+        "kind": "Processing",
+        "pageSize": 50,
+        "total": 2500,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 2853,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 2500,
+            "sql": "select count(*) from bdap_app a where a.assign_group='ITD' and a.owner_id=46 and a.status='p' and a.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t2500\t20.00\tUsing where; Using index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 353,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select a.id, a.submitted_time from bdap_app a where a.assign_group='ITD' and a.owner_id=46 and a.status='p' and a.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC limit 0, 50 ) page_rows inner join bdap_app a on a.id = page_rows.id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id order by a.submitted_time DESC, a.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "2\tDERIVED\ta\tNULL\tref\tix_app_pending_c,ix_app_processing_c\tix_app_processing_c\t447\tconst,const,const\t2500\t20.00\tUsing where; Backward index scan; Using index"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "dispatcher",
+        "kind": "Processed",
+        "pageSize": 20,
+        "total": 20000,
+        "returned": 20,
+        "total_calls": 2,
+        "total_examined": 40183,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 183,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select m.id as comment_id, a.id as app_id, a.submitted_time from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC, m.id DESC limit 0, 20 ) page_rows inner join bdap_comment m on m.id = page_rows.comment_id inner join bdap_app a on a.id = page_rows.app_id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id left join sys_user reviewer on reviewer.user_id = m.created_by order by a.submitted_time DESC, a.id DESC, m.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t20\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.app_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tm\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.comment_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "2\tDERIVED\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index; Using temporary; Using filesort",
+              "2\tDERIVED\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "C3",
+        "user": "dispatcher",
+        "kind": "Processed",
+        "pageSize": 50,
+        "total": 20000,
+        "returned": 50,
+        "total_calls": 2,
+        "total_examined": 40453,
+        "queries": [
+          {
+            "role": "count",
+            "calls": 1,
+            "examined": 40000,
+            "sql": "select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' )",
+            "plan": [
+              "1\tSIMPLE\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index",
+              "1\tSIMPLE\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tUsing index"
+            ]
+          },
+          {
+            "role": "detail",
+            "calls": 1,
+            "examined": 453,
+            "sql": "select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status, a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task, a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with, b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept, u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept from ( select m.id as comment_id, a.id as app_id, a.submitted_time from bdap_comment m inner join bdap_app a on a.id=m.app_id where m.assign_group='ITD' and m.action_event='check' and m.assignee in ( 'developer' , 'checker' ) order by a.submitted_time DESC, a.id DESC, m.id DESC limit 0, 50 ) page_rows inner join bdap_comment m on m.id = page_rows.comment_id inner join bdap_app a on a.id = page_rows.app_id left join bdap_business b on a.biz_id = b.id left join sys_user u on u.user_id = a.app_created_by left join sys_user s on s.user_id = a.assignee_id left join sys_dept d on d.dept_id = u.dept_id left join sys_dept f on f.dept_id = s.dept_id left join sys_user reviewer on reviewer.user_id = m.created_by order by a.submitted_time DESC, a.id DESC, m.id DESC",
+            "plan": [
+              "1\tPRIMARY\t<derived2>\tNULL\tALL\tNULL\tNULL\tNULL\tNULL\t50\t100.00\tUsing temporary; Using filesort",
+              "1\tPRIMARY\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.app_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tm\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tpage_rows.comment_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tb\tNULL\tALL\tPRIMARY\tNULL\tNULL\tNULL\t3\t100.00\tUsing where; Using join buffer (hash join)",
+              "1\tPRIMARY\tu\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.app_created_by\t1\t100.00\tNULL",
+              "1\tPRIMARY\ts\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.a.assignee_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\td\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.u.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\tf\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.s.dept_id\t1\t100.00\tNULL",
+              "1\tPRIMARY\treviewer\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbenchc_2cc5dd3a0f_100000.m.created_by\t1\t100.00\tNULL",
+              "2\tDERIVED\tm\tNULL\trange\tix_comment_review\tix_comment_review\t1009\tNULL\t41793\t100.00\tUsing where; Using index; Using temporary; Using filesort",
+              "2\tDERIVED\ta\tNULL\teq_ref\tPRIMARY\tPRIMARY\t4\tbenchc_2cc5dd3a0f_100000.m.app_id\t1\t100.00\tNULL"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
