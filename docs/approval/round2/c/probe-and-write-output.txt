@@ -1,0 +1,31 @@
+=== bench_c.py probe ===
+Using existing Batch C schemas: {
+  "user": "benchc_2cc5dd3a0f"
+}
+Local MySQL port: 44422
+Probe C0 reviewer Pending p50: calls=2, examined=48053, count=8000, detail=40053
+Probe C0 reviewer Processing p50: calls=2, examined=85053, count=45000, detail=40053
+Probe C0 reviewer Processed p50: calls=2, examined=180053, count=40000, detail=140053
+Probe C1 reviewer Pending p50: calls=2, examined=50053, count=10000, detail=40053
+Probe C1 reviewer Processing p50: calls=2, examined=55053, count=30000, detail=25053
+Probe C1 reviewer Processed p50: calls=2, examined=180053, count=40000, detail=140053
+Probe C2 reviewer Pending p50: calls=2, examined=8353, count=8000, detail=353
+Probe C2 reviewer Processing p50: calls=2, examined=20353, count=20000, detail=353
+Probe C2 reviewer Processed p50: calls=2, examined=40453, count=40000, detail=453
+Probe C3 reviewer Pending p50: calls=2, examined=10353, count=10000, detail=353
+Probe C3 reviewer Processing p50: calls=2, examined=5353, count=5000, detail=353
+Probe C3 reviewer Processed p50: calls=2, examined=40453, count=40000, detail=453
+PASS bench_c probe
+=== bench_c.py write ===
+Using existing Batch C schemas: {
+  "user": "benchc_2cc5dd3a0f"
+}
+Local MySQL port: 44422
+Write existing_indexes round 1: P50=4.651ms P95=5.592ms ops/s=800.97 lockWaits=0
+Write candidate_indexes round 1: P50=4.713ms P95=7.048ms ops/s=757.4 lockWaits=0
+Write candidate_indexes round 2: P50=4.736ms P95=9.059ms ops/s=681.19 lockWaits=0
+Write existing_indexes round 2: P50=4.705ms P95=7.404ms ops/s=784.9 lockWaits=0
+Write existing_indexes round 3: P50=4.735ms P95=9.033ms ops/s=735.69 lockWaits=0
+Write candidate_indexes round 3: P50=4.934ms P95=7.999ms ops/s=707.7 lockWaits=0
+PASS bench_c write
+BOC IT local demo stopped.

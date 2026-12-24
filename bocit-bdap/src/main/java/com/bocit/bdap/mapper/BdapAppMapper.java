@@ -94,10 +94,39 @@ public interface BdapAppMapper {
                                            @Param("roles") String[] roles,
                                            @Param("viewerId") Long viewerId);
 
+    public long countAppByAssignee(@Param("assignGroup") String assignGroup,
+                                   @Param("roles") String[] roles,
+                                   @Param("viewerId") Long viewerId);
+
+    public List<BdapApp> listAppByAssigneeDeferred(@Param("assignGroup") String assignGroup,
+                                                   @Param("roles") String[] roles,
+                                                   @Param("viewerId") Long viewerId,
+                                                   @Param("asc") boolean asc,
+                                                   @Param("offset") int offset,
+                                                   @Param("pageSize") int pageSize);
+
     public List<BdapApp> listAppByOwner(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles,
                                         @Param("viewerId") Long viewerId);
 
+    public long countAppByOwner(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles,
+                                @Param("viewerId") Long viewerId);
+
+    public List<BdapApp> listAppByOwnerDeferred(@Param("assignGroup") String assignGroup,
+                                                @Param("roles") String[] roles,
+                                                @Param("viewerId") Long viewerId,
+                                                @Param("asc") boolean asc,
+                                                @Param("offset") int offset,
+                                                @Param("pageSize") int pageSize);
+
     public List<BdapApp> listProcessedApp(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles);
+
+    public long countProcessedApp(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles);
+
+    public List<BdapApp> listProcessedAppDeferred(@Param("assignGroup") String assignGroup,
+                                                  @Param("roles") String[] roles,
+                                                  @Param("asc") boolean asc,
+                                                  @Param("offset") int offset,
+                                                  @Param("pageSize") int pageSize);
 
     public String generateRefNo(Map<String, String> ref);
 

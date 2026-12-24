@@ -1,0 +1,78 @@
+{
+  "C0": {
+    "status": "PASS",
+    "differences": 0,
+    "page_checks": 454,
+    "totals": {
+      "reviewer_Pending": 800,
+      "reviewer_Processing": 500,
+      "reviewer_Processed": 2000,
+      "dispatcher_Pending": 1250,
+      "dispatcher_Processing": 250,
+      "dispatcher_Processed": 2000,
+      "outside_Pending": 1000,
+      "outside_Processing": 0,
+      "outside_Processed": 1000,
+      "emptyuser_Pending": 0,
+      "emptyuser_Processing": 0,
+      "emptyuser_Processed": 0
+    }
+  },
+  "C1": {
+    "status": "PASS",
+    "differences": 0,
+    "page_checks": 454,
+    "totals": {
+      "reviewer_Pending": 800,
+      "reviewer_Processing": 500,
+      "reviewer_Processed": 2000,
+      "dispatcher_Pending": 1250,
+      "dispatcher_Processing": 250,
+      "dispatcher_Processed": 2000,
+      "outside_Pending": 1000,
+      "outside_Processing": 0,
+      "outside_Processed": 1000,
+      "emptyuser_Pending": 0,
+      "emptyuser_Processing": 0,
+      "emptyuser_Processed": 0
+    }
+  },
+  "C2": {
+    "status": "PASS",
+    "differences": 0,
+    "page_checks": 454,
+    "totals": {
+      "reviewer_Pending": 800,
+      "reviewer_Processing": 500,
+      "reviewer_Processed": 2000,
+      "dispatcher_Pending": 1250,
+      "dispatcher_Processing": 250,
+      "dispatcher_Processed": 2000,
+      "outside_Pending": 1000,
+      "outside_Processing": 0,
+      "outside_Processed": 1000,
+      "emptyuser_Pending": 0,
+      "emptyuser_Processing": 0,
+      "emptyuser_Processed": 0
+    }
+  },
+  "C3": {
+    "status": "PASS",
+    "differences": 0,
+    "page_checks": 454,
+    "totals": {
+      "reviewer_Pending": 800,
+      "reviewer_Processing": 500,
+      "reviewer_Processed": 2000,
+      "dispatcher_Pending": 1250,
+      "dispatcher_Processing": 250,
+      "dispatcher_Processed": 2000,
+      "outside_Pending": 1000,
+      "outside_Processing": 0,
+      "outside_Processed": 1000,
+      "emptyuser_Pending": 0,
+      "emptyuser_Processing": 0,
+      "emptyuser_Processed": 0
+    }
+  }
+}

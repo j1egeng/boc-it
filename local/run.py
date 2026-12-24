@@ -98,6 +98,16 @@ def ensure_task_indexes(db):
         if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
             sql(statement, db)
 
+def ensure_query_indexes_c(db):
+    for statement in Path('local/query_indexes_c.sql').read_text(encoding='utf8').splitlines():
+        if not statement.startswith('CREATE INDEX '):
+            continue
+        _, _, index, _, table, *_ = statement.split()
+        if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
+            sql(statement, db)
+    if sql("SHOW INDEX FROM bdap_app WHERE Key_name='ix_app_pending'", db):
+        sql("DROP INDEX ix_app_pending ON bdap_app", db)
+
 def ensure_approval_columns(db):
     for column, kind in [('task_id','VARCHAR(100)'), ('owner_id','BIGINT')]:
         if not sql(f"SHOW COLUMNS FROM bdap_app LIKE '{column}'", db):
@@ -171,6 +181,7 @@ def start():
         sp.run([shutil.which('mvn.cmd'),'-B','-ntp','-f','boc-core-workflow/pom.xml','clean','package'],check=True)
     database()
     ensure_task_indexes('bocit_local')
+    ensure_query_indexes_c('bocit_local')
     mappers()
     token = workflow(jar)
     migrate_approvals()

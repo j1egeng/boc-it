@@ -1,0 +1,49 @@
+=== bench_c.py probe ===
+Using existing Batch C schemas: {
+  "user": "benchc_2cc5dd3a0f"
+}
+Local MySQL port: 44422
+Probe C0 reviewer Pending p50: calls=2, examined=48053, count=8000, detail=40053
+Probe C0 reviewer Processing p50: calls=2, examined=85053, count=45000, detail=40053
+Probe C0 reviewer Processed p50: calls=2, examined=180053, count=40000, detail=140053
+Probe C1 reviewer Pending p50: calls=2, examined=50053, count=10000, detail=40053
+Probe C1 reviewer Processing p50: calls=2, examined=55053, count=30000, detail=25053
+Probe C1 reviewer Processed p50: calls=2, examined=180053, count=40000, detail=140053
+Probe C2 reviewer Pending p50: calls=2, examined=8353, count=8000, detail=353
+Probe C2 reviewer Processing p50: calls=2, examined=20353, count=20000, detail=353
+Probe C2 reviewer Processed p50: calls=2, examined=40453, count=40000, detail=453
+Probe C3 reviewer Pending p50: calls=2, examined=10353, count=10000, detail=353
+Probe C3 reviewer Processing p50: calls=2, examined=5353, count=5000, detail=353
+Probe C3 reviewer Processed p50: calls=2, examined=40453, count=40000, detail=453
+PASS bench_c probe
+=== bench_c.py perf ===
+Using existing Batch C schemas: {
+  "user": "benchc_2cc5dd3a0f"
+}
+Local MySQL port: 44422
+Round 1 C0: Pending P95=136.81ms(RPS=24.61,err=0,pgErr=0), Processing P95=259.33ms(RPS=24.64,err=0,pgErr=0), Processed P95=356.02ms(RPS=24.68,err=0,pgErr=0), Mixed P95=339.1ms(RPS=73.93,err=0,pgErr=0)
+Round 1 C1: Pending P95=110.24ms(RPS=32.14,err=0,pgErr=0), Processing P95=112.39ms(RPS=32.2,err=0,pgErr=0), Processed P95=371.03ms(RPS=32.3,err=0,pgErr=0), Mixed P95=341.25ms(RPS=96.64,err=0,pgErr=0)
+Round 1 C2: Pending P95=55.47ms(RPS=49.38,err=0,pgErr=0), Processing P95=188.32ms(RPS=49.41,err=0,pgErr=0), Processed P95=144.78ms(RPS=49.51,err=0,pgErr=0), Mixed P95=173.19ms(RPS=148.3,err=0,pgErr=0)
+Round 1 C3: Pending P95=25.16ms(RPS=100.98,err=0,pgErr=0), Processing P95=21.72ms(RPS=101.04,err=0,pgErr=0), Processed P95=162.07ms(RPS=101.18,err=0,pgErr=0), Mixed P95=138.78ms(RPS=303.19,err=0,pgErr=0)
+Round 2 C3: Pending P95=26.88ms(RPS=99.52,err=0,pgErr=0), Processing P95=24.09ms(RPS=99.62,err=0,pgErr=0), Processed P95=159.12ms(RPS=99.79,err=0,pgErr=0), Mixed P95=139.33ms(RPS=298.94,err=0,pgErr=0)
+Round 2 C2: Pending P95=62.07ms(RPS=46.62,err=0,pgErr=0), Processing P95=230.09ms(RPS=46.76,err=0,pgErr=0), Processed P95=166.68ms(RPS=46.59,err=0,pgErr=0), Mixed P95=199.68ms(RPS=139.97,err=0,pgErr=0)
+Round 2 C1: Pending P95=163.75ms(RPS=23.26,err=0,pgErr=0), Processing P95=168.1ms(RPS=23.33,err=0,pgErr=0), Processed P95=569.27ms(RPS=23.36,err=0,pgErr=0), Mixed P95=515.65ms(RPS=69.95,err=0,pgErr=0)
+Round 2 C0: Pending P95=172.3ms(RPS=21.51,err=0,pgErr=0), Processing P95=336.06ms(RPS=21.61,err=0,pgErr=0), Processed P95=463.06ms(RPS=21.55,err=0,pgErr=0), Mixed P95=411.92ms(RPS=64.67,err=0,pgErr=0)
+Round 3 C1: Pending P95=153.28ms(RPS=25.96,err=0,pgErr=0), Processing P95=148.22ms(RPS=26.12,err=0,pgErr=0), Processed P95=500.11ms(RPS=26.22,err=0,pgErr=0), Mixed P95=458.66ms(RPS=78.3,err=0,pgErr=0)
+Round 3 C3: Pending P95=30.44ms(RPS=82.15,err=0,pgErr=0), Processing P95=26.04ms(RPS=82.32,err=0,pgErr=0), Processed P95=222.5ms(RPS=82.48,err=0,pgErr=0), Mixed P95=185.96ms(RPS=246.95,err=0,pgErr=0)
+Round 3 C0: Pending P95=158.72ms(RPS=22.88,err=0,pgErr=0), Processing P95=305.46ms(RPS=22.88,err=0,pgErr=0), Processed P95=457.33ms(RPS=22.88,err=0,pgErr=0), Mixed P95=381.22ms(RPS=68.63,err=0,pgErr=0)
+Round 3 C2: Pending P95=70.98ms(RPS=38.8,err=0,pgErr=0), Processing P95=262.92ms(RPS=38.9,err=0,pgErr=0), Processed P95=196.28ms(RPS=38.7,err=0,pgErr=0), Mixed P95=238.43ms(RPS=116.39,err=0,pgErr=0)
+PASS bench_c perf
+=== bench_c.py write ===
+Using existing Batch C schemas: {
+  "user": "benchc_2cc5dd3a0f"
+}
+Local MySQL port: 44422
+Write existing_indexes round 1: P50=4.952ms P95=8.279ms ops/s=703.17 lockWaits=0
+Write existing_indexes round 2: P50=4.891ms P95=6.582ms ops/s=735.83 lockWaits=0
+Write existing_indexes round 3: P50=4.675ms P95=6.209ms ops/s=786.2 lockWaits=0
+Write candidate_indexes round 1: P50=5.031ms P95=8.644ms ops/s=652.32 lockWaits=0
+Write candidate_indexes round 2: P50=4.785ms P95=9.118ms ops/s=718.58 lockWaits=0
+Write candidate_indexes round 3: P50=4.776ms P95=8.597ms ops/s=714.54 lockWaits=0
+PASS bench_c write
+BOC IT local demo stopped.

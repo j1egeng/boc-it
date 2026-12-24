@@ -35,6 +35,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="params.formId"		column="form_id"    />
         <result property="params.wfModelId"		column="wf_model_id"    />
         <result property="params.checker"		column="checker"    />
+        <result property="params.commentId"		column="comment_id"    />
         <result property="params.createdTime"		column="comment_created_time"    />
         <result property="params.actionType"		column="action_type"    />
         <result property="params.checkerDept"		column="checker_dept"    />
@@ -59,7 +60,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
         a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep,a.task,
         a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
-        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type,
+        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type,
         m.assign_group as checker_dept,
         u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
         from bdap_app a
@@ -240,9 +241,47 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="processedFilter"/>
     </select>
 
+    <select id="countProcessedApp" resultType="long">
+        select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id
+        <include refid="processedFilter"/>
+    </select>
+
     <select id="listProcessedApp" resultMap="BdapAppResult">
         <include refid="selectBdapAppVo3"/>
         <include refid="processedFilter"/>
+    </select>
+
+    <select id="listProcessedAppDeferred" resultMap="BdapAppResult">
+        select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
+        a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task,
+        a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
+        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time,
+        reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept,
+        u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
+        from (
+            select m.id as comment_id, a.id as app_id, a.submitted_time
+            from bdap_comment m inner join bdap_app a on a.id=m.app_id
+            <include refid="processedFilter"/>
+            order by
+            <choose>
+                <when test="asc">a.submitted_time ASC, a.id ASC, m.id ASC</when>
+                <otherwise>a.submitted_time DESC, a.id DESC, m.id DESC</otherwise>
+            </choose>
+            limit #{offset}, #{pageSize}
+        ) page_rows
+        inner join bdap_comment m on m.id = page_rows.comment_id
+        inner join bdap_app a on a.id = page_rows.app_id
+        left join bdap_business b on a.biz_id = b.id
+        left join sys_user u on u.user_id = a.app_created_by
+        left join sys_user s on s.user_id = a.assignee_id
+        left join sys_dept d on d.dept_id = u.dept_id
+        left join sys_dept f on f.dept_id = s.dept_id
+        left join sys_user reviewer on reviewer.user_id = m.created_by
+        order by
+        <choose>
+            <when test="asc">a.submitted_time ASC, a.id ASC, m.id ASC</when>
+            <otherwise>a.submitted_time DESC, a.id DESC, m.id DESC</otherwise>
+        </choose>
     </select>
 
     <sql id="pendingFilter">
@@ -258,18 +297,91 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="pendingFilter"/>
     </select>
 
+    <select id="countAppByAssignee" resultType="long">
+        select count(*) from bdap_app a
+        <include refid="pendingFilter"/>
+    </select>
+
     <select id="listAppByAssignee" resultMap="BdapAppResult">
         <include refid="selectBdapAppVo"/>
         <include refid="pendingFilter"/>
     </select>
 
+    <select id="listAppByAssigneeDeferred" resultMap="BdapAppResult">
+        select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
+        a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task,
+        a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
+        b.biz_name as biz_name, b.form_id, b.wf_model_id,
+        u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
+        from (
+            select a.id, a.submitted_time
+            from bdap_app a
+            <include refid="pendingFilter"/>
+            order by
+            <choose>
+                <when test="asc">a.submitted_time ASC, a.id ASC</when>
+                <otherwise>a.submitted_time DESC, a.id DESC</otherwise>
+            </choose>
+            limit #{offset}, #{pageSize}
+        ) page_rows
+        inner join bdap_app a on a.id = page_rows.id
+        left join bdap_business b on a.biz_id = b.id
+        left join sys_user u on u.user_id = a.app_created_by
+        left join sys_user s on s.user_id = a.assignee_id
+        left join sys_dept d on d.dept_id = u.dept_id
+        left join sys_dept f on f.dept_id = s.dept_id
+        order by
+        <choose>
+            <when test="asc">a.submitted_time ASC, a.id ASC</when>
+            <otherwise>a.submitted_time DESC, a.id DESC</otherwise>
+        </choose>
+    </select>
 
-    <select id="listAppByOwner" parameterType = "BdapApp" resultMap="BdapAppResult">
-        <include refid="selectBdapAppVo"/>
+    <sql id="processingFilter">
         where a.assign_group=#{assignGroup} and a.owner_id=#{viewerId} and a.status='p' and a.assignee in
         <foreach item="role" collection="roles" open="(" separator="," close=")">
             #{role}
         </foreach>
+    </sql>
+
+    <select id="countAppByOwner" resultType="long">
+        select count(*) from bdap_app a
+        <include refid="processingFilter"/>
+    </select>
+
+    <select id="listAppByOwner" parameterType = "BdapApp" resultMap="BdapAppResult">
+        <include refid="selectBdapAppVo"/>
+        <include refid="processingFilter"/>
+    </select>
+
+    <select id="listAppByOwnerDeferred" resultMap="BdapAppResult">
+        select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
+        a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task,
+        a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
+        b.biz_name as biz_name, b.form_id, b.wf_model_id,
+        u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
+        from (
+            select a.id, a.submitted_time
+            from bdap_app a
+            <include refid="processingFilter"/>
+            order by
+            <choose>
+                <when test="asc">a.submitted_time ASC, a.id ASC</when>
+                <otherwise>a.submitted_time DESC, a.id DESC</otherwise>
+            </choose>
+            limit #{offset}, #{pageSize}
+        ) page_rows
+        inner join bdap_app a on a.id = page_rows.id
+        left join bdap_business b on a.biz_id = b.id
+        left join sys_user u on u.user_id = a.app_created_by
+        left join sys_user s on s.user_id = a.assignee_id
+        left join sys_dept d on d.dept_id = u.dept_id
+        left join sys_dept f on f.dept_id = s.dept_id
+        order by
+        <choose>
+            <when test="asc">a.submitted_time ASC, a.id ASC</when>
+            <otherwise>a.submitted_time DESC, a.id DESC</otherwise>
+        </choose>
     </select>
 
 

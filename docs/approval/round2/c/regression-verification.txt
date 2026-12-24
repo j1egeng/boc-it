@@ -1,0 +1,106 @@
+=== verify_archive ===
+before valid 664 / 1326 P50 361.05 P95 468.38 RPS 43.8 errors 0
+after valid 3310 / 3310 P50 162.38 P95 230.28 RPS 109.96 errors 0
+PASS 8156 samples, 30 summary rows including both mixed totals
+PASS archive links, restart case, concurrency and audit records
+=== bocit-bdap unit tests ===
+[INFO] Running com.bocit.bdap.service.ApprovalStateTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.645 s -- in com.bocit.bdap.service.ApprovalStateTest
+[INFO] Running com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.697 s -- in com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Running com.bocit.bdap.service.impl.DeferredJoinQueryTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.077 s -- in com.bocit.bdap.service.impl.DeferredJoinQueryTest
+[INFO] Running com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.091 s -- in com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Running com.bocit.bdap.service.RecoveryWorkerBoundedTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.062 s -- in com.bocit.bdap.service.RecoveryWorkerBoundedTest
+[INFO] Results:
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  8.597 s
+=== boc-core-workflow unit tests ===
+[INFO] Running local.workflow.WorkflowTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.069 s - in local.workflow.WorkflowTest
+[INFO] Results:
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  9.072 s
+=== start regular mode (--build) ===
+[INFO] BUILD SUCCESS
+[INFO] Total time:  23.901 s
+[INFO] Running local.workflow.WorkflowTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.431 s - in local.workflow.WorkflowTest
+[INFO] Results:
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  10.762 s
+Local MySQL port: 44422
+Ready: http://127.0.0.1:8082/it/login
+=== bocit_local bdap_app indexes ===
+execution_id	execution_id
+ix_app_pending_c	assign_group,status,owner,assignee,submitted_time,id,app_created_by
+ix_app_processing_c	owner_id,status,assign_group,submitted_time,id,assignee
+PRIMARY	id
+ref_no	ref_no
+=== rollback-indexes.sql verified on benchc_2cc5dd3a0f_10000: rows 10000->10000, indexes=['execution_id', 'ix_app_pending', 'PRIMARY', 'ref_no'] ===
+=== verify_state ===
+Action history: ['0', '4', '2']
+PASS #873 transfer once, task ID unchanged, old owner blocked, new owner approved
+Action history: ['0', '2']
+Action history: ['0', '2']
+PASS #874, #875 mixed batch isolated failures, replay safe, same outcome as single approval
+PASS #876 execution rejects approval, return needs reason, applicant may close
+PASS
+=== verify_workflow ===
+Application 877 status r role developer
+Application 877 status c role None
+Action history: ['0', '1', '3', '2']
+Application 878 status x role None
+Application 879 status p role opwt_maker
+Application 879 status rt role developer
+Application 879 status p role opwt_maker
+Application 879 status c role None
+Action history: ['0', '2', '6', '3', '5']
+Application 880 status r role developer
+Application 880 status p role checker
+Application 880 status p role lead
+Application 880 status c role None
+Action history: ['0', '1', '3', '2', '1', '2', '2', '5']
+PASS
+=== verify_approval ===
+PASS role/department/applicant, release and reclaim, close and resubmit permissions
+#882 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#883 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#884 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#885 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#886 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#887 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#888 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#889 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#890 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#891 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+Action history: ['0', '2', '1', '2', '2', '5']
+PASS repeated lead node, different keys racing to approve, engine and comments
+PASS batch ownership and duplicate approval
+PASS
+=== verify_notifications ===
+Checking assignment 895
+PASS #895 3 candidates, cross-user read denied, release and transfer, 1 reminder after repeated scans
+PASS #896 applicant excluded, 0 reminders after completion
+PASS #897 return and resubmit, only the new execution task alerted
+PASS #898 rejected then closed, 0 reminders after close
+PASS #899 4 injected failures, 1/2/4 minute backoff, manual queue, admin-only retry
+PASS #900 pending reconciliation hidden, 0 stale reminders, 1 completion after history repair
+PASS notification scenarios
+=== audit_notifications 873..900 ===
+Applications / completed / closed / invalid terminal fields 28 24 4 0
+Operations / matching receipts and finished tasks / pending or uncleared 79 79 0
+Historical tasks / distinct completed task receipts / active tasks 79 79 0
+Start receipts / distinct instances 28 28
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 135 135 3 0 0
+Completed / closed / completion cards / mismatches 24 4 24 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+BOC IT local demo stopped.

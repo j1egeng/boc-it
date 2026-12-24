@@ -6,6 +6,8 @@ bocit:
   addressEnabled: false
   approval:
     reminder-minutes: 1440
+  query:
+    deferred-join: true
 logging:
   config: file:./local/logback.xml
   level:

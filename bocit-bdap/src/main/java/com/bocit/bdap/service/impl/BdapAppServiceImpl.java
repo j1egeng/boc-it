@@ -7,12 +7,14 @@ import com.bocit.bdap.Enums.AppActionType;
 import com.bocit.bdap.service.ApprovalState;
 import com.bocit.bdap.service.ApprovalAccess;
 import com.bocit.common.core.page.PageDomain;
+import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.bocit.framework.shiro.realm.UserRealm;
 import com.bocit.framework.util.ShiroUtils;
 import com.bocit.system.domain.SysUser;
 import org.apache.shiro.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.bocit.bdap.domain.BdapApp;
@@ -36,6 +38,9 @@ public class BdapAppServiceImpl implements IBdapAppService {
 
     @Autowired
     private ApprovalAccess access;
+
+    @Value("${bocit.query.deferred-join:false}")
+    private boolean deferredJoin;
 
 
     /**
@@ -125,12 +130,52 @@ public class BdapAppServiceImpl implements IBdapAppService {
         PageHelper.startPage(page.getPageNum(), page.getPageSize(), processed ? order + ", m.id" + direction : order);
     }
 
+    boolean canDefer(PageDomain page) {
+        if (!deferredJoin || page == null || page.getPageNum() == null || page.getPageSize() == null
+                || page.getPageNum() < 1 || page.getPageSize() < 1) {
+            return false;
+        }
+        String col = page.getOrderByColumn();
+        return col == null || col.isEmpty() || "submittedTime".equals(col);
+    }
+
+    private int effectivePageNum(int pageNum, int pageSize, long total) {
+        if (total <= 0) {
+            return 1;
+        }
+        long lastPage = (total + pageSize - 1) / pageSize;
+        return pageNum > lastPage ? (int) lastPage : pageNum;
+    }
+
+    private Page<BdapApp> wrapPage(int pageNum, int pageSize, long total, List<BdapApp> rows) {
+        Page<BdapApp> result = new Page<>(pageNum, pageSize, false);
+        result.setTotal(total);
+        if (rows != null && !rows.isEmpty()) {
+            result.addAll(rows);
+        }
+        return result;
+    }
+
     @Override
     public List<BdapApp> listAppByAssignee(PageDomain page) {
         SysUser user = ShiroUtils.getSysUser();
         String[] roles = currentRoles();
         if (roles.length == 0) {
             return Collections.emptyList();
+        }
+        if (canDefer(page)) {
+            String dept = user.getDept().getDeptName();
+            long total = bdapAppMapper.countAppByAssignee(dept, roles, user.getUserId());
+            int pageSize = page.getPageSize();
+            if (total <= 0) {
+                return wrapPage(1, pageSize, 0, Collections.emptyList());
+            }
+            int pageNum = effectivePageNum(page.getPageNum(), pageSize, total);
+            int offset = (pageNum - 1) * pageSize;
+            boolean asc = "asc".equalsIgnoreCase(page.getIsAsc());
+            List<BdapApp> rows = bdapAppMapper.listAppByAssigneeDeferred(
+                    dept, roles, user.getUserId(), asc, offset, pageSize);
+            return wrapPage(pageNum, pageSize, total, rows);
         }
         startTaskPage(page, false);
         return bdapAppMapper.listAppByAssignee(user.getDept().getDeptName(), roles, user.getUserId());
@@ -143,8 +188,24 @@ public class BdapAppServiceImpl implements IBdapAppService {
             return Collections.emptyList();
         }
         SysUser actor = access.actor();
-        startTaskPage(page, false);
-        List<BdapApp> rows = bdapAppMapper.listAppByOwner(actor.getDept().getDeptName(), roles, actor.getUserId());
+        List<BdapApp> rows;
+        if (canDefer(page)) {
+            String dept = actor.getDept().getDeptName();
+            long total = bdapAppMapper.countAppByOwner(dept, roles, actor.getUserId());
+            int pageSize = page.getPageSize();
+            if (total <= 0) {
+                return wrapPage(1, pageSize, 0, Collections.emptyList());
+            }
+            int pageNum = effectivePageNum(page.getPageNum(), pageSize, total);
+            int offset = (pageNum - 1) * pageSize;
+            boolean asc = "asc".equalsIgnoreCase(page.getIsAsc());
+            List<BdapApp> raw = bdapAppMapper.listAppByOwnerDeferred(
+                    dept, roles, actor.getUserId(), asc, offset, pageSize);
+            rows = wrapPage(pageNum, pageSize, total, raw);
+        } else {
+            startTaskPage(page, false);
+            rows = bdapAppMapper.listAppByOwner(actor.getDept().getDeptName(), roles, actor.getUserId());
+        }
         for (BdapApp row : rows) {
             row.getParams().put("canApprove", access.owns(row, actor)
                     && ApprovalState.of(row).allows(AppActionType.APPROVE_INDEX));
@@ -159,6 +220,20 @@ public class BdapAppServiceImpl implements IBdapAppService {
         String[] roles = currentRoles();
         if (roles.length == 0) {
             return Collections.emptyList();
+        }
+        if (canDefer(page)) {
+            String dept = user.getDept().getDeptName();
+            long total = bdapAppMapper.countProcessedApp(dept, roles);
+            int pageSize = page.getPageSize();
+            if (total <= 0) {
+                return wrapPage(1, pageSize, 0, Collections.emptyList());
+            }
+            int pageNum = effectivePageNum(page.getPageNum(), pageSize, total);
+            int offset = (pageNum - 1) * pageSize;
+            boolean asc = "asc".equalsIgnoreCase(page.getIsAsc());
+            List<BdapApp> rows = bdapAppMapper.listProcessedAppDeferred(
+                    dept, roles, asc, offset, pageSize);
+            return wrapPage(pageNum, pageSize, total, rows);
         }
         startTaskPage(page, true);
         return bdapAppMapper.listProcessedApp(user.getDept().getDeptName(), roles);

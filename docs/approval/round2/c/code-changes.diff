@@ -1,0 +1,602 @@
+diff --git a/bocit-admin/src/main/resources/application-local.yml b/bocit-admin/src/main/resources/application-local.yml
+index a0c410a..63f47a9 100644
+--- a/bocit-admin/src/main/resources/application-local.yml
++++ b/bocit-admin/src/main/resources/application-local.yml
+@@ -6,6 +6,8 @@ bocit:
+   addressEnabled: false
+   approval:
+     reminder-minutes: 1440
++  query:
++    deferred-join: true
+ logging:
+   config: file:./local/logback.xml
+   level:
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java b/bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java
+index c4dfcea..5779b7f 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/mapper/BdapAppMapper.java
+@@ -94,11 +94,40 @@ public interface BdapAppMapper {
+                                            @Param("roles") String[] roles,
+                                            @Param("viewerId") Long viewerId);
+ 
++    public long countAppByAssignee(@Param("assignGroup") String assignGroup,
++                                   @Param("roles") String[] roles,
++                                   @Param("viewerId") Long viewerId);
++
++    public List<BdapApp> listAppByAssigneeDeferred(@Param("assignGroup") String assignGroup,
++                                                   @Param("roles") String[] roles,
++                                                   @Param("viewerId") Long viewerId,
++                                                   @Param("asc") boolean asc,
++                                                   @Param("offset") int offset,
++                                                   @Param("pageSize") int pageSize);
++
+     public List<BdapApp> listAppByOwner(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles,
+                                         @Param("viewerId") Long viewerId);
+ 
++    public long countAppByOwner(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles,
++                                @Param("viewerId") Long viewerId);
++
++    public List<BdapApp> listAppByOwnerDeferred(@Param("assignGroup") String assignGroup,
++                                                @Param("roles") String[] roles,
++                                                @Param("viewerId") Long viewerId,
++                                                @Param("asc") boolean asc,
++                                                @Param("offset") int offset,
++                                                @Param("pageSize") int pageSize);
++
+     public List<BdapApp> listProcessedApp(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles);
+ 
++    public long countProcessedApp(@Param("assignGroup") String assignGroup, @Param("roles") String[] roles);
++
++    public List<BdapApp> listProcessedAppDeferred(@Param("assignGroup") String assignGroup,
++                                                  @Param("roles") String[] roles,
++                                                  @Param("asc") boolean asc,
++                                                  @Param("offset") int offset,
++                                                  @Param("pageSize") int pageSize);
++
+     public String generateRefNo(Map<String, String> ref);
+ 
+ 
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/impl/BdapAppServiceImpl.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/impl/BdapAppServiceImpl.java
+index a307189..66e5210 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/impl/BdapAppServiceImpl.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/impl/BdapAppServiceImpl.java
+@@ -7,12 +7,14 @@ import com.bocit.bdap.Enums.AppActionType;
+ import com.bocit.bdap.service.ApprovalState;
+ import com.bocit.bdap.service.ApprovalAccess;
+ import com.bocit.common.core.page.PageDomain;
++import com.github.pagehelper.Page;
+ import com.github.pagehelper.PageHelper;
+ import com.bocit.framework.shiro.realm.UserRealm;
+ import com.bocit.framework.util.ShiroUtils;
+ import com.bocit.system.domain.SysUser;
+ import org.apache.shiro.SecurityUtils;
+ import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.beans.factory.annotation.Value;
+ import org.springframework.stereotype.Service;
+ 
+ import com.bocit.bdap.domain.BdapApp;
+@@ -37,6 +39,9 @@ public class BdapAppServiceImpl implements IBdapAppService {
+     @Autowired
+     private ApprovalAccess access;
+ 
++    @Value("${bocit.query.deferred-join:false}")
++    private boolean deferredJoin;
++
+ 
+     /**
+      * 查询信息
+@@ -125,6 +130,32 @@ public class BdapAppServiceImpl implements IBdapAppService {
+         PageHelper.startPage(page.getPageNum(), page.getPageSize(), processed ? order + ", m.id" + direction : order);
+     }
+ 
++    boolean canDefer(PageDomain page) {
++        if (!deferredJoin || page == null || page.getPageNum() == null || page.getPageSize() == null
++                || page.getPageNum() < 1 || page.getPageSize() < 1) {
++            return false;
++        }
++        String col = page.getOrderByColumn();
++        return col == null || col.isEmpty() || "submittedTime".equals(col);
++    }
++
++    private int effectivePageNum(int pageNum, int pageSize, long total) {
++        if (total <= 0) {
++            return 1;
++        }
++        long lastPage = (total + pageSize - 1) / pageSize;
++        return pageNum > lastPage ? (int) lastPage : pageNum;
++    }
++
++    private Page<BdapApp> wrapPage(int pageNum, int pageSize, long total, List<BdapApp> rows) {
++        Page<BdapApp> result = new Page<>(pageNum, pageSize, false);
++        result.setTotal(total);
++        if (rows != null && !rows.isEmpty()) {
++            result.addAll(rows);
++        }
++        return result;
++    }
++
+     @Override
+     public List<BdapApp> listAppByAssignee(PageDomain page) {
+         SysUser user = ShiroUtils.getSysUser();
+@@ -132,6 +163,20 @@ public class BdapAppServiceImpl implements IBdapAppService {
+         if (roles.length == 0) {
+             return Collections.emptyList();
+         }
++        if (canDefer(page)) {
++            String dept = user.getDept().getDeptName();
++            long total = bdapAppMapper.countAppByAssignee(dept, roles, user.getUserId());
++            int pageSize = page.getPageSize();
++            if (total <= 0) {
++                return wrapPage(1, pageSize, 0, Collections.emptyList());
++            }
++            int pageNum = effectivePageNum(page.getPageNum(), pageSize, total);
++            int offset = (pageNum - 1) * pageSize;
++            boolean asc = "asc".equalsIgnoreCase(page.getIsAsc());
++            List<BdapApp> rows = bdapAppMapper.listAppByAssigneeDeferred(
++                    dept, roles, user.getUserId(), asc, offset, pageSize);
++            return wrapPage(pageNum, pageSize, total, rows);
++        }
+         startTaskPage(page, false);
+         return bdapAppMapper.listAppByAssignee(user.getDept().getDeptName(), roles, user.getUserId());
+     }
+@@ -143,8 +188,24 @@ public class BdapAppServiceImpl implements IBdapAppService {
+             return Collections.emptyList();
+         }
+         SysUser actor = access.actor();
+-        startTaskPage(page, false);
+-        List<BdapApp> rows = bdapAppMapper.listAppByOwner(actor.getDept().getDeptName(), roles, actor.getUserId());
++        List<BdapApp> rows;
++        if (canDefer(page)) {
++            String dept = actor.getDept().getDeptName();
++            long total = bdapAppMapper.countAppByOwner(dept, roles, actor.getUserId());
++            int pageSize = page.getPageSize();
++            if (total <= 0) {
++                return wrapPage(1, pageSize, 0, Collections.emptyList());
++            }
++            int pageNum = effectivePageNum(page.getPageNum(), pageSize, total);
++            int offset = (pageNum - 1) * pageSize;
++            boolean asc = "asc".equalsIgnoreCase(page.getIsAsc());
++            List<BdapApp> raw = bdapAppMapper.listAppByOwnerDeferred(
++                    dept, roles, actor.getUserId(), asc, offset, pageSize);
++            rows = wrapPage(pageNum, pageSize, total, raw);
++        } else {
++            startTaskPage(page, false);
++            rows = bdapAppMapper.listAppByOwner(actor.getDept().getDeptName(), roles, actor.getUserId());
++        }
+         for (BdapApp row : rows) {
+             row.getParams().put("canApprove", access.owns(row, actor)
+                     && ApprovalState.of(row).allows(AppActionType.APPROVE_INDEX));
+@@ -160,6 +221,20 @@ public class BdapAppServiceImpl implements IBdapAppService {
+         if (roles.length == 0) {
+             return Collections.emptyList();
+         }
++        if (canDefer(page)) {
++            String dept = user.getDept().getDeptName();
++            long total = bdapAppMapper.countProcessedApp(dept, roles);
++            int pageSize = page.getPageSize();
++            if (total <= 0) {
++                return wrapPage(1, pageSize, 0, Collections.emptyList());
++            }
++            int pageNum = effectivePageNum(page.getPageNum(), pageSize, total);
++            int offset = (pageNum - 1) * pageSize;
++            boolean asc = "asc".equalsIgnoreCase(page.getIsAsc());
++            List<BdapApp> rows = bdapAppMapper.listProcessedAppDeferred(
++                    dept, roles, asc, offset, pageSize);
++            return wrapPage(pageNum, pageSize, total, rows);
++        }
+         startTaskPage(page, true);
+         return bdapAppMapper.listProcessedApp(user.getDept().getDeptName(), roles);
+     }
+diff --git a/bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml b/bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml
+index ad18db6..a43960e 100644
+--- a/bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml
++++ b/bocit-bdap/src/main/resources/mapper/bdap/BdapAppMapper.xml
+@@ -35,6 +35,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+         <result property="params.formId"		column="form_id"    />
+         <result property="params.wfModelId"		column="wf_model_id"    />
+         <result property="params.checker"		column="checker"    />
++        <result property="params.commentId"		column="comment_id"    />
+         <result property="params.createdTime"		column="comment_created_time"    />
+         <result property="params.actionType"		column="action_type"    />
+         <result property="params.checkerDept"		column="checker_dept"    />
+@@ -59,7 +60,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+         select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
+         a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep,a.task,
+         a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
+-        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type,
++        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time, reviewer.user_name as checker, m.action_type as action_type,
+         m.assign_group as checker_dept,
+         u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
+         from bdap_app a
+@@ -240,11 +241,49 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+         <include refid="processedFilter"/>
+     </select>
+ 
++    <select id="countProcessedApp" resultType="long">
++        select count(*) from bdap_comment m inner join bdap_app a on a.id=m.app_id
++        <include refid="processedFilter"/>
++    </select>
++
+     <select id="listProcessedApp" resultMap="BdapAppResult">
+         <include refid="selectBdapAppVo3"/>
+         <include refid="processedFilter"/>
+     </select>
+ 
++    <select id="listProcessedAppDeferred" resultMap="BdapAppResult">
++        select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
++        a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task,
++        a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
++        b.biz_name as biz_name, b.form_id, b.wf_model_id, m.id as comment_id, m.created_time as comment_created_time,
++        reviewer.user_name as checker, m.action_type as action_type, m.assign_group as checker_dept,
++        u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
++        from (
++            select m.id as comment_id, a.id as app_id, a.submitted_time
++            from bdap_comment m inner join bdap_app a on a.id=m.app_id
++            <include refid="processedFilter"/>
++            order by
++            <choose>
++                <when test="asc">a.submitted_time ASC, a.id ASC, m.id ASC</when>
++                <otherwise>a.submitted_time DESC, a.id DESC, m.id DESC</otherwise>
++            </choose>
++            limit #{offset}, #{pageSize}
++        ) page_rows
++        inner join bdap_comment m on m.id = page_rows.comment_id
++        inner join bdap_app a on a.id = page_rows.app_id
++        left join bdap_business b on a.biz_id = b.id
++        left join sys_user u on u.user_id = a.app_created_by
++        left join sys_user s on s.user_id = a.assignee_id
++        left join sys_dept d on d.dept_id = u.dept_id
++        left join sys_dept f on f.dept_id = s.dept_id
++        left join sys_user reviewer on reviewer.user_id = m.created_by
++        order by
++        <choose>
++            <when test="asc">a.submitted_time ASC, a.id ASC, m.id ASC</when>
++            <otherwise>a.submitted_time DESC, a.id DESC, m.id DESC</otherwise>
++        </choose>
++    </select>
++
+     <sql id="pendingFilter">
+         where a.assign_group=#{assignGroup} and a.owner is null and a.status='p'
+           and a.app_created_by &lt;&gt; #{viewerId} and a.assignee in
+@@ -258,18 +297,91 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+         <include refid="pendingFilter"/>
+     </select>
+ 
++    <select id="countAppByAssignee" resultType="long">
++        select count(*) from bdap_app a
++        <include refid="pendingFilter"/>
++    </select>
++
+     <select id="listAppByAssignee" resultMap="BdapAppResult">
+         <include refid="selectBdapAppVo"/>
+         <include refid="pendingFilter"/>
+     </select>
+ 
++    <select id="listAppByAssigneeDeferred" resultMap="BdapAppResult">
++        select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
++        a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task,
++        a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
++        b.biz_name as biz_name, b.form_id, b.wf_model_id,
++        u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
++        from (
++            select a.id, a.submitted_time
++            from bdap_app a
++            <include refid="pendingFilter"/>
++            order by
++            <choose>
++                <when test="asc">a.submitted_time ASC, a.id ASC</when>
++                <otherwise>a.submitted_time DESC, a.id DESC</otherwise>
++            </choose>
++            limit #{offset}, #{pageSize}
++        ) page_rows
++        inner join bdap_app a on a.id = page_rows.id
++        left join bdap_business b on a.biz_id = b.id
++        left join sys_user u on u.user_id = a.app_created_by
++        left join sys_user s on s.user_id = a.assignee_id
++        left join sys_dept d on d.dept_id = u.dept_id
++        left join sys_dept f on f.dept_id = s.dept_id
++        order by
++        <choose>
++            <when test="asc">a.submitted_time ASC, a.id ASC</when>
++            <otherwise>a.submitted_time DESC, a.id DESC</otherwise>
++        </choose>
++    </select>
+ 
+-    <select id="listAppByOwner" parameterType = "BdapApp" resultMap="BdapAppResult">
+-        <include refid="selectBdapAppVo"/>
++    <sql id="processingFilter">
+         where a.assign_group=#{assignGroup} and a.owner_id=#{viewerId} and a.status='p' and a.assignee in
+         <foreach item="role" collection="roles" open="(" separator="," close=")">
+             #{role}
+         </foreach>
++    </sql>
++
++    <select id="countAppByOwner" resultType="long">
++        select count(*) from bdap_app a
++        <include refid="processingFilter"/>
++    </select>
++
++    <select id="listAppByOwner" parameterType = "BdapApp" resultMap="BdapAppResult">
++        <include refid="selectBdapAppVo"/>
++        <include refid="processingFilter"/>
++    </select>
++
++    <select id="listAppByOwnerDeferred" resultMap="BdapAppResult">
++        select a.id, a.version, a.task_id, a.owner_id, a.biz_id, a.workflow_id, a.execution_id, a.ref_no, a.assignee_id, a.status,
++        a.submitted_time, a.submitted_dep, a.finished_time, a.finished_dep, a.task,
++        a.app_created_by, a.app_created_time, a.app_updated_by, a.app_updated_time, a.assignee, a.assign_group, a.owner, a.contacted_with,
++        b.biz_name as biz_name, b.form_id, b.wf_model_id,
++        u.user_name as applicant, u.dept_id as user_dept_id, d.dept_name, f.dept_name as assignee_dept
++        from (
++            select a.id, a.submitted_time
++            from bdap_app a
++            <include refid="processingFilter"/>
++            order by
++            <choose>
++                <when test="asc">a.submitted_time ASC, a.id ASC</when>
++                <otherwise>a.submitted_time DESC, a.id DESC</otherwise>
++            </choose>
++            limit #{offset}, #{pageSize}
++        ) page_rows
++        inner join bdap_app a on a.id = page_rows.id
++        left join bdap_business b on a.biz_id = b.id
++        left join sys_user u on u.user_id = a.app_created_by
++        left join sys_user s on s.user_id = a.assignee_id
++        left join sys_dept d on d.dept_id = u.dept_id
++        left join sys_dept f on f.dept_id = s.dept_id
++        order by
++        <choose>
++            <when test="asc">a.submitted_time ASC, a.id ASC</when>
++            <otherwise>a.submitted_time DESC, a.id DESC</otherwise>
++        </choose>
+     </select>
+ 
+ 
+diff --git a/bocit-bdap/src/test/java/com/bocit/bdap/service/impl/DeferredJoinQueryTest.java b/bocit-bdap/src/test/java/com/bocit/bdap/service/impl/DeferredJoinQueryTest.java
+new file mode 100644
+index 0000000..0a691e0
+--- /dev/null
++++ b/bocit-bdap/src/test/java/com/bocit/bdap/service/impl/DeferredJoinQueryTest.java
+@@ -0,0 +1,203 @@
++package com.bocit.bdap.service.impl;
++
++import com.bocit.bdap.domain.BdapApp;
++import com.bocit.bdap.mapper.BdapAppMapper;
++import com.bocit.bdap.service.ApprovalAccess;
++import com.bocit.common.core.page.PageDomain;
++import com.bocit.framework.shiro.realm.UserRealm;
++import com.bocit.system.domain.SysDept;
++import com.bocit.system.domain.SysUser;
++import com.github.pagehelper.Page;
++import com.github.pagehelper.PageHelper;
++import com.github.pagehelper.PageInfo;
++import junit.framework.TestCase;
++import org.apache.shiro.subject.PrincipalCollection;
++import org.apache.shiro.subject.SimplePrincipalCollection;
++import org.apache.shiro.subject.Subject;
++import org.apache.shiro.util.ThreadContext;
++
++import java.lang.reflect.Field;
++import java.lang.reflect.Proxy;
++import java.util.*;
++
++public class DeferredJoinQueryTest extends TestCase {
++
++    @Override
++    protected void tearDown() {
++        PageHelper.clearPage();
++        ThreadContext.unbindSubject();
++    }
++
++    private static PageDomain page(Integer num, Integer size, String col, String asc) {
++        PageDomain p = new PageDomain();
++        p.setPageNum(num);
++        p.setPageSize(size);
++        p.setOrderByColumn(col);
++        p.setIsAsc(asc);
++        return p;
++    }
++
++    private static SysUser user(long id, String deptName) {
++        SysDept dept = new SysDept();
++        dept.setDeptName(deptName);
++        SysUser u = new SysUser();
++        u.setUserId(id);
++        u.setUserName("Reviewer " + id);
++        u.setDept(dept);
++        return u;
++    }
++
++    private static void bindUser(SysUser u) {
++        PrincipalCollection principals = new SimplePrincipalCollection(u, "test");
++        Subject subject = (Subject) Proxy.newProxyInstance(
++                Subject.class.getClassLoader(),
++                new Class<?>[]{Subject.class},
++                (proxy, method, args) -> {
++                    if ("getPrincipal".equals(method.getName())) return u;
++                    if ("getPrincipals".equals(method.getName())) return principals;
++                    return null;
++                });
++        ThreadContext.bind(subject);
++    }
++
++    private static void setField(Object target, String name, Object value) throws Exception {
++        Field f = BdapAppServiceImpl.class.getDeclaredField(name);
++        f.setAccessible(true);
++        f.set(target, value);
++    }
++
++    private static BdapAppServiceImpl service(boolean deferred, List<String> calls, Map<String, Object> stub, SysUser actor, Set<String> roles) throws Exception {
++        BdapAppMapper mapper = (BdapAppMapper) Proxy.newProxyInstance(
++                BdapAppMapper.class.getClassLoader(),
++                new Class<?>[]{BdapAppMapper.class},
++                (proxy, method, args) -> {
++                    calls.add(method.getName() + ":" + Arrays.deepToString(args));
++                    Object val = stub.get(method.getName());
++                    if (val != null) return val;
++                    if (method.getReturnType() == long.class) return 0L;
++                    return Collections.emptyList();
++                });
++
++        UserRealm realm = new UserRealm() {
++            @Override
++            public Set<String> geAuthorizationInfo(PrincipalCollection principals) {
++                return roles;
++            }
++        };
++
++        ApprovalAccess access = new ApprovalAccess(mapper, null) {
++            @Override
++            public SysUser actor() {
++                return actor;
++            }
++
++            @Override
++            public boolean owns(BdapApp app, SysUser u) {
++                return app != null && u != null && Objects.equals(app.getOwnerId(), u.getUserId());
++            }
++
++            @Override
++            public boolean canTransfer(BdapApp app, SysUser u) {
++                return owns(app, u);
++            }
++        };
++
++        BdapAppServiceImpl svc = new BdapAppServiceImpl();
++        setField(svc, "bdapAppMapper", mapper);
++        setField(svc, "userRealm", realm);
++        setField(svc, "access", access);
++        setField(svc, "deferredJoin", deferred);
++        return svc;
++    }
++
++    public void testCanDeferOnlyAppliesToDefaultSubmittedTimeSort() throws Exception {
++        BdapAppServiceImpl on = service(true, new ArrayList<>(), Collections.emptyMap(), user(2L, "ITD"), Collections.singleton("checker"));
++        assertTrue(on.canDefer(page(1, 50, null, "desc")));
++        assertTrue(on.canDefer(page(1, 50, "", "asc")));
++        assertTrue(on.canDefer(page(2, 20, "submittedTime", "desc")));
++        assertFalse(on.canDefer(page(1, 50, "refNo", "desc")));
++        assertFalse(on.canDefer(page(1, 50, "params.bizName", "asc")));
++        assertFalse(on.canDefer(page(1, 50, "bizName", "asc")));
++        assertFalse(on.canDefer(page(0, 50, "submittedTime", "desc")));
++        assertFalse(on.canDefer(null));
++
++        BdapAppServiceImpl off = service(false, new ArrayList<>(), Collections.emptyMap(), user(2L, "ITD"), Collections.singleton("checker"));
++        assertFalse(off.canDefer(page(1, 50, "submittedTime", "desc")));
++    }
++
++    public void testDeferredPendingWrapsPageTotalAndClampsOutOfRangePage() throws Exception {
++        SysUser u = user(2L, "ITD");
++        bindUser(u);
++        List<String> calls = new ArrayList<>();
++        BdapApp row = new BdapApp();
++        row.setId(99);
++        Map<String, Object> stub = new HashMap<>();
++        stub.put("countAppByAssignee", 45L);
++        stub.put("listAppByAssigneeDeferred", Collections.singletonList(row));
++
++        BdapAppServiceImpl svc = service(true, calls, stub, u, Collections.singleton("checker"));
++        // Requesting page 9 with total=45, pageSize=20 clamps to lastPage=3 (offset=40), matching pagehelper.reasonable=true.
++        List<BdapApp> res = svc.listAppByAssignee(page(9, 20, "submittedTime", "desc"));
++
++        assertTrue(res instanceof Page);
++        assertEquals(45L, new PageInfo<>(res).getTotal());
++        assertEquals(1, res.size());
++        assertNull("Must not leave PageHelper ThreadLocal active", PageHelper.getLocalPage());
++        assertEquals(2, calls.size());
++        assertTrue(calls.get(0).startsWith("countAppByAssignee:"));
++        assertTrue(calls.get(1).contains("listAppByAssigneeDeferred:") && calls.get(1).contains(", false, 40, 20]"));
++    }
++
++    public void testDeferredEmptyResultSkipsDetailQuery() throws Exception {
++        SysUser u = user(47L, "ITD");
++        bindUser(u);
++        List<String> calls = new ArrayList<>();
++        Map<String, Object> stub = Collections.singletonMap("countProcessedApp", 0L);
++
++        BdapAppServiceImpl svc = service(true, calls, stub, u, Collections.singleton("empty_role"));
++        List<BdapApp> res = svc.listProcessedApp(page(1, 50, "submittedTime", "desc"));
++
++        assertEquals(0L, new PageInfo<>(res).getTotal());
++        assertTrue(res.isEmpty());
++        assertEquals(1, calls.size());
++        assertTrue(calls.get(0).startsWith("countProcessedApp:"));
++    }
++
++    public void testDeferredProcessingPreservesActionPermissionFlags() throws Exception {
++        SysUser u = user(2L, "ITD");
++        bindUser(u);
++        List<String> calls = new ArrayList<>();
++        BdapApp app = new BdapApp();
++        app.setId(101);
++        app.setStatus("p");
++        app.setTask("usertask2");
++        app.setOwnerId(2L);
++        app.setOwner("Reviewer 2");
++
++        Map<String, Object> stub = new HashMap<>();
++        stub.put("countAppByOwner", 1L);
++        stub.put("listAppByOwnerDeferred", Collections.singletonList(app));
++
++        BdapAppServiceImpl svc = service(true, calls, stub, u, Collections.singleton("checker"));
++        List<BdapApp> res = svc.listAppByOwner(page(1, 20, "submittedTime", "asc"));
++
++        assertEquals(1L, new PageInfo<>(res).getTotal());
++        assertEquals(Boolean.TRUE, res.get(0).getParams().get("canApprove"));
++        assertEquals(Boolean.TRUE, res.get(0).getParams().get("canTransfer"));
++        assertTrue(calls.get(1).contains(", true, 0, 20]"));
++    }
++
++    public void testNonDefaultSortFallsBackToOriginalPageHelperQuery() throws Exception {
++        SysUser u = user(2L, "ITD");
++        bindUser(u);
++        List<String> calls = new ArrayList<>();
++        BdapAppServiceImpl svc = service(true, calls, Collections.emptyMap(), u, Collections.singleton("checker"));
++
++        svc.listAppByAssignee(page(1, 20, "params.bizName", "asc"));
++
++        assertEquals(1, calls.size());
++        assertTrue(calls.get(0).startsWith("listAppByAssignee:"));
++        assertNotNull(PageHelper.getLocalPage());
++        assertEquals("b.biz_name ASC, a.id ASC", PageHelper.getLocalPage().getOrderBy());
++    }
++}
+diff --git a/local/query_indexes_c.sql b/local/query_indexes_c.sql
+new file mode 100644
+index 0000000..059cd71
+--- /dev/null
++++ b/local/query_indexes_c.sql
+@@ -0,0 +1,4 @@
++-- Batch C query indexes (MySQL 8, local profile only).
++-- Installed via run.ensure_query_indexes_c on bocit_local without modifying Phase 2 task_indexes.sql.
++CREATE INDEX ix_app_pending_c ON bdap_app (assign_group, status, owner, assignee, submitted_time, id, app_created_by);
++CREATE INDEX ix_app_processing_c ON bdap_app (owner_id, status, assign_group, submitted_time, id, assignee);
+diff --git a/local/run.py b/local/run.py
+index abe47d4..686112e 100644
+--- a/local/run.py
++++ b/local/run.py
+@@ -98,6 +98,16 @@ def ensure_task_indexes(db):
+         if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
+             sql(statement, db)
+ 
++def ensure_query_indexes_c(db):
++    for statement in Path('local/query_indexes_c.sql').read_text(encoding='utf8').splitlines():
++        if not statement.startswith('CREATE INDEX '):
++            continue
++        _, _, index, _, table, *_ = statement.split()
++        if not sql(f"SHOW INDEX FROM {table} WHERE Key_name='{index}'", db):
++            sql(statement, db)
++    if sql("SHOW INDEX FROM bdap_app WHERE Key_name='ix_app_pending'", db):
++        sql("DROP INDEX ix_app_pending ON bdap_app", db)
++
+ def ensure_approval_columns(db):
+     for column, kind in [('task_id','VARCHAR(100)'), ('owner_id','BIGINT')]:
+         if not sql(f"SHOW COLUMNS FROM bdap_app LIKE '{column}'", db):
+@@ -171,6 +181,7 @@ def start():
+         sp.run([shutil.which('mvn.cmd'),'-B','-ntp','-f','boc-core-workflow/pom.xml','clean','package'],check=True)
+     database()
+     ensure_task_indexes('bocit_local')
++    ensure_query_indexes_c('bocit_local')
+     mappers()
+     token = workflow(jar)
+     migrate_approvals()
