@@ -10,8 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 
-import java.util.Map;
-
 import static com.bocit.bdap.service.ApprovalAccess.require;
 import static com.bocit.bdap.service.ApprovalCommand.Type.*;
 
@@ -43,18 +41,39 @@ public class ApprovalService {
         if (cmd != null && (cmd.type == CLAIM || cmd.type == RELEASE || cmd.type == REASSIGN)) {
             return executeOwnership(cmd);
         }
-        Integer result = transactions.prepare(cmd);
-        if (result != null) return result;
-        String id = cmd.snapshot.requestId;
-        attempt(id);
-        // A duplicate request can arrive while another thread is finishing the original.
-        for (int i = 0; i < 80; i++) {
-            Map<String,Object> status = recovery.status(id);
-            String state = (String) status.get("state");
-            if ("DONE".equals(state)) return ((Number) status.get("app_id")).intValue();
-            if ("MANUAL".equals(state)) throw new PendingApprovalException("MANUAL", id, "操作需人工核对，操作号 ");
-            if (!"RUNNING".equals(state)) break;
-            Thread.sleep(50);
+        ApprovalCommand.Snapshot s = cmd == null ? null : cmd.snapshot;
+        require(s != null && s.requestId != null &&
+                s.requestId.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "缺少有效操作号");
+        SysUser user = access.actor();
+        String digest = cmd.fingerprint(user.getUserId());
+
+        // Fast non-locking duplicate check: return immediately without starting another engine call or polling loop.
+        PreparedOperation existing = transactions.lookupExistingOperation(s.requestId, user.getUserId(), digest);
+        if (existing != null) return resolvePrepared(s.requestId, existing);
+
+        PreparedOperation prepared = transactions.prepare(cmd);
+        if (prepared.kind != PreparedOperation.Kind.NEW) {
+            return resolvePrepared(s.requestId, prepared);
+        }
+
+        String id = s.requestId;
+        Integer committed = attempt(id, true);
+        if (committed != null) return committed;
+
+        RecoveryStore.StateView current = recovery.stateOf(id);
+        if (current != null && "DONE".equals(current.state) && current.appId != null) return current.appId;
+        if (current != null && "MANUAL".equals(current.state)) {
+            throw new PendingApprovalException("MANUAL", id, "操作需人工核对，操作号 ");
+        }
+        throw new PendingApprovalException("PENDING", id, "操作已受理，正在对账，请勿重新发起。操作号 ");
+    }
+
+    private Integer resolvePrepared(String id, PreparedOperation prepared) {
+        if (prepared.kind == PreparedOperation.Kind.DONE && prepared.appId != null) {
+            return prepared.appId;
+        }
+        if ("MANUAL".equals(prepared.recoveryState)) {
+            throw new PendingApprovalException("MANUAL", id, "操作需人工核对，操作号 ");
         }
         throw new PendingApprovalException("PENDING", id, "操作已受理，正在对账，请勿重新发起。操作号 ");
     }
@@ -89,8 +108,12 @@ public class ApprovalService {
     }
 
     void attempt(String id) {
-        int attempt = recovery.acquire(id);
-        if (attempt == 0) return;
+        attempt(id, false);
+    }
+
+    private Integer attempt(String id, boolean initial) {
+        int attempt = initial ? recovery.acquireInitial(id) : recovery.acquire(id);
+        if (attempt == 0) return null;
         String stage = "LOAD";
         try {
             ApprovalIntent intent = recovery.load(id, attempt);
@@ -100,7 +123,7 @@ public class ApprovalService {
             stage = "ENGINE";
             WorkflowInfoDto receipt = workflow.deliver(intent, attempt);
             stage = "LOCAL_COMMIT";
-            transactions.commit(intent, attempt, receipt);
+            return transactions.commit(intent, attempt, receipt);
         } catch (Exception ex) {
             boolean permanent = ex instanceof BusinessException || ex instanceof HttpClientErrorException;
             String reason = stage + (ex instanceof HttpClientErrorException
@@ -108,6 +131,7 @@ public class ApprovalService {
             LOG.warn("Approval request {} attempt {} failed at {} ({})",
                     id, attempt, reason, ex.getClass().getSimpleName());
             recovery.failed(id, attempt, reason, permanent);
+            return null;
         }
     }
 }

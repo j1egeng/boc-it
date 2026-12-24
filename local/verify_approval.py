@@ -81,11 +81,16 @@ def competition(rounds):
         deny(user,path,dict(data,**{'4':'越权字段'}),'字段')
         assert evidence(i) == (2,'p',owner,2,1,2,2,1,1)
         results = race(*[(user,path,data)]*4)
-        assert all(r['code']==0 and r['data']==i for r in results),results
+        done_now = sum(1 for r in results if r['code'] == 0 and r['data'] == i)
+        pending_now = sum(1 for r in results if r.get('state') == 'PENDING' and r.get('requestId') == data['requestId'])
+        assert done_now >= 1 and done_now + pending_now == 4, results
+        if pending_now:
+            resolved = request(user, APP + 'recovery/' + data['requestId'])['data']
+            assert resolved['state'] == 'DONE' and resolved['app_id'] == i, resolved
         deny(user,path,dict(data,**{'3':'不同的意见'}),'操作号')
         deny(user,path,dict(data,requestId=operation()),'任务已变更')
         assert evidence(i) == (3,'c',0,3,2,3,2,0,0), evidence(i)
-        print(f'#{i} winner={user} claims=1/2 duplicate replies=4/4 approvals=1',flush=True)
+        print(f'#{i} winner={user} claims=1/2 duplicate replies=4/4 (done={done_now},pending={pending_now}) approvals=1',flush=True)
 
 def permissions():
     i = submit(1,user='reviewer')

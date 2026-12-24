@@ -1,0 +1,288 @@
+{
+  "timestamp": "2026-12-24T15:08:48",
+  "baseline": false,
+  "benchmark": {
+    "mode": "b1_fast_duplicate",
+    "rounds": 10,
+    "hold_seconds": 2.0,
+    "app_ids": [
+      448,
+      449,
+      450,
+      451,
+      452,
+      453,
+      454,
+      455,
+      456,
+      457
+    ],
+    "first_requests": 10,
+    "first_p50_ms": 2209.97,
+    "first_p95_ms": 2261.45,
+    "duplicate_requests": 40,
+    "dup_p50_ms": 10.84,
+    "dup_p95_ms": 22.12,
+    "dup_max_ms": 25.54,
+    "mean_status_sql_per_dup": 1.0,
+    "max_status_sql_per_dup": 1.0,
+    "all_engine_calls_eq_1": true,
+    "rounds_detail": [
+      {
+        "round": 1,
+        "app_id": 448,
+        "request_id": "5792fa7f-1cc4-48c8-be43-1107d72f58f9",
+        "first_ms": 2240.43,
+        "dup_ms": [
+          22.12,
+          21.43,
+          21.85,
+          22.62
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 2,
+        "app_id": 449,
+        "request_id": "ee06c8be-562b-4249-a9c2-b230fa612f08",
+        "first_ms": 2213.15,
+        "dup_ms": [
+          14.51,
+          13.47,
+          14.32,
+          15.23
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 3,
+        "app_id": 450,
+        "request_id": "a2bdc7fc-9e00-413e-a921-bc9825157f5b",
+        "first_ms": 2206.78,
+        "dup_ms": [
+          10.14,
+          10.16,
+          9.86,
+          10.89
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 4,
+        "app_id": 451,
+        "request_id": "b1e1241d-f931-4498-b1b2-99d1eb53faf5",
+        "first_ms": 2200.11,
+        "dup_ms": [
+          11.13,
+          10.23,
+          10.13,
+          11.58
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 5,
+        "app_id": 452,
+        "request_id": "afab39f8-8a3c-4bcc-b09f-ee8c7a8207dc",
+        "first_ms": 2222.65,
+        "dup_ms": [
+          9.48,
+          8.86,
+          9.32,
+          10.39
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 6,
+        "app_id": 453,
+        "request_id": "bbf91644-21d0-4f6e-b292-a659c867cd25",
+        "first_ms": 2169.34,
+        "dup_ms": [
+          12.27,
+          11.48,
+          10.78,
+          12.58
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 7,
+        "app_id": 454,
+        "request_id": "80fbf2ff-bcef-41d2-befe-c2e3ebb16494",
+        "first_ms": 2213.23,
+        "dup_ms": [
+          10.47,
+          9.57,
+          25.54,
+          11.05
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 8,
+        "app_id": 455,
+        "request_id": "6f6baabd-2e8e-4b36-ab39-16826e7efbdb",
+        "first_ms": 2195.1,
+        "dup_ms": [
+          10.2,
+          11.28,
+          10.9,
+          12.23
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 9,
+        "app_id": 456,
+        "request_id": "67d84632-fe5e-4dcc-9c2d-14d71b44f195",
+        "first_ms": 2206.72,
+        "dup_ms": [
+          9.95,
+          9.08,
+          9.31,
+          11.01
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      },
+      {
+        "round": 10,
+        "app_id": 457,
+        "request_id": "13ee51b0-9ff7-4903-bd96-b1a638c19164",
+        "first_ms": 2261.45,
+        "dup_ms": [
+          9.35,
+          9.19,
+          8.63,
+          9.7
+        ],
+        "dup_states": {
+          "PENDING": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 4,
+        "recovery_select_sql_per_dup": 1.0,
+        "digest_delta": {
+          "SELECT `state` , `app_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4
+        }
+      }
+    ]
+  },
+  "extra_cases": {
+    "b1_2_retry_and_done_replay": {
+      "app_id": 458,
+      "retry_dup_sql_per_req": 1.0,
+      "done_replay_sql": 0,
+      "engine_calls_total": 2
+    },
+    "b1_3_manual_fast_return": {
+      "app_id": 459,
+      "manual_dup_ms": 17.08,
+      "state": "MANUAL"
+    },
+    "b1_5_tamper_while_running": {
+      "app_id": 460,
+      "other_user_msg": "操作号已用于其他请求",
+      "tampered_body_msg": "操作号已用于其他请求"
+    },
+    "b1_7_mixed_batch": {
+      "app_ids": [
+        461,
+        462,
+        463
+      ],
+      "mixed_ms": 198.47,
+      "items": [
+        {
+          "appId": 461,
+          "requestId": "1904c8c6-8ec9-46b3-9877-5187fd40945a",
+          "state": "PENDING",
+          "message": "操作已受理，正在对账，请勿重新发起。操作号 1904c8c6-8ec9-46b3-9877-5187fd40945a"
+        },
+        {
+          "appId": 462,
+          "requestId": "cae5c0e0-23d7-4421-a824-6c07bcbb52cd",
+          "state": "DONE"
+        },
+        {
+          "appId": 463,
+          "requestId": "5877363a-8b2f-4669-aedd-76163ea5eb84",
+          "state": "REJECTED",
+          "message": "仅当前领取人可办理"
+        }
+      ]
+    }
+  }
+}

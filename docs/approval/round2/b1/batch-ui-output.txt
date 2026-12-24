@@ -1,0 +1,5 @@
+PASS browser batch UI: processAll POSTs=1, pending GET reads=2, manual GET reads=1, tracked reload preserved MANUAL requestId
+#467 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1 batch UI #464,#465,#466,#467: all 4 states verified in Chrome & finalized
+Saved raw B1 evidence to docs\approval\round2\b1\batch-ui.json
+PASS verify_b1

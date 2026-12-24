@@ -107,9 +107,22 @@ public class ApprovalTransactions {
         return null;
     }
 
+    /** Non-locking fast lookup for duplicate durable operations before opening any write transaction. */
+    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+    public PreparedOperation lookupExistingOperation(String requestId, Long actorId, String digest) {
+        OperationRecord op = apps.findOperation(requestId);
+        if (op == null) return null;
+        require(actorId.equals(op.getActorId()) && digest.equals(op.getFingerprint()), "操作号已用于其他请求");
+        if (op.getAppId() != null) return PreparedOperation.done(op.getAppId());
+        RecoveryStore.StateView view = recovery.stateOf(requestId);
+        if (view == null) return null;
+        if ("DONE".equals(view.state) && view.appId != null) return PreparedOperation.done(view.appId);
+        return PreparedOperation.existing(view.state);
+    }
+
     // Commit the intent before the first engine mutation. Ownership actions use precheckOwnership/commitOwnership.
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public Integer prepare(ApprovalCommand cmd) throws Exception {
+    public PreparedOperation prepare(ApprovalCommand cmd) throws Exception {
         ApprovalCommand.Snapshot s = cmd.snapshot;
         require(s != null && s.requestId != null &&
                 s.requestId.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "缺少有效操作号");
@@ -118,7 +131,12 @@ public class ApprovalTransactions {
         apps.beginOperation(s.requestId, user.getUserId(), digest, cmd.type.name(), s.taskId, s.version);
         require(digest.equals(apps.operationFingerprint(s.requestId)), "操作号已用于其他请求");
         Integer previous = apps.operationResult(s.requestId);
-        if (previous != null || recovery.exists(s.requestId)) return previous;
+        if (previous != null) return PreparedOperation.done(previous);
+        RecoveryStore.StateView existing = recovery.stateOf(s.requestId);
+        if (existing != null) {
+            if ("DONE".equals(existing.state) && existing.appId != null) return PreparedOperation.done(existing.appId);
+            return PreparedOperation.existing(existing.state);
+        }
 
         BdapApp app;
         AppActionType action;
@@ -169,7 +187,7 @@ public class ApprovalTransactions {
                 forms.validate(cmd, app, businesses.selectBdapBusinessById(app.getBizId()).getFormId(), action);
         }
         recovery.enqueue(ApprovalIntent.capture(cmd, action, app, user, digest, ApprovalWorkflow.decision(app, action)));
-        return null;
+        return PreparedOperation.accepted();
     }
 
     private BdapApp current(ApprovalCommand.Snapshot s) {

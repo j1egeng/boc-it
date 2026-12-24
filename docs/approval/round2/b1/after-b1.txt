@@ -1,0 +1,29 @@
+Action history: ['0', '2']
+B1 round 1/10 #448: first=2240.43ms, dups=[22.1, 21.4, 21.9, 22.6]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 2/10 #449: first=2213.15ms, dups=[14.5, 13.5, 14.3, 15.2]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 3/10 #450: first=2206.78ms, dups=[10.1, 10.2, 9.9, 10.9]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 4/10 #451: first=2200.11ms, dups=[11.1, 10.2, 10.1, 11.6]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 5/10 #452: first=2222.65ms, dups=[9.5, 8.9, 9.3, 10.4]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 6/10 #453: first=2169.34ms, dups=[12.3, 11.5, 10.8, 12.6]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 7/10 #454: first=2213.23ms, dups=[10.5, 9.6, 25.5, 11.1]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 8/10 #455: first=2195.1ms, dups=[10.2, 11.3, 10.9, 12.2]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 9/10 #456: first=2206.72ms, dups=[9.9, 9.1, 9.3, 11.0]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 10/10 #457: first=2261.45ms, dups=[9.3, 9.2, 8.6, 9.7]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+PASS B1 benchmark (b1_fast_duplicate): first_p50=2209.97ms, dup_p50=10.84ms, dup_p95=22.12ms, dup_max=25.54ms, mean_sql/dup=1.0, max_sql/dup=1.0
+#458 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1-2/4 #458: RETRY duplicates preserved quota (attempts=1,retries=1), DONE replay 0 SQL
+#459 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1-3 #459: MANUAL duplicate returned immediately (17.08ms), visibility enforced
+PASS B1-5 #460: impersonation & tampered opinion rejected immediately during RUNNING
+PASS B1-7 #461,#462,#463: mixed batch returned PENDING/DONE/REJECTED fast (198.47ms)
+Saved raw B1 evidence to docs\approval\round2\b1\after-b1.json
+PASS verify_b1

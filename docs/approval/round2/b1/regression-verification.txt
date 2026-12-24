@@ -1,0 +1,377 @@
+=== 1. verify_archive.py ===
+before valid 664 / 1326 P50 361.05 P95 468.38 RPS 43.8 errors 0
+after valid 3310 / 3310 P50 162.38 P95 230.28 RPS 109.96 errors 0
+PASS 8156 samples, 30 summary rows including both mixed totals
+PASS archive links, restart case, concurrency and audit records
+EXIT_CODE=0
+=== 2. bocit-bdap unit tests (ApprovalStateTest + OwnershipShortTransactionTest + DuplicateFastStatusTest) ===
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO]
+[INFO] bocit                                                              [pom]
+[INFO] bocit-common                                                       [jar]
+[INFO] bocit-system                                                       [jar]
+[INFO] bocit-interfaces                                                   [jar]
+[INFO] bocit-framework                                                    [jar]
+[INFO] bocit-bdap                                                         [jar]
+[INFO]
+[INFO] --------------------------< com.bocit:bocit >---------------------------
+[INFO] Building bocit 1.0                                                 [1/6]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO]
+[INFO] -----------------------< com.bocit:bocit-common >-----------------------
+[INFO] Building bocit-common 1.0                                          [2/6]
+[INFO]   from bocit-common\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ bocit-common ---
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-common\src\main\resources
+[INFO]
+[INFO] --- compiler:3.8.1:compile (default-compile) @ bocit-common ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ bocit-common ---
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-common\src\test\resources
+[INFO]
+[INFO] --- compiler:3.8.1:testCompile (default-testCompile) @ bocit-common ---
+[INFO] No sources to compile
+[INFO]
+[INFO] --- surefire:3.2.5:test (default-test) @ bocit-common ---
+[INFO] No tests to run.
+[INFO]
+[INFO] -----------------------< com.bocit:bocit-system >-----------------------
+[INFO] Building bocit-system 1.0                                          [3/6]
+[INFO]   from bocit-system\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ bocit-system ---
+[INFO] Copying 17 resources from src\main\resources to target\classes
+[INFO]
+[INFO] --- compiler:3.8.1:compile (default-compile) @ bocit-system ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ bocit-system ---
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-system\src\test\resources
+[INFO]
+[INFO] --- compiler:3.8.1:testCompile (default-testCompile) @ bocit-system ---
+[INFO] No sources to compile
+[INFO]
+[INFO] --- surefire:3.2.5:test (default-test) @ bocit-system ---
+[INFO] No tests to run.
+[INFO]
+[INFO] ---------------------< com.bocit:bocit-interfaces >---------------------
+[INFO] Building bocit-interfaces 1.0                                      [4/6]
+[INFO]   from bocit-interfaces\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ bocit-interfaces ---
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-interfaces\src\main\resources
+[INFO]
+[INFO] --- compiler:3.8.1:compile (default-compile) @ bocit-interfaces ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ bocit-interfaces ---
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-interfaces\src\test\resources
+[INFO]
+[INFO] --- compiler:3.8.1:testCompile (default-testCompile) @ bocit-interfaces ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- surefire:3.2.5:test (default-test) @ bocit-interfaces ---
+[INFO]
+[INFO] ---------------------< com.bocit:bocit-framework >----------------------
+[INFO] Building bocit-framework 1.0                                       [5/6]
+[INFO]   from bocit-framework\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ bocit-framework ---
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-framework\src\main\resources
+[INFO]
+[INFO] --- compiler:3.8.1:compile (default-compile) @ bocit-framework ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ bocit-framework ---
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-framework\src\test\resources
+[INFO]
+[INFO] --- compiler:3.8.1:testCompile (default-testCompile) @ bocit-framework ---
+[INFO] No sources to compile
+[INFO]
+[INFO] --- surefire:3.2.5:test (default-test) @ bocit-framework ---
+[INFO] No tests to run.
+[INFO]
+[INFO] ------------------------< com.bocit:bocit-bdap >------------------------
+[INFO] Building bocit-bdap 1.0                                            [6/6]
+[INFO]   from bocit-bdap\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ bocit-bdap ---
+[INFO] Copying 59 resources from src\main\resources to target\classes
+[INFO]
+[INFO] --- compiler:3.8.1:compile (default-compile) @ bocit-bdap ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ bocit-bdap ---
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-bdap\src\test\resources
+[INFO]
+[INFO] --- compiler:3.8.1:testCompile (default-testCompile) @ bocit-bdap ---
+[INFO] Changes detected - recompiling the module!
+[INFO] Compiling 5 source files to E:\study flies\���и�ϰ\��Ŀ\boc-it\bocit-bdap\target\test-classes
+[INFO]
+[INFO] --- surefire:3.2.5:test (default-test) @ bocit-bdap ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junit.JUnit3Provider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.bocit.bdap.service.ApprovalStateTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.519 s -- in com.bocit.bdap.service.ApprovalStateTest
+[INFO] Running com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.536 s -- in com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Running com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.082 s -- in com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for bocit 1.0:
+[INFO]
+[INFO] bocit .............................................. SUCCESS [  0.002 s]
+[INFO] bocit-common ....................................... SUCCESS [  1.190 s]
+[INFO] bocit-system ....................................... SUCCESS [  0.217 s]
+[INFO] bocit-interfaces ................................... SUCCESS [  0.107 s]
+[INFO] bocit-framework .................................... SUCCESS [  0.207 s]
+[INFO] bocit-bdap ......................................... SUCCESS [  5.320 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  7.294 s
+[INFO] Finished at: 2026-12-24T15:10:52+08:00
+[INFO] ------------------------------------------------------------------------
+EXIT_CODE=0
+=== 3. boc-core-workflow unit tests ===
+[INFO] Scanning for projects...
+[INFO]
+[INFO] -------------------< local.bocit:boc-core-workflow >--------------------
+[INFO] Building boc-core-workflow 1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.2.0:resources (default-resources) @ boc-core-workflow ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Using 'UTF-8' encoding to copy filtered properties files.
+[INFO] Copying 1 resource
+[INFO] Copying 3 resources
+[INFO]
+[INFO] --- compiler:3.10.1:compile (default-compile) @ boc-core-workflow ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- resources:3.2.0:testResources (default-testResources) @ boc-core-workflow ---
+[INFO] Using 'UTF-8' encoding to copy filtered resources.
+[INFO] Using 'UTF-8' encoding to copy filtered properties files.
+[INFO] skip non existing resourceDirectory E:\study flies\���и�ϰ\��Ŀ\boc-it\boc-core-workflow\src\test\resources
+[INFO]
+[INFO] --- compiler:3.10.1:testCompile (default-testCompile) @ boc-core-workflow ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- surefire:2.22.2:test (default-test) @ boc-core-workflow ---
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running local.workflow.WorkflowTest
+15:10:58.142 [main] ERROR org.activiti.engine.impl.interceptor.CommandContext - Error while closing command context
+15:11:00.007 [main] ERROR org.activiti.engine.impl.interceptor.CommandContext - Error while closing command context
+15:11:00.159 [main] ERROR org.activiti.engine.impl.interceptor.CommandContext - Error while closing command context
+15:11:00.355 [main] ERROR org.activiti.engine.impl.interceptor.CommandContext - Error while closing command context
+15:11:00.558 [main] ERROR org.activiti.engine.impl.interceptor.CommandContext - Error while closing command context
+15:11:00.829 [main] ERROR org.activiti.engine.impl.interceptor.CommandContext - Error while closing command context
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.267 s - in local.workflow.WorkflowTest
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  8.202 s
+[INFO] Finished at: 2026-12-24T15:11:01+08:00
+[INFO] ------------------------------------------------------------------------
+EXIT_CODE=0
+=== 4a. start regular mode ===
+Local MySQL port: 44422
+Ready: http://127.0.0.1:8082/it/login
+EXIT_CODE=0
+=== 4b. audit B1 benchmark & extra (448..463) ===
+Applications / completed / closed / invalid terminal fields 16 16 0 0
+Operations / matching receipts and finished tasks / pending or uncleared 32 32 0
+Historical tasks / distinct completed task receipts / active tasks 32 32 0
+Start receipts / distinct instances 16 16
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 64 64 0 0 0
+Completed / closed / completion cards / mismatches 16 0 16 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+EXIT_CODE=0
+=== 4c. audit B1 batch UI (464..467) ===
+Applications / completed / closed / invalid terminal fields 4 4 0 0
+Operations / matching receipts and finished tasks / pending or uncleared 8 8 0
+Historical tasks / distinct completed task receipts / active tasks 8 8 0
+Start receipts / distinct instances 4 4
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 16 16 0 0 0
+Completed / closed / completion cards / mismatches 4 0 4 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+EXIT_CODE=0
+=== 4d. verify_state.py ===
+Action history: ['0', '4', '2']
+PASS #468 transfer once, task ID unchanged, old owner blocked, new owner approved
+Action history: ['0', '2']
+Action history: ['0', '2']
+PASS #469, #470 mixed batch isolated failures, replay safe, same outcome as single approval
+PASS #471 execution rejects approval, return needs reason, applicant may close
+PASS
+EXIT_CODE=0
+=== 4e. verify_workflow.py ===
+Application 472 status r role developer
+Application 472 status c role None
+Action history: ['0', '1', '3', '2']
+Application 473 status x role None
+Application 474 status p role opwt_maker
+Application 474 status rt role developer
+Application 474 status p role opwt_maker
+Application 474 status c role None
+Action history: ['0', '2', '6', '3', '5']
+Application 475 status r role developer
+Application 475 status p role checker
+Application 475 status p role lead
+Application 475 status c role None
+Action history: ['0', '1', '3', '2', '1', '2', '2', '5']
+PASS
+EXIT_CODE=0
+=== 4f. verify_approval.py (no-delay 4-way concurrency) ===
+PASS role/department/applicant, release and reclaim, close and resubmit permissions
+#477 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#478 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#479 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#480 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#481 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#482 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#483 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#484 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#485 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#486 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+Action history: ['0', '2', '1', '2', '2', '5']
+PASS repeated lead node, different keys racing to approve, engine and comments
+PASS batch ownership and duplicate approval
+PASS
+EXIT_CODE=0
+=== 4g. verify_notifications.py ===
+Checking assignment 490
+PASS #490 3 candidates, cross-user read denied, release and transfer, 1 reminder after repeated scans
+PASS #491 applicant excluded, 0 reminders after completion
+PASS #492 return and resubmit, only the new execution task alerted
+PASS #493 rejected then closed, 0 reminders after close
+PASS #494 4 injected failures, 1/2/4 minute backoff, manual queue, admin-only retry
+PASS #495 pending reconciliation hidden, 0 stale reminders, 1 completion after history repair
+PASS notification scenarios
+EXIT_CODE=0
+=== 4h. audit regular regression (468..495) ===
+Applications / completed / closed / invalid terminal fields 28 24 4 0
+Operations / matching receipts and finished tasks / pending or uncleared 79 79 0
+Historical tasks / distinct completed task receipts / active tasks 79 79 0
+Start receipts / distinct instances 28 28
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 135 135 3 0 0
+Completed / closed / completion cards / mismatches 24 4 24 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+EXIT_CODE=0
+=== 4i. stop regular mode ===
+BOC IT local demo stopped.
+EXIT_CODE=0
+=== 5a. start recovery-test mode ===
+Local MySQL port: 44422
+Ready: http://127.0.0.1:8082/it/login
+EXIT_CODE=0
+=== 5b. verify_recovery.py ===
+#496 2 attempts: ACCEPTED RUNNING HISTORY_NOT_STARTED RETRY_ENGINE RUNNING HISTORY_STARTED DELIVERED
+#496 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '2']
+#497 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS mixed batch PENDING/DONE, isolated 503, replay safe
+#499 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_LOCAL_COMMIT RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '2', '2', '5']
+#500 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS retry limit, manual queue, owner visibility, admin requeue
+PASS recovery scenarios
+EXIT_CODE=0
+=== 5c. verify_recovery.py --ui (Chrome Playwright single-item recovery) ===
+PASS browser completion callback, POSTs 1 status reads 2
+#501 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+EXIT_CODE=0
+=== 5d. audit recovery & UI regression (496..501) ===
+Applications / completed / closed / invalid terminal fields 6 6 0 0
+Operations / matching receipts and finished tasks / pending or uncleared 14 14 0
+Historical tasks / distinct completed task receipts / active tasks 14 14 0
+Start receipts / distinct instances 6 6
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 26 26 0 0 0
+Completed / closed / completion cards / mismatches 6 0 6 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+EXIT_CODE=0
+=== 5e. stop recovery-test mode ===
+BOC IT local demo stopped.
+EXIT_CODE=0
+=== 6a. start short-tx-test mode (Batch A regression) ===
+Local MySQL port: 44422
+Ready: http://127.0.0.1:8082/it/login
+EXIT_CODE=0
+=== 6b. verify_short_tx.py (rounds=3 quick Batch A check) ===
+A1 round 1/3 #502: CLAIM=LOCK_OK(291.92ms), REASSIGN=LOCK_OK(291.35ms), RELEASE=LOCK_OK(343.72ms)
+A1 round 2/3 #503: CLAIM=LOCK_OK(359.56ms), REASSIGN=LOCK_OK(345.04ms), RELEASE=LOCK_OK(284.19ms)
+A1 round 3/3 #504: CLAIM=LOCK_OK(281.2ms), REASSIGN=LOCK_OK(281.75ms), RELEASE=LOCK_OK(281.9ms)
+PASS A1 (short_tx): acquired=9/9, conflicts=0/9, verify_logs_no_tx=9
+PASS A2-1 #505: B claimed during A's post-verify pause; A rejected cleanly
+PASS A2-2 #506: release+reclaim bumped version 2->4; stale REASSIGN rejected
+PASS A2-3 #507: disabled target rejected at short commit; zero mutations
+PASS A2-4a #508: revoked checker role rejected at commit; restored & finished
+PASS A2-4b #509: revoked developer role rejected at commit; restored & finished
+#510 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+PASS A2-5 #510: blocked_app rejected stale RELEASE; recovery completed cleanly
+PASS A3-1/2/3 #511: 4-way same-key OK, engine-down replay 0 calls, tamper denied
+PASS A3-4: 10/10 different-key 2-way claim races strictly 1 winner
+PASS A4-1 #522: searchInstanceStatus timeout left DB untouched; retry succeeded
+PASS A4-2 #523: HTTP 503 on CLAIM/REASSIGN/RELEASE left zero orphans
+PASS A4-3/4 #524: engine completed / taskId mismatch / role mismatch rejected cleanly
+PASS A4-4b #526: instance mismatch/contradiction/missing rejected across CLAIM/REASSIGN/RELEASE; same-key retry & fast replay OK
+PASS A4-5 #527,#528: batch claimAll isolated 503 failure; retry idempotent & succeeded
+PASS A4-5b #529,#530: batch claimAll isolated instance mismatch (REJECTED/DONE); retry OK
+PASS A5 #531: inbox failure rolled back owner/version/comment/op/inbox; retry committed once
+PASS verify_short_tx
+EXIT_CODE=0
+=== 6c. audit Batch A regression (502..531) ===
+Applications / completed / closed / invalid terminal fields 30 30 0 0
+Operations / matching receipts and finished tasks / pending or uncleared 60 60 0
+Historical tasks / distinct completed task receipts / active tasks 60 60 0
+Start receipts / distinct instances 30 30
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 120 120 0 0 0
+Completed / closed / completion cards / mismatches 30 0 30 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+EXIT_CODE=0
+=== 6d. stop short-tx-test mode ===
+BOC IT local demo stopped.
+EXIT_CODE=0
+=== ALL B1 REGRESSIONS PASSED ===

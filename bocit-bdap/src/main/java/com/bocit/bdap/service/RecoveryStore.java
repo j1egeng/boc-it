@@ -26,10 +26,22 @@ public class RecoveryStore {
         this.db = new JdbcTemplate(source);
     }
 
+    static final class StateView {
+        final String state;
+        final Integer appId;
+
+        StateView(String state, Integer appId) {
+            this.state = state;
+            this.appId = appId;
+        }
+    }
+
     void enqueue(ApprovalIntent intent) throws IOException {
         ApprovalCommand.Snapshot s = intent.command.snapshot;
-        db.update("insert into bdap_recovery(request_id,actor_id,app_id,blocked_app,execution_id,task_id,state,payload)" +
-                " values(?,?,?,?,?,?,'PENDING',?)", s.requestId, intent.actorId, s.appId, s.appId,
+        // Brief 2-second grace window lets the owning HTTP thread acquire the initial attempt
+        // without racing the 1-second background worker, while still recovering promptly on crash.
+        db.update("insert into bdap_recovery(request_id,actor_id,app_id,blocked_app,execution_id,task_id,state,due_at,payload)" +
+                " values(?,?,?,?,?,?,'PENDING',timestampadd(second,2,now(3)),?)", s.requestId, intent.actorId, s.appId, s.appId,
                 intent.request.getExecutionId(), s.taskId, JSON.writeValueAsString(intent));
         event(s.requestId, 0, "ACCEPTED");
     }
@@ -52,6 +64,16 @@ public class RecoveryStore {
         return !db.queryForList("select request_id from bdap_recovery where request_id=?", String.class, id).isEmpty();
     }
 
+    StateView stateOf(String id) {
+        List<StateView> rows = db.query(
+                "select state, app_id from bdap_recovery where request_id=?",
+                (rs, rowNum) -> {
+                    Object raw = rs.getObject("app_id");
+                    return new StateView(rs.getString("state"), raw == null ? null : ((Number) raw).intValue());
+                }, id);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     public List<Map<String,Object>> manual() {
         return db.queryForList(SUMMARY + "where state='MANUAL' order by updated_at limit 100");
     }
@@ -64,6 +86,16 @@ public class RecoveryStore {
     List<String> due() {
         return db.queryForList("select request_id from bdap_recovery where " + DUE +
                 " order by due_at limit 20", String.class);
+    }
+
+    @Transactional
+    public int acquireInitial(String id) {
+        int rows = db.update("update bdap_recovery set state='RUNNING',attempts=attempts+1," +
+                "due_at=timestampadd(second,75,now(3)) where request_id=? and state='PENDING'", id);
+        if (rows == 0) return 0;
+        int attempt = db.queryForObject("select attempts from bdap_recovery where request_id=?", Integer.class, id);
+        event(id, attempt, "RUNNING");
+        return attempt;
     }
 
     @Transactional

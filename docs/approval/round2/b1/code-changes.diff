@@ -1,0 +1,850 @@
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
+index d05fde6..bb4e4dc 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
+@@ -10,8 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.stereotype.Service;
+ import org.springframework.web.client.HttpClientErrorException;
+ 
+-import java.util.Map;
+-
+ import static com.bocit.bdap.service.ApprovalAccess.require;
+ import static com.bocit.bdap.service.ApprovalCommand.Type.*;
+ 
+@@ -43,18 +41,39 @@ public class ApprovalService {
+         if (cmd != null && (cmd.type == CLAIM || cmd.type == RELEASE || cmd.type == REASSIGN)) {
+             return executeOwnership(cmd);
+         }
+-        Integer result = transactions.prepare(cmd);
+-        if (result != null) return result;
+-        String id = cmd.snapshot.requestId;
+-        attempt(id);
+-        // A duplicate request can arrive while another thread is finishing the original.
+-        for (int i = 0; i < 80; i++) {
+-            Map<String,Object> status = recovery.status(id);
+-            String state = (String) status.get("state");
+-            if ("DONE".equals(state)) return ((Number) status.get("app_id")).intValue();
+-            if ("MANUAL".equals(state)) throw new PendingApprovalException("MANUAL", id, "操作需人工核对，操作号 ");
+-            if (!"RUNNING".equals(state)) break;
+-            Thread.sleep(50);
++        ApprovalCommand.Snapshot s = cmd == null ? null : cmd.snapshot;
++        require(s != null && s.requestId != null &&
++                s.requestId.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "缺少有效操作号");
++        SysUser user = access.actor();
++        String digest = cmd.fingerprint(user.getUserId());
++
++        // Fast non-locking duplicate check: return immediately without starting another engine call or polling loop.
++        PreparedOperation existing = transactions.lookupExistingOperation(s.requestId, user.getUserId(), digest);
++        if (existing != null) return resolvePrepared(s.requestId, existing);
++
++        PreparedOperation prepared = transactions.prepare(cmd);
++        if (prepared.kind != PreparedOperation.Kind.NEW) {
++            return resolvePrepared(s.requestId, prepared);
++        }
++
++        String id = s.requestId;
++        Integer committed = attempt(id, true);
++        if (committed != null) return committed;
++
++        RecoveryStore.StateView current = recovery.stateOf(id);
++        if (current != null && "DONE".equals(current.state) && current.appId != null) return current.appId;
++        if (current != null && "MANUAL".equals(current.state)) {
++            throw new PendingApprovalException("MANUAL", id, "操作需人工核对，操作号 ");
++        }
++        throw new PendingApprovalException("PENDING", id, "操作已受理，正在对账，请勿重新发起。操作号 ");
++    }
++
++    private Integer resolvePrepared(String id, PreparedOperation prepared) {
++        if (prepared.kind == PreparedOperation.Kind.DONE && prepared.appId != null) {
++            return prepared.appId;
++        }
++        if ("MANUAL".equals(prepared.recoveryState)) {
++            throw new PendingApprovalException("MANUAL", id, "操作需人工核对，操作号 ");
+         }
+         throw new PendingApprovalException("PENDING", id, "操作已受理，正在对账，请勿重新发起。操作号 ");
+     }
+@@ -89,8 +108,12 @@ public class ApprovalService {
+     }
+ 
+     void attempt(String id) {
+-        int attempt = recovery.acquire(id);
+-        if (attempt == 0) return;
++        attempt(id, false);
++    }
++
++    private Integer attempt(String id, boolean initial) {
++        int attempt = initial ? recovery.acquireInitial(id) : recovery.acquire(id);
++        if (attempt == 0) return null;
+         String stage = "LOAD";
+         try {
+             ApprovalIntent intent = recovery.load(id, attempt);
+@@ -100,7 +123,7 @@ public class ApprovalService {
+             stage = "ENGINE";
+             WorkflowInfoDto receipt = workflow.deliver(intent, attempt);
+             stage = "LOCAL_COMMIT";
+-            transactions.commit(intent, attempt, receipt);
++            return transactions.commit(intent, attempt, receipt);
+         } catch (Exception ex) {
+             boolean permanent = ex instanceof BusinessException || ex instanceof HttpClientErrorException;
+             String reason = stage + (ex instanceof HttpClientErrorException
+@@ -108,6 +131,7 @@ public class ApprovalService {
+             LOG.warn("Approval request {} attempt {} failed at {} ({})",
+                     id, attempt, reason, ex.getClass().getSimpleName());
+             recovery.failed(id, attempt, reason, permanent);
++            return null;
+         }
+     }
+ }
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
+index 262ebab..b729c9e 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
+@@ -107,9 +107,22 @@ public class ApprovalTransactions {
+         return null;
+     }
+ 
++    /** Non-locking fast lookup for duplicate durable operations before opening any write transaction. */
++    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
++    public PreparedOperation lookupExistingOperation(String requestId, Long actorId, String digest) {
++        OperationRecord op = apps.findOperation(requestId);
++        if (op == null) return null;
++        require(actorId.equals(op.getActorId()) && digest.equals(op.getFingerprint()), "操作号已用于其他请求");
++        if (op.getAppId() != null) return PreparedOperation.done(op.getAppId());
++        RecoveryStore.StateView view = recovery.stateOf(requestId);
++        if (view == null) return null;
++        if ("DONE".equals(view.state) && view.appId != null) return PreparedOperation.done(view.appId);
++        return PreparedOperation.existing(view.state);
++    }
++
+     // Commit the intent before the first engine mutation. Ownership actions use precheckOwnership/commitOwnership.
+     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+-    public Integer prepare(ApprovalCommand cmd) throws Exception {
++    public PreparedOperation prepare(ApprovalCommand cmd) throws Exception {
+         ApprovalCommand.Snapshot s = cmd.snapshot;
+         require(s != null && s.requestId != null &&
+                 s.requestId.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"), "缺少有效操作号");
+@@ -118,7 +131,12 @@ public class ApprovalTransactions {
+         apps.beginOperation(s.requestId, user.getUserId(), digest, cmd.type.name(), s.taskId, s.version);
+         require(digest.equals(apps.operationFingerprint(s.requestId)), "操作号已用于其他请求");
+         Integer previous = apps.operationResult(s.requestId);
+-        if (previous != null || recovery.exists(s.requestId)) return previous;
++        if (previous != null) return PreparedOperation.done(previous);
++        RecoveryStore.StateView existing = recovery.stateOf(s.requestId);
++        if (existing != null) {
++            if ("DONE".equals(existing.state) && existing.appId != null) return PreparedOperation.done(existing.appId);
++            return PreparedOperation.existing(existing.state);
++        }
+ 
+         BdapApp app;
+         AppActionType action;
+@@ -169,7 +187,7 @@ public class ApprovalTransactions {
+                 forms.validate(cmd, app, businesses.selectBdapBusinessById(app.getBizId()).getFormId(), action);
+         }
+         recovery.enqueue(ApprovalIntent.capture(cmd, action, app, user, digest, ApprovalWorkflow.decision(app, action)));
+-        return null;
++        return PreparedOperation.accepted();
+     }
+ 
+     private BdapApp current(ApprovalCommand.Snapshot s) {
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/PreparedOperation.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/PreparedOperation.java
+new file mode 100644
+index 0000000..a28c67e
+--- /dev/null
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/PreparedOperation.java
+@@ -0,0 +1,28 @@
++package com.bocit.bdap.service;
++
++/** Result of preparing a durable workflow operation: newly accepted, already done, or already in recovery. */
++final class PreparedOperation {
++    enum Kind { NEW, DONE, EXISTING }
++
++    final Kind kind;
++    final Integer appId;
++    final String recoveryState;
++
++    private PreparedOperation(Kind kind, Integer appId, String recoveryState) {
++        this.kind = kind;
++        this.appId = appId;
++        this.recoveryState = recoveryState;
++    }
++
++    static PreparedOperation accepted() {
++        return new PreparedOperation(Kind.NEW, null, "PENDING");
++    }
++
++    static PreparedOperation done(Integer appId) {
++        return new PreparedOperation(Kind.DONE, appId, "DONE");
++    }
++
++    static PreparedOperation existing(String recoveryState) {
++        return new PreparedOperation(Kind.EXISTING, null, recoveryState);
++    }
++}
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
+index 716f63f..9cfa9e8 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
+@@ -26,10 +26,22 @@ public class RecoveryStore {
+         this.db = new JdbcTemplate(source);
+     }
+ 
++    static final class StateView {
++        final String state;
++        final Integer appId;
++
++        StateView(String state, Integer appId) {
++            this.state = state;
++            this.appId = appId;
++        }
++    }
++
+     void enqueue(ApprovalIntent intent) throws IOException {
+         ApprovalCommand.Snapshot s = intent.command.snapshot;
+-        db.update("insert into bdap_recovery(request_id,actor_id,app_id,blocked_app,execution_id,task_id,state,payload)" +
+-                " values(?,?,?,?,?,?,'PENDING',?)", s.requestId, intent.actorId, s.appId, s.appId,
++        // Brief 2-second grace window lets the owning HTTP thread acquire the initial attempt
++        // without racing the 1-second background worker, while still recovering promptly on crash.
++        db.update("insert into bdap_recovery(request_id,actor_id,app_id,blocked_app,execution_id,task_id,state,due_at,payload)" +
++                " values(?,?,?,?,?,?,'PENDING',timestampadd(second,2,now(3)),?)", s.requestId, intent.actorId, s.appId, s.appId,
+                 intent.request.getExecutionId(), s.taskId, JSON.writeValueAsString(intent));
+         event(s.requestId, 0, "ACCEPTED");
+     }
+@@ -52,6 +64,16 @@ public class RecoveryStore {
+         return !db.queryForList("select request_id from bdap_recovery where request_id=?", String.class, id).isEmpty();
+     }
+ 
++    StateView stateOf(String id) {
++        List<StateView> rows = db.query(
++                "select state, app_id from bdap_recovery where request_id=?",
++                (rs, rowNum) -> {
++                    Object raw = rs.getObject("app_id");
++                    return new StateView(rs.getString("state"), raw == null ? null : ((Number) raw).intValue());
++                }, id);
++        return rows.isEmpty() ? null : rows.get(0);
++    }
++
+     public List<Map<String,Object>> manual() {
+         return db.queryForList(SUMMARY + "where state='MANUAL' order by updated_at limit 100");
+     }
+@@ -66,6 +88,16 @@ public class RecoveryStore {
+                 " order by due_at limit 20", String.class);
+     }
+ 
++    @Transactional
++    public int acquireInitial(String id) {
++        int rows = db.update("update bdap_recovery set state='RUNNING',attempts=attempts+1," +
++                "due_at=timestampadd(second,75,now(3)) where request_id=? and state='PENDING'", id);
++        if (rows == 0) return 0;
++        int attempt = db.queryForObject("select attempts from bdap_recovery where request_id=?", Integer.class, id);
++        event(id, attempt, "RUNNING");
++        return attempt;
++    }
++
+     @Transactional
+     public int acquire(String id) {
+         // attempts is monotonic, even across manual requeues. Fence a late worker by this value.
+diff --git a/bocit-bdap/src/main/resources/static/js/approval.js b/bocit-bdap/src/main/resources/static/js/approval.js
+index 9036fdd..bf5f476 100644
+--- a/bocit-bdap/src/main/resources/static/js/approval.js
++++ b/bocit-bdap/src/main/resources/static/js/approval.js
+@@ -3,6 +3,23 @@ var approval = (function () {
+     var keys = {};
+     var busy = false;
+     var base = ctx + "bdap/bdapApp/";
++    var storageKey = "bocit.approval.tracked.v1";
++    var labels = {
++        DONE: {text: "成功", cls: "label-primary"},
++        PENDING: {text: "待查", cls: "label-warning"},
++        MANUAL: {text: "人工", cls: "label-danger"},
++        REJECTED: {text: "拒绝", cls: "label-default"},
++        UNKNOWN: {text: "待核对", cls: "label-warning"}
++    };
++
++    function escapeHtml(text) {
++        return String(text == null ? "" : text)
++            .replace(/&/g, "&amp;")
++            .replace(/</g, "&lt;")
++            .replace(/>/g, "&gt;")
++            .replace(/"/g, "&quot;")
++            .replace(/'/g, "&#39;");
++    }
+ 
+     function operation(key) {
+         if (!keys[key]) keys[key] = window.crypto.randomUUID();
+@@ -14,28 +31,256 @@ var approval = (function () {
+             requestId: operation([action, row.id, row.version, row.taskId].join("/"))};
+     }
+ 
+-    function follow(id, done, remaining) {
++    function loadTracked() {
++        try {
++            var raw = window.sessionStorage && window.sessionStorage.getItem(storageKey);
++            var parsed = raw ? JSON.parse(raw) : [];
++            return Array.isArray(parsed) ? parsed : [];
++        } catch (e) {
++            return [];
++        }
++    }
++
++    function saveTracked(list) {
++        try {
++            if (window.sessionStorage) {
++                window.sessionStorage.setItem(storageKey, JSON.stringify(list.slice(0, 20)));
++            }
++        } catch (e) {}
++    }
++
++    function remember(entry) {
++        if (!entry || !entry.requestId) return;
++        var list = loadTracked().filter(function (x) { return x.requestId !== entry.requestId; });
++        if (entry.state !== "DONE") {
++            list.unshift({
++                requestId: entry.requestId,
++                appId: entry.appId || null,
++                action: entry.action || "",
++                state: entry.state || "PENDING",
++                message: entry.message || "",
++                updatedAt: new Date().toISOString()
++            });
++        }
++        saveTracked(list);
++        renderTrackedPanel();
++    }
++
++    function panelHost() {
++        var table = $("#bootstrap-table").closest(".select-table");
++        if (table.length) return {el: table, mode: "before"};
++        var container = $(".container-div").first();
++        if (container.length) return {el: container, mode: "prepend"};
++        return {el: $("body"), mode: "prepend"};
++    }
++
++    function mountPanel(id, html) {
++        var existing = $("#" + id);
++        if (existing.length) {
++            existing.replaceWith(html);
++            return;
++        }
++        var host = panelHost();
++        if (host.mode === "before") host.el.before(html);
++        else host.el.prepend(html);
++    }
++
++    function badge(state) {
++        var info = labels[state] || labels.UNKNOWN;
++        return '<span class="label ' + info.cls + '">' + info.text + "</span>";
++    }
++
++    function queryStatus(id, onResult) {
++        return $.getJSON(base + "recovery/" + encodeURIComponent(id)).done(function (result) {
++            if (result && result.code === 0 && result.data) {
++                var row = result.data;
++                var st = row.state === "DONE" ? "DONE" : (row.state === "MANUAL" ? "MANUAL" : "PENDING");
++                remember({
++                    requestId: id,
++                    appId: row.app_id,
++                    state: st,
++                    message: st === "DONE" ? "对账完成，操作已生效"
++                        : (st === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新")
++                });
++                if (onResult) onResult({ok: true, state: st, row: row});
++            } else {
++                var msg = (result && result.msg) ? result.msg : "无法获取操作状态";
++                if (onResult) onResult({ok: false, state: "UNKNOWN", msg: msg});
++            }
++        }).fail(function () {
++            if (onResult) onResult({ok: false, state: "UNKNOWN", msg: "暂时无法查询进度"});
++        });
++    }
++
++    function renderTrackedPanel() {
++        var list = loadTracked();
++        if (!list.length) {
++            $("#approval-tracked-panel").remove();
++            return;
++        }
++        var rowsHtml = list.map(function (item) {
++            var appLabel = item.appId ? ("申请 #" + escapeHtml(item.appId)) : "待核对申请";
++            return '<tr data-tracked-request="' + escapeHtml(item.requestId) + '" data-state="' + escapeHtml(item.state) + '">' +
++                "<td>" + appLabel + "</td>" +
++                '<td><code>' + escapeHtml(item.requestId) + "</code></td>" +
++                '<td class="tracked-state">' + badge(item.state) + "</td>" +
++                '<td class="tracked-msg">' + escapeHtml(item.message) + "</td>" +
++                '<td><button type="button" class="btn btn-xs btn-info" onclick="approval.checkTracked(\'' +
++                escapeHtml(item.requestId) + '\')">查原号进度</button></td>' +
++                "</tr>";
++        }).join("");
++        var html = '<div id="approval-tracked-panel" class="alert alert-warning" style="margin:10px 0;background:#fffbe6;border-color:#ffe58f;color:#333;">' +
++            '<div><strong>待核对操作号（仅查原号，不重复提交）</strong></div>' +
++            '<table class="table table-condensed" style="margin:6px 0 0 0;"><thead><tr>' +
++            "<th>申请</th><th>原操作号</th><th>状态</th><th>说明</th><th>操作</th>" +
++            "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>";
++        mountPanel("approval-tracked-panel", html);
++    }
++
++    function checkTracked(id) {
++        queryStatus(id, function (res) {
++            if (res.ok && res.state === "DONE") {
++                if ($.modal && $.modal.msgSuccess) $.modal.msgSuccess("操作号 " + id + " 已生效");
++                if ($.table && $("#bootstrap-table").length) $.table.refresh();
++            } else if (!res.ok) {
++                var tr = $('tr[data-tracked-request="' + id + '"]');
++                if (tr.length) tr.find(".tracked-msg").text(res.msg);
++            }
++        });
++    }
++
++    function follow(id, done, remaining, meta) {
+         // Only poll the accepted command. Never replay a form with a new request ID.
++        remember({requestId: id, appId: meta && meta.appId, action: meta && meta.action, state: "PENDING", message: "正在核对工作流结果"});
+         setTimeout(function () {
+-            $.getJSON(base + "recovery/" + id).done(function (result) {
+-                var row = result.data;
+-                if (row && row.state === "DONE") {
++            queryStatus(id, function (res) {
++                if (res.ok && res.state === "DONE") {
+                     busy = false;
+                     $.modal.closeLoading();
+-                    done({code: 0, data: row.app_id, msg: "对账完成，操作已生效"});
+-                } else if (row && row.state !== "MANUAL" && remaining > 1) {
+-                    follow(id, done, remaining - 1);
++                    done({code: 0, data: res.row.app_id, msg: "对账完成，操作已生效"});
++                } else if (res.ok && res.state !== "MANUAL" && remaining > 1) {
++                    follow(id, done, remaining - 1, meta);
+                 } else {
+-                    stopWaiting(row && row.state === "MANUAL" ? "操作需人工核对" : "操作仍在对账");
++                    var message = res.ok
++                        ? (res.state === "MANUAL" ? "操作需人工核对" : "操作仍在对账")
++                        : (res.msg || "暂时无法查询进度");
++                    remember({
++                        requestId: id,
++                        appId: meta && meta.appId,
++                        action: meta && meta.action,
++                        state: res.ok && res.state === "MANUAL" ? "MANUAL" : "PENDING",
++                        message: message
++                    });
++                    busy = false;
++                    $.modal.closeLoading();
++                    $.modal.alertWarning(message + "，请保留原操作号 " + id);
+                 }
+-            }).fail(function () { stopWaiting("暂时无法查询进度"); });
++            });
+         }, 1500);
++    }
+ 
+-        function stopWaiting(message) {
+-            busy = false;
+-            $.modal.closeLoading();
+-            $.modal.alertWarning(message + "，请保留原操作号 " + id);
++    function summarizeBatch(items) {
++        var counts = {DONE: 0, PENDING: 0, MANUAL: 0, REJECTED: 0, UNKNOWN: 0};
++        items.forEach(function (it) {
++            if (counts.hasOwnProperty(it.state)) counts[it.state]++;
++            else counts.UNKNOWN++;
++        });
++        var parts = [
++            "成功 " + counts.DONE + " 项",
++            "待查 " + counts.PENDING + " 项",
++            "人工 " + counts.MANUAL + " 项",
++            "拒绝 " + counts.REJECTED + " 项"
++        ];
++        if (counts.UNKNOWN > 0) parts.push("待核对 " + counts.UNKNOWN + " 项");
++        return parts.join(" · ");
++    }
++
++    function updateBatchRow(id, state, msg) {
++        var row = $('#approval-batch-panel tr[data-request-id="' + id + '"]');
++        if (!row.length) return;
++        row.attr("data-state", state);
++        row.find(".batch-item-state").html(badge(state));
++        row.find(".batch-item-msg").text(msg || "");
++        if (state === "DONE") {
++            row.find(".batch-item-query").remove();
+         }
++        var currentItems = [];
++        $("#approval-batch-panel tbody tr").each(function () {
++            currentItems.push({state: $(this).attr("data-state")});
++        });
++        $("#approval-batch-summary").text(summarizeBatch(currentItems));
++    }
++
++    function queryBatchItem(id) {
++        queryStatus(id, function (res) {
++            if (res.ok) {
++                var msg = res.state === "DONE" ? "对账完成，操作已生效"
++                    : (res.state === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新");
++                updateBatchRow(id, res.state, msg);
++                if (res.state === "DONE" && $.table && $("#bootstrap-table").length) {
++                    $.table.refresh();
++                }
++            } else {
++                updateBatchRow(id, "UNKNOWN", res.msg || "暂时无法查询进度");
++            }
++        });
++    }
++
++    function followBatchItem(item, remaining) {
++        setTimeout(function () {
++            queryStatus(item.requestId, function (res) {
++                if (res.ok && res.state === "DONE") {
++                    updateBatchRow(item.requestId, "DONE", "对账完成，操作已生效");
++                    if ($.table && $("#bootstrap-table").length) $.table.refresh();
++                } else if (res.ok && res.state === "MANUAL") {
++                    updateBatchRow(item.requestId, "MANUAL", "需管理员人工核对");
++                } else if (res.ok && remaining > 1) {
++                    followBatchItem(item, remaining - 1);
++                } else {
++                    var msg = res.ok ? "操作仍在对账，可点击查原号进度" : (res.msg || "暂时无法查询进度，可点击查原号进度");
++                    updateBatchRow(item.requestId, "PENDING", msg);
++                }
++            });
++        }, 1500);
++    }
++
++    function renderBatchResult(items) {
++        var rowsHtml = items.map(function (it) {
++            var st = it.state || "UNKNOWN";
++            var canQuery = st === "PENDING" || st === "MANUAL" || st === "UNKNOWN";
++            var defaultMsg = st === "DONE" ? "已生效" : (it.message || "");
++            if (canQuery) {
++                remember({requestId: it.requestId, appId: it.appId, action: "batch", state: st, message: defaultMsg});
++            }
++            var actionCell = canQuery
++                ? '<button type="button" class="btn btn-xs btn-info batch-item-query" data-query-request="' +
++                  escapeHtml(it.requestId) + '" onclick="approval.queryBatchItem(\'' +
++                  escapeHtml(it.requestId) + '\')">查原号进度</button>'
++                : "-";
++            return '<tr data-app-id="' + escapeHtml(it.appId) + '" data-request-id="' + escapeHtml(it.requestId) +
++                '" data-state="' + escapeHtml(st) + '">' +
++                "<td>#" + escapeHtml(it.appId) + "</td>" +
++                '<td><code>' + escapeHtml(it.requestId) + "</code></td>" +
++                '<td class="batch-item-state">' + badge(st) + "</td>" +
++                '<td class="batch-item-msg">' + escapeHtml(defaultMsg) + "</td>" +
++                "<td>" + actionCell + "</td>" +
++                "</tr>";
++        }).join("");
++
++        var html = '<div id="approval-batch-panel" class="panel panel-warning" style="margin:10px 0;">' +
++            '<div class="panel-heading"><strong>批量处理逐项结果（禁止整批自动重提，待查项仅按原号查询）</strong>' +
++            ' — <span id="approval-batch-summary">' + escapeHtml(summarizeBatch(items)) + "</span></div>" +
++            '<div class="panel-body" style="padding:8px;">' +
++            '<table class="table table-bordered table-condensed" style="margin-bottom:0;"><thead><tr>' +
++            "<th>申请</th><th>原操作号</th><th>状态</th><th>说明</th><th>操作</th>" +
++            "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div></div>";
++        mountPanel("approval-batch-panel", html);
++
++        items.forEach(function (it) {
++            if (it.state === "PENDING" && it.requestId) {
++                followBatchItem(it, 16);
++            }
++        });
+     }
+ 
+     function submit(path, data, done, json) {
+@@ -48,15 +293,39 @@ var approval = (function () {
+             contentType: json ? "application/json" : (data instanceof FormData ? false : "application/x-www-form-urlencoded"),
+             processData: !(data instanceof FormData)
+         }).done(function (result) {
+-            if (result.code === 0) done(result);
+-            else if (result.state === "PENDING" && result.requestId) {
++            if (result && Array.isArray(result.items)) {
++                var allDone = result.code === 0 && result.items.every(function (it) { return it.state === "DONE"; });
++                if (allDone) {
++                    $("#approval-batch-panel").remove();
++                    if (done) done(result);
++                } else {
++                    renderBatchResult(result.items);
++                    if (result.items.some(function (it) { return it.state === "DONE"; }) && $.table && $("#bootstrap-table").length) {
++                        $.table.refresh();
++                    }
++                    if ($.modal && $.modal.msgWarning) $.modal.msgWarning("批量请求包含待确认或失败项，请查看逐项状态");
++                }
++                return;
++            }
++            if (result && result.code === 0) done(result);
++            else if (result && result.state === "PENDING" && result.requestId) {
+                 waiting = true;
+                 $.modal.loading("请求已受理，正在核对工作流结果…");
+-                follow(result.requestId, done, 16);
+-            } else if (result.state === "MANUAL") $.modal.alertWarning(result.msg);
+-            else $.modal.alertError(result.msg || "操作失败，请刷新后重试");
++                follow(result.requestId, done, 16, {action: path, appId: data && data.appId});
++            } else if (result && result.state === "MANUAL") {
++                if (result.requestId) {
++                    remember({requestId: result.requestId, action: path, state: "MANUAL", message: result.msg || "需人工核对"});
++                }
++                $.modal.alertWarning(result.msg);
++            } else {
++                $.modal.alertError((result && result.msg) || "操作失败，请刷新后重试");
++            }
+         }).fail(function () {
+-            $.modal.alertError("未收到结果，请刷新确认或使用原操作重试");
++            var reqId = (!json && data && !(data instanceof FormData) && data.requestId) ? data.requestId : null;
++            if (reqId) {
++                remember({requestId: reqId, action: path, state: "UNKNOWN", message: "请求未收到响应，请先查原号状态"});
++            }
++            $.modal.alertError("未收到结果，请刷新确认或查原号状态");
+         }).always(function () { if (!waiting) busy = false; });
+     }
+ 
+@@ -90,5 +359,19 @@ var approval = (function () {
+         Object.keys(fields).forEach(function (key) { data.append(key, fields[key]); });
+         submit(path, data, $.operate.successTabCallback);
+     }
+-    return {operation: operation, submit: submit, change: change, batch: batch, application: application};
++
++    $(function () { renderTrackedPanel(); });
++
++    return {
++        operation: operation,
++        submit: submit,
++        change: change,
++        batch: batch,
++        application: application,
++        queryStatus: queryStatus,
++        queryBatchItem: queryBatchItem,
++        checkTracked: checkTracked,
++        tracked: loadTracked,
++        renderBatchResult: renderBatchResult
++    };
+ })();
+diff --git a/bocit-bdap/src/test/java/com/bocit/bdap/service/DuplicateFastStatusTest.java b/bocit-bdap/src/test/java/com/bocit/bdap/service/DuplicateFastStatusTest.java
+new file mode 100644
+index 0000000..a4e6638
+--- /dev/null
++++ b/bocit-bdap/src/test/java/com/bocit/bdap/service/DuplicateFastStatusTest.java
+@@ -0,0 +1,198 @@
++package com.bocit.bdap.service;
++
++import com.bocit.bdap.entity.dto.WorkflowInfoDto;
++import com.bocit.common.exception.BusinessException;
++import com.bocit.system.domain.SysUser;
++import junit.framework.TestCase;
++import org.springframework.web.client.ResourceAccessException;
++
++import java.util.UUID;
++
++import static org.mockito.ArgumentMatchers.*;
++import static org.mockito.Mockito.*;
++
++public class DuplicateFastStatusTest extends TestCase {
++
++    private ApprovalCommand sampleReviewCommand() {
++        ApprovalCommand.Snapshot s = new ApprovalCommand.Snapshot();
++        s.appId = 200;
++        s.version = 2;
++        s.taskId = "task-200";
++        s.requestId = UUID.randomUUID().toString();
++        ApprovalCommand cmd = new ApprovalCommand(ApprovalCommand.Type.REVIEW, s);
++        cmd.formId = 1L;
++        cmd.action = 2;
++        cmd.answers.put("3", "同意");
++        return cmd;
++    }
++
++    private SysUser actor(long id) {
++        SysUser user = new SysUser();
++        user.setUserId(id);
++        return user;
++    }
++
++    public void testDuplicateInRunningOrRetryReturnsPendingImmediatelyWithoutEngineCall() throws Exception {
++        for (String state : new String[]{"PENDING", "RUNNING", "RETRY"}) {
++            ApprovalTransactions tx = mock(ApprovalTransactions.class);
++            ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++            RecoveryStore recovery = mock(RecoveryStore.class);
++            ApprovalAccess access = mock(ApprovalAccess.class);
++            ApprovalService service = new ApprovalService(tx, wf, recovery, access, OwnershipTestHook.NOOP);
++
++            ApprovalCommand cmd = sampleReviewCommand();
++            when(access.actor()).thenReturn(actor(2L));
++            when(tx.lookupExistingOperation(eq(cmd.snapshot.requestId), eq(2L), anyString()))
++                    .thenReturn(PreparedOperation.existing(state));
++
++            try {
++                service.execute(cmd);
++                fail("Expected PendingApprovalException for state " + state);
++            } catch (PendingApprovalException expected) {
++                assertEquals("PENDING", expected.state);
++                assertEquals(cmd.snapshot.requestId, expected.requestId);
++                verify(tx, never()).prepare(any());
++                verifyZeroInteractions(wf);
++                verifyZeroInteractions(recovery);
++            }
++        }
++    }
++
++    public void testDuplicateInManualReturnsManualImmediatelyWithoutEngineCall() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        RecoveryStore recovery = mock(RecoveryStore.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        ApprovalService service = new ApprovalService(tx, wf, recovery, access, OwnershipTestHook.NOOP);
++
++        ApprovalCommand cmd = sampleReviewCommand();
++        when(access.actor()).thenReturn(actor(2L));
++        when(tx.lookupExistingOperation(eq(cmd.snapshot.requestId), eq(2L), anyString()))
++                .thenReturn(PreparedOperation.existing("MANUAL"));
++
++        try {
++            service.execute(cmd);
++            fail("Expected PendingApprovalException MANUAL");
++        } catch (PendingApprovalException expected) {
++            assertEquals("MANUAL", expected.state);
++            assertEquals(cmd.snapshot.requestId, expected.requestId);
++            verify(tx, never()).prepare(any());
++            verifyZeroInteractions(wf);
++            verifyZeroInteractions(recovery);
++        }
++    }
++
++    public void testDuplicateAfterDoneReturnsOriginalAppIdImmediately() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        RecoveryStore recovery = mock(RecoveryStore.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        ApprovalService service = new ApprovalService(tx, wf, recovery, access, OwnershipTestHook.NOOP);
++
++        ApprovalCommand cmd = sampleReviewCommand();
++        when(access.actor()).thenReturn(actor(2L));
++        when(tx.lookupExistingOperation(eq(cmd.snapshot.requestId), eq(2L), anyString()))
++                .thenReturn(PreparedOperation.done(200));
++
++        assertEquals(Integer.valueOf(200), service.execute(cmd));
++        verify(tx, never()).prepare(any());
++        verifyZeroInteractions(wf);
++        verifyZeroInteractions(recovery);
++    }
++
++    public void testSimultaneousDuplicateDedupedInPrepareSkipsAttempt() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        RecoveryStore recovery = mock(RecoveryStore.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        ApprovalService service = new ApprovalService(tx, wf, recovery, access, OwnershipTestHook.NOOP);
++
++        ApprovalCommand cmd = sampleReviewCommand();
++        when(access.actor()).thenReturn(actor(2L));
++        when(tx.lookupExistingOperation(eq(cmd.snapshot.requestId), eq(2L), anyString())).thenReturn(null);
++        when(tx.prepare(cmd)).thenReturn(PreparedOperation.existing("RUNNING"));
++
++        try {
++            service.execute(cmd);
++            fail("Expected PendingApprovalException PENDING");
++        } catch (PendingApprovalException expected) {
++            assertEquals("PENDING", expected.state);
++            assertEquals(cmd.snapshot.requestId, expected.requestId);
++            verifyZeroInteractions(wf);
++            verifyZeroInteractions(recovery);
++        }
++    }
++
++    public void testFingerprintConflictRejectedWithoutPrepareOrEngineCall() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        RecoveryStore recovery = mock(RecoveryStore.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        ApprovalService service = new ApprovalService(tx, wf, recovery, access, OwnershipTestHook.NOOP);
++
++        ApprovalCommand cmd = sampleReviewCommand();
++        when(access.actor()).thenReturn(actor(43L));
++        when(tx.lookupExistingOperation(eq(cmd.snapshot.requestId), eq(43L), anyString()))
++                .thenThrow(new BusinessException("操作号已用于其他请求"));
++
++        try {
++            service.execute(cmd);
++            fail("Expected BusinessException");
++        } catch (BusinessException expected) {
++            assertFalse(expected instanceof PendingApprovalException);
++            assertTrue(expected.getMessage().contains("操作号"));
++            verify(tx, never()).prepare(any());
++            verifyZeroInteractions(wf);
++            verifyZeroInteractions(recovery);
++        }
++    }
++
++    public void testNewRequestCompletesSynchronouslyOrReturnsPendingWithSingleStateRead() throws Exception {
++        ApprovalTransactions tx = mock(ApprovalTransactions.class);
++        ApprovalWorkflow wf = mock(ApprovalWorkflow.class);
++        RecoveryStore recovery = mock(RecoveryStore.class);
++        ApprovalAccess access = mock(ApprovalAccess.class);
++        ApprovalService service = new ApprovalService(tx, wf, recovery, access, OwnershipTestHook.NOOP);
++
++        ApprovalCommand cmd = sampleReviewCommand();
++        String id = cmd.snapshot.requestId;
++        ApprovalIntent intent = new ApprovalIntent();
++        intent.actorId = 2L;
++        intent.command = cmd;
++        intent.request = new WorkflowInfoDto();
++        intent.request.setRequestId(id);
++        intent.request.setFingerprint(cmd.fingerprint(2L));
++
++        when(access.actor()).thenReturn(actor(2L));
++        when(tx.lookupExistingOperation(eq(id), eq(2L), anyString())).thenReturn(null);
++        when(tx.prepare(cmd)).thenReturn(PreparedOperation.accepted());
++        when(recovery.acquireInitial(id)).thenReturn(1);
++        when(recovery.load(id, 1)).thenReturn(intent);
++
++        // Happy path: synchronous commit returns appId with 0 trailing status polls
++        WorkflowInfoDto receipt = new WorkflowInfoDto();
++        when(wf.deliver(intent, 1)).thenReturn(receipt);
++        when(tx.commit(intent, 1, receipt)).thenReturn(200);
++        assertEquals(Integer.valueOf(200), service.execute(cmd));
++        verify(recovery, never()).stateOf(anyString());
++        verify(recovery, never()).status(anyString());
++
++        // Transient failure path: single stateOf read, no 80-iteration polling loop
++        reset(wf, recovery);
++        when(recovery.acquireInitial(id)).thenReturn(1);
++        when(recovery.load(id, 1)).thenReturn(intent);
++        when(wf.deliver(intent, 1)).thenThrow(new ResourceAccessException("read timeout"));
++        when(recovery.stateOf(id)).thenReturn(new RecoveryStore.StateView("RETRY", 200));
++
++        try {
++            service.execute(cmd);
++            fail("Expected PendingApprovalException PENDING");
++        } catch (PendingApprovalException expected) {
++            assertEquals("PENDING", expected.state);
++            assertEquals(id, expected.requestId);
++            verify(recovery, times(1)).failed(eq(id), eq(1), eq("ENGINE"), eq(false));
++            verify(recovery, times(1)).stateOf(id);
++            verify(recovery, never()).status(anyString());
++        }
++    }
++}
+diff --git a/local/run.py b/local/run.py
+index 7785fe6..0deae41 100644
+--- a/local/run.py
++++ b/local/run.py
+@@ -183,6 +183,8 @@ def start():
+     elif '--short-tx-test' in sys.argv:
+         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=2500',
+                      '-Dbocit.approval.test-barrier-port=18086'])
++    elif '--b1-test' in sys.argv:
++        args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=6000'])
+     proc = launch('app',args+['-jar',str(wars[-1])],dict(os.environ,BOCIT_DB_PORT=str(DBPORT),BOCIT_LOCAL_DB_PASSWORD=(DATA/'app.key').read_text(),
+                                                          BOCIT_WORKFLOW_TOKEN=token))
+     for _ in range(120):
+diff --git a/local/verify_approval.py b/local/verify_approval.py
+index 5cd0ae1..a04d7a1 100644
+--- a/local/verify_approval.py
++++ b/local/verify_approval.py
+@@ -81,11 +81,16 @@ def competition(rounds):
+         deny(user,path,dict(data,**{'4':'越权字段'}),'字段')
+         assert evidence(i) == (2,'p',owner,2,1,2,2,1,1)
+         results = race(*[(user,path,data)]*4)
+-        assert all(r['code']==0 and r['data']==i for r in results),results
++        done_now = sum(1 for r in results if r['code'] == 0 and r['data'] == i)
++        pending_now = sum(1 for r in results if r.get('state') == 'PENDING' and r.get('requestId') == data['requestId'])
++        assert done_now >= 1 and done_now + pending_now == 4, results
++        if pending_now:
++            resolved = request(user, APP + 'recovery/' + data['requestId'])['data']
++            assert resolved['state'] == 'DONE' and resolved['app_id'] == i, resolved
+         deny(user,path,dict(data,**{'3':'不同的意见'}),'操作号')
+         deny(user,path,dict(data,requestId=operation()),'任务已变更')
+         assert evidence(i) == (3,'c',0,3,2,3,2,0,0), evidence(i)
+-        print(f'#{i} winner={user} claims=1/2 duplicate replies=4/4 approvals=1',flush=True)
++        print(f'#{i} winner={user} claims=1/2 duplicate replies=4/4 (done={done_now},pending={pending_now}) approvals=1',flush=True)
+ 
+ def permissions():
+     i = submit(1,user='reviewer')

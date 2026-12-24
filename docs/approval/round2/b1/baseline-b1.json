@@ -1,0 +1,253 @@
+{
+  "timestamp": "2026-12-24T15:03:58",
+  "baseline": true,
+  "benchmark": {
+    "mode": "baseline",
+    "rounds": 10,
+    "hold_seconds": 2.0,
+    "app_ids": [
+      438,
+      439,
+      440,
+      441,
+      442,
+      443,
+      444,
+      445,
+      446,
+      447
+    ],
+    "first_requests": 10,
+    "first_p50_ms": 2193.95,
+    "first_p95_ms": 2231.97,
+    "duplicate_requests": 40,
+    "dup_p50_ms": 1584.87,
+    "dup_p95_ms": 1615.42,
+    "dup_max_ms": 1616.4,
+    "mean_status_sql_per_dup": 31.93,
+    "max_status_sql_per_dup": 33.0,
+    "all_engine_calls_eq_1": true,
+    "rounds_detail": [
+      {
+        "round": 1,
+        "app_id": 438,
+        "request_id": "87051f99-8e6c-4c7c-b5a9-d90e4cdd8fae",
+        "first_ms": 2231.97,
+        "dup_ms": [
+          1615.54,
+          1615.13,
+          1615.42,
+          1616.4
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 131,
+        "recovery_select_sql_per_dup": 32.75,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 128
+        }
+      },
+      {
+        "round": 2,
+        "app_id": 439,
+        "request_id": "1afe5511-1392-4c2c-a466-c54bbfbd5420",
+        "first_ms": 2230.76,
+        "dup_ms": [
+          1606.05,
+          1605.72,
+          1605.44,
+          1606.86
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 130,
+        "recovery_select_sql_per_dup": 32.5,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 127
+        }
+      },
+      {
+        "round": 3,
+        "app_id": 440,
+        "request_id": "96524f08-9ef8-4b0b-b0a1-35f6e0a72365",
+        "first_ms": 2230.53,
+        "dup_ms": [
+          1549.25,
+          1548.67,
+          1548.08,
+          1549.16
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 124,
+        "recovery_select_sql_per_dup": 31.0,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 121
+        }
+      },
+      {
+        "round": 4,
+        "app_id": 441,
+        "request_id": "de10fb14-dc81-4f40-b061-dde6516ace1c",
+        "first_ms": 2206.87,
+        "dup_ms": [
+          1592.68,
+          1582.97,
+          1582.47,
+          1583.97
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 132,
+        "recovery_select_sql_per_dup": 33.0,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 129
+        }
+      },
+      {
+        "round": 5,
+        "app_id": 442,
+        "request_id": "b655f465-edd5-465f-ad1f-e35f2ca8ad70",
+        "first_ms": 2177.83,
+        "dup_ms": [
+          1544.82,
+          1544.02,
+          1544.6,
+          1545.17
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 125,
+        "recovery_select_sql_per_dup": 31.25,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 122
+        }
+      },
+      {
+        "round": 6,
+        "app_id": 443,
+        "request_id": "0e01c3d8-5124-4442-862e-6831336b436a",
+        "first_ms": 2185.05,
+        "dup_ms": [
+          1596.26,
+          1595.24,
+          1595.93,
+          1596.84
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 127,
+        "recovery_select_sql_per_dup": 31.75,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 124
+        }
+      },
+      {
+        "round": 7,
+        "app_id": 444,
+        "request_id": "80b4caba-c364-4c0f-a8f4-d6e54cba81f0",
+        "first_ms": 2157.31,
+        "dup_ms": [
+          1586.2,
+          1585.9,
+          1545.51,
+          1586.87
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 130,
+        "recovery_select_sql_per_dup": 32.5,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 127
+        }
+      },
+      {
+        "round": 8,
+        "app_id": 445,
+        "request_id": "d4afd48c-6a12-47a6-b80f-a5bbb52c7fdb",
+        "first_ms": 2169.13,
+        "dup_ms": [
+          1486.7,
+          1498.63,
+          1486.27,
+          1487.39
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 123,
+        "recovery_select_sql_per_dup": 30.75,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 120
+        }
+      },
+      {
+        "round": 9,
+        "app_id": 446,
+        "request_id": "01518f3d-9675-4327-ac43-f7b50f544cdd",
+        "first_ms": 2180.08,
+        "dup_ms": [
+          1538.73,
+          1537.95,
+          1538.43,
+          1539.48
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 124,
+        "recovery_select_sql_per_dup": 31.0,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 121
+        }
+      },
+      {
+        "round": 10,
+        "app_id": 447,
+        "request_id": "2bfdf698-a9bb-4929-9ced-45b0f9475390",
+        "first_ms": 2202.85,
+        "dup_ms": [
+          1586.24,
+          1585.77,
+          1586.22,
+          1587.18
+        ],
+        "dup_states": {
+          "DONE": 4
+        },
+        "engine_complete_calls": 1,
+        "recovery_select_sql_total": 131,
+        "recovery_select_sql_per_dup": 32.75,
+        "digest_delta": {
+          "SELECT `request_id` FROM `bdap_recovery` WHERE `request_id` = ?": 4,
+          "SELECT `request_id` , `actor_id` , `app_id` , `execution_id` , `task_id` , `state` , `attempts` , `retries` , `last_error` , `resolution` , `updated_at` FROM `bdap_recovery` WHERE `request_id` = ?": 128
+        }
+      }
+    ]
+  }
+}
