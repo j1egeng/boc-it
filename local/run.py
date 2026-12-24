@@ -185,6 +185,8 @@ def start():
                      '-Dbocit.approval.test-barrier-port=18086'])
     elif '--b1-test' in sys.argv:
         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=6000'])
+    elif '--b2-test' in sys.argv:
+        args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=12000'])
     proc = launch('app',args+['-jar',str(wars[-1])],dict(os.environ,BOCIT_DB_PORT=str(DBPORT),BOCIT_LOCAL_DB_PASSWORD=(DATA/'app.key').read_text(),
                                                          BOCIT_WORKFLOW_TOKEN=token))
     for _ in range(120):

@@ -1,0 +1,3 @@
+PASS B2-1 (baseline_serial): normal_done_before_slow_release=0/19, normal_p50=8040.35ms, normal_p95=8973.41ms, total_batch=9073.89ms
+Saved raw B2 evidence to docs\approval\round2\b2\baseline-b2-1.json
+PASS verify_b2

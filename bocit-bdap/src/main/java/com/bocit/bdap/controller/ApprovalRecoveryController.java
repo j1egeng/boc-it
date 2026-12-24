@@ -1,11 +1,14 @@
 package com.bocit.bdap.controller;
 
+import com.bocit.bdap.service.ApprovalRecoveryWorker;
+import com.bocit.bdap.service.RecoveryMetrics;
 import com.bocit.bdap.service.RecoveryStore;
 import com.bocit.common.core.domain.AjaxResult;
 import com.bocit.common.exception.BusinessException;
 import com.bocit.framework.util.ShiroUtils;
 import com.bocit.system.domain.SysUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,6 +20,16 @@ import java.util.Map;
 @RequestMapping("/bdap/bdapApp/recovery")
 public class ApprovalRecoveryController {
     private final RecoveryStore store;
+    private final RecoveryMetrics metrics;
+    private final ObjectProvider<ApprovalRecoveryWorker> worker;
+
+    @GetMapping("/metrics")
+    public AjaxResult metrics() {
+        requireAdmin();
+        ApprovalRecoveryWorker w = worker.getIfAvailable();
+        return AjaxResult.success(w != null ? w.metricsSnapshot()
+                : metrics.snapshot(0, 0, 0, 0, 0, store.oldestDueWaitMs()));
+    }
 
     @GetMapping("/{id}")
     public AjaxResult status(@PathVariable("id") String id) {

@@ -1,0 +1,669 @@
+{
+  "timestamp": "2026-12-24T15:48:31",
+  "B2_2_pause": {
+    "items": [
+      {
+        "idx": 0,
+        "app_id": 700,
+        "request_id": "5befa640-593d-4d17-8a69-b027b28e4917"
+      },
+      {
+        "idx": 2,
+        "app_id": 701,
+        "request_id": "b09914fe-6425-4d42-b3f0-e0a4d8db823f"
+      },
+      {
+        "idx": 1,
+        "app_id": 702,
+        "request_id": "8f4f2d88-8290-480b-9d13-245d85545b1e"
+      },
+      {
+        "idx": 3,
+        "app_id": 703,
+        "request_id": "74cae581-d6c0-458d-afd9-06e466d47ee0"
+      },
+      {
+        "idx": 7,
+        "app_id": 704,
+        "request_id": "9eff47e2-4c8d-4afb-a579-aa8d3eb6f0d7"
+      },
+      {
+        "idx": 6,
+        "app_id": 705,
+        "request_id": "a79eab0c-4cc0-465e-adb5-f0398bda12a6"
+      },
+      {
+        "idx": 4,
+        "app_id": 706,
+        "request_id": "1d7dc282-fe7a-47d9-8d89-683ac0552317"
+      },
+      {
+        "idx": 5,
+        "app_id": 707,
+        "request_id": "5e2bbe61-f997-4c2b-b331-b43720991fcb"
+      },
+      {
+        "idx": 8,
+        "app_id": 708,
+        "request_id": "2dc152f4-3b1b-43fe-95e0-647ff64508fc"
+      },
+      {
+        "idx": 9,
+        "app_id": 709,
+        "request_id": "f8aa8909-0720-4e0c-a32d-67f70510cda7"
+      },
+      {
+        "idx": 11,
+        "app_id": 710,
+        "request_id": "26d4804d-ecf8-4bab-8a3a-3a3b2996af06"
+      },
+      {
+        "idx": 10,
+        "app_id": 711,
+        "request_id": "9b3f7264-9c31-4758-9f7c-25afe7da9c53"
+      },
+      {
+        "idx": 12,
+        "app_id": 712,
+        "request_id": "4b47df0b-aceb-4610-8710-345df576fa36"
+      },
+      {
+        "idx": 13,
+        "app_id": 713,
+        "request_id": "6a6768fd-60c9-4ef2-a98a-a5370f5776b0"
+      },
+      {
+        "idx": 14,
+        "app_id": 714,
+        "request_id": "8f2a2b8b-95eb-4430-8676-aa051da63ce7"
+      },
+      {
+        "idx": 15,
+        "app_id": 715,
+        "request_id": "a08e202b-22fa-421d-97c8-1f42b81d00ac"
+      },
+      {
+        "idx": 16,
+        "app_id": 716,
+        "request_id": "ff50832a-7bd1-48a2-84c1-277e7716301a"
+      },
+      {
+        "idx": 18,
+        "app_id": 717,
+        "request_id": "aa4694bd-dd5e-480f-af95-5421783fbcea"
+      },
+      {
+        "idx": 19,
+        "app_id": 718,
+        "request_id": "1e268547-4300-458e-acdd-bd506e0cfa2f"
+      },
+      {
+        "idx": 17,
+        "app_id": 719,
+        "request_id": "c6e8a1d8-39c3-4e33-90b9-78780b0c5505"
+      },
+      {
+        "idx": 21,
+        "app_id": 720,
+        "request_id": "08ae116d-c110-4f38-9211-7c97f9667ce9"
+      },
+      {
+        "idx": 22,
+        "app_id": 721,
+        "request_id": "5edd636d-05c1-4a8d-8abb-cf4971acd0a3"
+      },
+      {
+        "idx": 23,
+        "app_id": 722,
+        "request_id": "9f68792f-4e68-459c-bdcc-380dfb2ca1aa"
+      },
+      {
+        "idx": 20,
+        "app_id": 723,
+        "request_id": "746936d7-dc48-4ebe-b5a4-b033e1e296fd"
+      },
+      {
+        "idx": 24,
+        "app_id": 724,
+        "request_id": "204d1e46-13df-4804-b353-55175ae348b6"
+      },
+      {
+        "idx": 26,
+        "app_id": 725,
+        "request_id": "1a1eaffb-58d8-4fbb-a6b7-bd572849afbf"
+      },
+      {
+        "idx": 25,
+        "app_id": 726,
+        "request_id": "d02d40c0-4d2c-4322-abaf-750bba216885"
+      },
+      {
+        "idx": 27,
+        "app_id": 727,
+        "request_id": "cb1bbfcc-7240-46b8-b2c5-1a7ecb924842"
+      },
+      {
+        "idx": 28,
+        "app_id": 728,
+        "request_id": "bc9a47c5-43be-4d3a-b66e-9bbd3c2c99cc"
+      },
+      {
+        "idx": 29,
+        "app_id": 729,
+        "request_id": "bc8d25ad-7fdb-437f-8911-2db69014a15c"
+      },
+      {
+        "idx": 30,
+        "app_id": 730,
+        "request_id": "182037dc-419f-4c82-95ab-31331aa6c00b"
+      },
+      {
+        "idx": 31,
+        "app_id": 731,
+        "request_id": "2b5fe24b-51b6-4553-9465-612f68bc9358"
+      },
+      {
+        "idx": 32,
+        "app_id": 732,
+        "request_id": "5833fff8-6db9-4571-bea6-598eb4e9b188"
+      },
+      {
+        "idx": 34,
+        "app_id": 733,
+        "request_id": "be3df820-4349-4651-867f-ef1eb754b89b"
+      },
+      {
+        "idx": 33,
+        "app_id": 734,
+        "request_id": "c2feb92f-76d1-449b-bc02-c6cbb5c95f5d"
+      },
+      {
+        "idx": 35,
+        "app_id": 735,
+        "request_id": "8c29de6b-2e92-45dc-8d27-e0754f56c159"
+      },
+      {
+        "idx": 36,
+        "app_id": 736,
+        "request_id": "521405ef-9ca7-4922-8b46-520b4f322f29"
+      },
+      {
+        "idx": 37,
+        "app_id": 737,
+        "request_id": "70fc1c3b-ddb9-4c8b-a1e6-8ce19d8793cc"
+      },
+      {
+        "idx": 38,
+        "app_id": 738,
+        "request_id": "24443c9e-9be0-471b-b344-6046cb0ff57c"
+      },
+      {
+        "idx": 39,
+        "app_id": 739,
+        "request_id": "24510b90-da98-415f-89ea-9c056ff9faae"
+      },
+      {
+        "idx": 42,
+        "app_id": 740,
+        "request_id": "7cf0786e-ec2c-4c58-baa3-662f75211b87"
+      },
+      {
+        "idx": 41,
+        "app_id": 741,
+        "request_id": "3b9bd974-82e9-4ea7-96de-9a1cfd9d9113"
+      },
+      {
+        "idx": 40,
+        "app_id": 742,
+        "request_id": "cab26bd0-0b22-4358-8e3b-ca4e346880a2"
+      },
+      {
+        "idx": 43,
+        "app_id": 743,
+        "request_id": "4130dcdb-cc47-4b54-9127-2668d8bf1ee7"
+      },
+      {
+        "idx": 45,
+        "app_id": 744,
+        "request_id": "802d39f4-909b-4869-8952-9c8f18f9713d"
+      },
+      {
+        "idx": 44,
+        "app_id": 745,
+        "request_id": "aa3574e4-5ce1-43e1-879a-99f0eb530c9d"
+      },
+      {
+        "idx": 46,
+        "app_id": 746,
+        "request_id": "23fffd1e-1585-4e19-bd4f-778df49ae42e"
+      },
+      {
+        "idx": 47,
+        "app_id": 747,
+        "request_id": "8442bf01-d048-4783-be97-4d50deb121cc"
+      },
+      {
+        "idx": 48,
+        "app_id": 748,
+        "request_id": "f0cfdf56-eb41-42dc-a4db-8cbfd6979060"
+      },
+      {
+        "idx": 50,
+        "app_id": 749,
+        "request_id": "c91b770f-c240-4f26-8aa8-afaf6d83637d"
+      },
+      {
+        "idx": 49,
+        "app_id": 750,
+        "request_id": "00fe8d4a-2035-482d-9c9d-9e7a1fbb261d"
+      },
+      {
+        "idx": 51,
+        "app_id": 751,
+        "request_id": "89e6b82b-806e-45ef-a61b-b43193e92f5d"
+      },
+      {
+        "idx": 52,
+        "app_id": 752,
+        "request_id": "ff017313-b3db-4684-9e3c-faf1fdbfd877"
+      },
+      {
+        "idx": 53,
+        "app_id": 753,
+        "request_id": "4ae9581d-c357-47d8-be11-426f35fa7163"
+      },
+      {
+        "idx": 54,
+        "app_id": 754,
+        "request_id": "a38ea9c8-e519-45f7-8291-7759918b55f5"
+      },
+      {
+        "idx": 55,
+        "app_id": 755,
+        "request_id": "6414052a-0e65-478c-838c-e6130fa1f21f"
+      },
+      {
+        "idx": 56,
+        "app_id": 756,
+        "request_id": "e8a0701f-7f7b-417c-a4ba-1d1ff20e2d81"
+      },
+      {
+        "idx": 58,
+        "app_id": 757,
+        "request_id": "be2abf0c-94df-43e0-a0c7-b2bfa3124473"
+      },
+      {
+        "idx": 57,
+        "app_id": 758,
+        "request_id": "0c568990-cbba-4da1-a37f-5a6705068f3b"
+      },
+      {
+        "idx": 59,
+        "app_id": 759,
+        "request_id": "7da20722-d962-45d1-8a96-cc5637805b11"
+      },
+      {
+        "idx": 61,
+        "app_id": 760,
+        "request_id": "b5ac30be-3cba-4224-88b0-6169a9a83f1f"
+      },
+      {
+        "idx": 62,
+        "app_id": 761,
+        "request_id": "de2705ad-fbd8-430e-9af7-2c4b91eeef54"
+      },
+      {
+        "idx": 63,
+        "app_id": 762,
+        "request_id": "6c9a434d-d29b-4a11-8979-0f0a95fbcf65"
+      },
+      {
+        "idx": 60,
+        "app_id": 763,
+        "request_id": "2c7e7998-f56e-4bf9-94b8-1ce89b26c741"
+      },
+      {
+        "idx": 64,
+        "app_id": 764,
+        "request_id": "0e4f63ec-399b-4e88-a1db-cb407679a7d2"
+      },
+      {
+        "idx": 65,
+        "app_id": 765,
+        "request_id": "6dca9316-99f7-43ec-af9b-904d1c8b91ae"
+      },
+      {
+        "idx": 66,
+        "app_id": 766,
+        "request_id": "27395b9c-464b-474d-a7f8-eefcd5ea06b5"
+      },
+      {
+        "idx": 67,
+        "app_id": 767,
+        "request_id": "bf6e49d6-c028-47ae-91a8-857ed1f33691"
+      },
+      {
+        "idx": 69,
+        "app_id": 768,
+        "request_id": "04f7c881-bb6b-4647-92cb-15979047aaae"
+      },
+      {
+        "idx": 70,
+        "app_id": 769,
+        "request_id": "3963ce75-af18-49ae-9090-ea83eba2dc45"
+      },
+      {
+        "idx": 68,
+        "app_id": 770,
+        "request_id": "1d929d3c-5ed0-4097-809b-76d1358c961e"
+      },
+      {
+        "idx": 71,
+        "app_id": 771,
+        "request_id": "4d7cfaf6-ffbd-49f4-90af-01c8e70359f8"
+      },
+      {
+        "idx": 72,
+        "app_id": 772,
+        "request_id": "754e38eb-fd76-4cfc-8e73-dbca02c45573"
+      },
+      {
+        "idx": 74,
+        "app_id": 773,
+        "request_id": "2d2412e0-2928-49fb-abe9-bec2e854b118"
+      },
+      {
+        "idx": 73,
+        "app_id": 774,
+        "request_id": "d1f2e19f-4e90-4f85-a428-c3faae42348f"
+      },
+      {
+        "idx": 75,
+        "app_id": 775,
+        "request_id": "cecab087-bb5d-4d8e-bee9-d91e661d8592"
+      },
+      {
+        "idx": 77,
+        "app_id": 776,
+        "request_id": "38cc2ce0-0a0d-4f7b-8c03-10091d59fd45"
+      },
+      {
+        "idx": 76,
+        "app_id": 777,
+        "request_id": "d28252a5-331d-425e-b968-c0563c2e4f47"
+      },
+      {
+        "idx": 78,
+        "app_id": 778,
+        "request_id": "4bb99f0d-31ae-4528-b54e-8b54e193897c"
+      },
+      {
+        "idx": 79,
+        "app_id": 779,
+        "request_id": "8fca8308-9f76-4176-9caa-803b9afab60d"
+      },
+      {
+        "idx": 80,
+        "app_id": 780,
+        "request_id": "f9d775e9-00c0-4032-8ca3-ca9f9cb9f5e0"
+      },
+      {
+        "idx": 83,
+        "app_id": 781,
+        "request_id": "b14ea098-bd59-4c0b-8551-efdc6d3a81f4"
+      },
+      {
+        "idx": 82,
+        "app_id": 782,
+        "request_id": "1b9b2bb0-54d5-4048-9122-e69192116e3f"
+      },
+      {
+        "idx": 81,
+        "app_id": 783,
+        "request_id": "90728bba-3e88-47fa-8536-9adc334e5d8a"
+      },
+      {
+        "idx": 84,
+        "app_id": 784,
+        "request_id": "d6a87634-2d12-4dd8-9369-0dd34eb2fdca"
+      },
+      {
+        "idx": 86,
+        "app_id": 785,
+        "request_id": "58a59340-b4f5-44ed-b0d2-8d4a2a4c3606"
+      },
+      {
+        "idx": 85,
+        "app_id": 786,
+        "request_id": "ddfc5e33-b825-476d-92d2-fd6feda72ece"
+      },
+      {
+        "idx": 87,
+        "app_id": 787,
+        "request_id": "d8a49cf9-3ad5-4fd4-8ff8-64c55af2a360"
+      },
+      {
+        "idx": 88,
+        "app_id": 788,
+        "request_id": "0bd8c044-2a5d-42f0-96ad-038628e4a61d"
+      },
+      {
+        "idx": 89,
+        "app_id": 789,
+        "request_id": "0d3bf5b5-dd83-4df1-b627-dd29d5edfa2b"
+      },
+      {
+        "idx": 91,
+        "app_id": 790,
+        "request_id": "25ce53de-3c5f-4721-93d1-5cef7020ecb2"
+      },
+      {
+        "idx": 90,
+        "app_id": 791,
+        "request_id": "9291d8a8-e595-44d4-ad85-c20732462975"
+      },
+      {
+        "idx": 92,
+        "app_id": 792,
+        "request_id": "5a69f84b-4778-4747-8933-1522cf6ad145"
+      },
+      {
+        "idx": 93,
+        "app_id": 793,
+        "request_id": "ceb51950-fc9e-4218-b39b-e2411825661d"
+      },
+      {
+        "idx": 94,
+        "app_id": 794,
+        "request_id": "a8756d25-5b03-4845-a9b7-ed6450db6772"
+      },
+      {
+        "idx": 95,
+        "app_id": 795,
+        "request_id": "135690d7-6669-4d22-bc84-3b73b022f458"
+      },
+      {
+        "idx": 96,
+        "app_id": 796,
+        "request_id": "33701c36-ecca-4ef9-b0cc-a85338dca2c4"
+      },
+      {
+        "idx": 98,
+        "app_id": 797,
+        "request_id": "d5b3db92-cda0-4a0e-b033-25c4fd45f2cc"
+      },
+      {
+        "idx": 99,
+        "app_id": 798,
+        "request_id": "4cbe4112-7aed-481a-8102-4118ffdd86fc"
+      },
+      {
+        "idx": 97,
+        "app_id": 799,
+        "request_id": "51ca5615-2345-4779-8c65-a7241af64000"
+      }
+    ],
+    "app_ids": [
+      700,
+      701,
+      702,
+      703,
+      704,
+      705,
+      706,
+      707,
+      708,
+      709,
+      710,
+      711,
+      712,
+      713,
+      714,
+      715,
+      716,
+      717,
+      718,
+      719,
+      720,
+      721,
+      722,
+      723,
+      724,
+      725,
+      726,
+      727,
+      728,
+      729,
+      730,
+      731,
+      732,
+      733,
+      734,
+      735,
+      736,
+      737,
+      738,
+      739,
+      740,
+      741,
+      742,
+      743,
+      744,
+      745,
+      746,
+      747,
+      748,
+      749,
+      750,
+      751,
+      752,
+      753,
+      754,
+      755,
+      756,
+      757,
+      758,
+      759,
+      760,
+      761,
+      762,
+      763,
+      764,
+      765,
+      766,
+      767,
+      768,
+      769,
+      770,
+      771,
+      772,
+      773,
+      774,
+      775,
+      776,
+      777,
+      778,
+      779,
+      780,
+      781,
+      782,
+      783,
+      784,
+      785,
+      786,
+      787,
+      788,
+      789,
+      790,
+      791,
+      792,
+      793,
+      794,
+      795,
+      796,
+      797,
+      798,
+      799
+    ],
+    "max_active": 4,
+    "max_queue": 12,
+    "max_in_flight": 16,
+    "mid_states": "DONE\t32\r\nRUNNING\t4\r\nRETRY\t64",
+    "samples": [
+      {
+        "ts_ms": 1798098549213.05,
+        "activeThreads": 0,
+        "queueDepth": 0,
+        "inFlight": 0,
+        "oldestDueWaitMs": 80,
+        "acquireSuccess": 239,
+        "rejected": 0
+      },
+      {
+        "ts_ms": 1798098550072.13,
+        "activeThreads": 4,
+        "queueDepth": 8,
+        "inFlight": 12,
+        "oldestDueWaitMs": 940,
+        "acquireSuccess": 247,
+        "rejected": 1
+      },
+      {
+        "ts_ms": 1798098550931.32,
+        "activeThreads": 4,
+        "queueDepth": 12,
+        "inFlight": 16,
+        "oldestDueWaitMs": 1799,
+        "acquireSuccess": 251,
+        "rejected": 1
+      },
+      {
+        "ts_ms": 1798098551919.36,
+        "activeThreads": 4,
+        "queueDepth": 12,
+        "inFlight": 16,
+        "oldestDueWaitMs": 2786,
+        "acquireSuccess": 255,
+        "rejected": 1
+      },
+      {
+        "ts_ms": 1798098552943.26,
+        "activeThreads": 4,
+        "queueDepth": 12,
+        "inFlight": 16,
+        "oldestDueWaitMs": 3812,
+        "acquireSuccess": 263,
+        "rejected": 1
+      },
+      {
+        "ts_ms": 1798098553992.1,
+        "activeThreads": 4,
+        "queueDepth": 12,
+        "inFlight": 16,
+        "oldestDueWaitMs": 4859,
+        "acquireSuccess": 267,
+        "rejected": 1
+      }
+    ]
+  }
+}

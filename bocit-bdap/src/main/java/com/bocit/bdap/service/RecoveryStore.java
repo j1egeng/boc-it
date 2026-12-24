@@ -2,6 +2,10 @@ package com.bocit.bdap.service;
 
 import com.bocit.bdap.entity.dto.WorkflowInfoDto;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,14 +20,26 @@ import static com.bocit.bdap.service.ApprovalAccess.require;
 /** A durable per-application fence and a leased work queue in the business database. */
 @Repository
 public class RecoveryStore {
+    private static final Logger LOG = LoggerFactory.getLogger(RecoveryStore.class);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String DUE = "state in ('PENDING','RETRY','RUNNING') and due_at<=now(3)";
     private static final String SUMMARY = "select request_id,actor_id,app_id,execution_id,task_id,state," +
             "attempts,retries,last_error,resolution,updated_at from bdap_recovery ";
     private final JdbcTemplate db;
+    private final RecoveryMetrics metrics;
+    private final int leaseSeconds;
 
-    public RecoveryStore(DataSource source) {
+    @Autowired
+    public RecoveryStore(DataSource source, RecoveryMetrics metrics,
+            @Value("${bocit.recovery.lease-seconds:75}") int leaseSeconds) {
+        if (leaseSeconds < 1) throw new IllegalArgumentException("Invalid recovery lease seconds: " + leaseSeconds);
         this.db = new JdbcTemplate(source);
+        this.metrics = metrics == null ? new RecoveryMetrics() : metrics;
+        this.leaseSeconds = leaseSeconds;
+    }
+
+    RecoveryStore(DataSource source) {
+        this(source, new RecoveryMetrics(), 75);
     }
 
     static final class StateView {
@@ -84,15 +100,31 @@ public class RecoveryStore {
     }
 
     List<String> due() {
+        return due(20);
+    }
+
+    List<String> due(int limit) {
         return db.queryForList("select request_id from bdap_recovery where " + DUE +
-                " order by due_at limit 20", String.class);
+                " order by due_at limit ?", String.class, Math.max(1, limit));
+    }
+
+    public long oldestDueWaitMs() {
+        Long wait = db.queryForObject(
+                "select coalesce(greatest(0, timestampdiff(microsecond, min(due_at), now(3)) div 1000), 0) " +
+                "from bdap_recovery where " + DUE, Long.class);
+        return wait == null ? 0L : wait;
     }
 
     @Transactional
     public int acquireInitial(String id) {
         int rows = db.update("update bdap_recovery set state='RUNNING',attempts=attempts+1," +
-                "due_at=timestampadd(second,75,now(3)) where request_id=? and state='PENDING'", id);
-        if (rows == 0) return 0;
+                "due_at=timestampadd(second,?,now(3)) where request_id=? and state='PENDING'", leaseSeconds, id);
+        if (rows == 0) {
+            metrics.recordAcquire(false);
+            LOG.info("Recovery acquire conflict request={} initial=true", id);
+            return 0;
+        }
+        metrics.recordAcquire(true);
         int attempt = db.queryForObject("select attempts from bdap_recovery where request_id=?", Integer.class, id);
         event(id, attempt, "RUNNING");
         return attempt;
@@ -102,8 +134,13 @@ public class RecoveryStore {
     public int acquire(String id) {
         // attempts is monotonic, even across manual requeues. Fence a late worker by this value.
         int rows = db.update("update bdap_recovery set state='RUNNING',attempts=attempts+1," +
-                "due_at=timestampadd(second,75,now(3)) where request_id=? and " + DUE, id);
-        if (rows == 0) return 0;
+                "due_at=timestampadd(second,?,now(3)) where request_id=? and " + DUE, leaseSeconds, id);
+        if (rows == 0) {
+            metrics.recordAcquire(false);
+            LOG.info("Recovery acquire conflict request={} initial=false", id);
+            return 0;
+        }
+        metrics.recordAcquire(true);
         int attempt = db.queryForObject("select attempts from bdap_recovery where request_id=?", Integer.class, id);
         event(id, attempt, "RUNNING");
         return attempt;
@@ -131,13 +168,22 @@ public class RecoveryStore {
         int rows = db.update("update bdap_recovery set state=if(? or retries>=3,'MANUAL','RETRY')," +
                 "last_error=?,due_at=timestampadd(second,2 << retries,now(3)),retries=retries+1 " +
                 "where request_id=? and state='RUNNING' and attempts=?", permanent, reason, id, attempt);
-        if (rows == 1) event(id, attempt, status(id).get("state") + "_" + reason);
+        if (rows == 1) {
+            String next = String.valueOf(status(id).get("state"));
+            event(id, attempt, next + "_" + reason);
+            if ("MANUAL".equals(next)) {
+                metrics.recordManualEscalated();
+                LOG.warn("Recovery escalated to MANUAL request={} attempt={} reason={}", id, attempt, reason);
+            }
+        }
     }
 
     @Transactional
     public void requeue(String id) {
         require(db.update("update bdap_recovery set state='RETRY',retries=0,due_at=now(3) " +
                 "where request_id=? and state='MANUAL'", id) == 1, "仅可重新核对待人工处理的操作");
+        metrics.recordManualRequeue();
+        LOG.info("Recovery admin requeue request={}", id);
         event(id, ((Number) status(id).get("attempts")).intValue(), "ADMIN_REQUEUE");
     }
 }

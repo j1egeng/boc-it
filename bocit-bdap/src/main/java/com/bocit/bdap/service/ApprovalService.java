@@ -21,20 +21,30 @@ public class ApprovalService {
     private final RecoveryStore recovery;
     private final ApprovalAccess access;
     private final OwnershipTestHook testHook;
+    private final RecoveryMetrics metrics;
 
     @Autowired
     public ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
-            RecoveryStore recovery, ApprovalAccess access, ObjectProvider<OwnershipTestHook> testHook) {
-        this(transactions, workflow, recovery, access, testHook.getIfAvailable(() -> OwnershipTestHook.NOOP));
+            RecoveryStore recovery, ApprovalAccess access, ObjectProvider<OwnershipTestHook> testHook,
+            ObjectProvider<RecoveryMetrics> metrics) {
+        this(transactions, workflow, recovery, access,
+                testHook.getIfAvailable(() -> OwnershipTestHook.NOOP),
+                metrics.getIfAvailable(RecoveryMetrics::new));
     }
 
     ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
             RecoveryStore recovery, ApprovalAccess access, OwnershipTestHook testHook) {
+        this(transactions, workflow, recovery, access, testHook, new RecoveryMetrics());
+    }
+
+    ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
+            RecoveryStore recovery, ApprovalAccess access, OwnershipTestHook testHook, RecoveryMetrics metrics) {
         this.transactions = transactions;
         this.workflow = workflow;
         this.recovery = recovery;
         this.access = access;
         this.testHook = testHook == null ? OwnershipTestHook.NOOP : testHook;
+        this.metrics = metrics == null ? new RecoveryMetrics() : metrics;
     }
 
     public Integer execute(ApprovalCommand cmd) throws Exception {
@@ -114,6 +124,7 @@ public class ApprovalService {
     private Integer attempt(String id, boolean initial) {
         int attempt = initial ? recovery.acquireInitial(id) : recovery.acquire(id);
         if (attempt == 0) return null;
+        long startNs = System.nanoTime();
         String stage = "LOAD";
         try {
             ApprovalIntent intent = recovery.load(id, attempt);
@@ -123,13 +134,20 @@ public class ApprovalService {
             stage = "ENGINE";
             WorkflowInfoDto receipt = workflow.deliver(intent, attempt);
             stage = "LOCAL_COMMIT";
-            return transactions.commit(intent, attempt, receipt);
+            int appId = transactions.commit(intent, attempt, receipt);
+            long durationMs = (System.nanoTime() - startNs) / 1_000_000L;
+            metrics.recordProcessed(durationMs, true);
+            LOG.info("Recovery attempt request={} attempt={} thread={} outcome=DONE app={} durationMs={}",
+                    id, attempt, Thread.currentThread().getName(), appId, durationMs);
+            return appId;
         } catch (Exception ex) {
+            long durationMs = (System.nanoTime() - startNs) / 1_000_000L;
+            metrics.recordProcessed(durationMs, false);
             boolean permanent = ex instanceof BusinessException || ex instanceof HttpClientErrorException;
             String reason = stage + (ex instanceof HttpClientErrorException
                     ? "_" + ((HttpClientErrorException) ex).getRawStatusCode() : "");
-            LOG.warn("Approval request {} attempt {} failed at {} ({})",
-                    id, attempt, reason, ex.getClass().getSimpleName());
+            LOG.warn("Recovery attempt request={} attempt={} thread={} outcome=FAILED reason={} ex={} durationMs={}",
+                    id, attempt, Thread.currentThread().getName(), reason, ex.getClass().getSimpleName(), durationMs);
             recovery.failed(id, attempt, reason, permanent);
             return null;
         }

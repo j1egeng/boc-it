@@ -1,0 +1,3 @@
+PASS B2-2 (700..799): 100/100 DONE after restart, running_at_restart=8, 0 lost, 0 duplicates, 0 permanent RUNNING
+Saved raw B2 evidence to docs\approval\round2\b2\after-b2-2-resume.json
+PASS verify_b2

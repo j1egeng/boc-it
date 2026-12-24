@@ -1,0 +1,668 @@
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/controller/ApprovalRecoveryController.java b/bocit-bdap/src/main/java/com/bocit/bdap/controller/ApprovalRecoveryController.java
+index 573b527..5b77358 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/controller/ApprovalRecoveryController.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/controller/ApprovalRecoveryController.java
+@@ -1,11 +1,14 @@
+ package com.bocit.bdap.controller;
+ 
++import com.bocit.bdap.service.ApprovalRecoveryWorker;
++import com.bocit.bdap.service.RecoveryMetrics;
+ import com.bocit.bdap.service.RecoveryStore;
+ import com.bocit.common.core.domain.AjaxResult;
+ import com.bocit.common.exception.BusinessException;
+ import com.bocit.framework.util.ShiroUtils;
+ import com.bocit.system.domain.SysUser;
+ import lombok.RequiredArgsConstructor;
++import org.springframework.beans.factory.ObjectProvider;
+ import org.springframework.context.annotation.Profile;
+ import org.springframework.web.bind.annotation.*;
+ 
+@@ -17,6 +20,16 @@ import java.util.Map;
+ @RequestMapping("/bdap/bdapApp/recovery")
+ public class ApprovalRecoveryController {
+     private final RecoveryStore store;
++    private final RecoveryMetrics metrics;
++    private final ObjectProvider<ApprovalRecoveryWorker> worker;
++
++    @GetMapping("/metrics")
++    public AjaxResult metrics() {
++        requireAdmin();
++        ApprovalRecoveryWorker w = worker.getIfAvailable();
++        return AjaxResult.success(w != null ? w.metricsSnapshot()
++                : metrics.snapshot(0, 0, 0, 0, 0, store.oldestDueWaitMs()));
++    }
+ 
+     @GetMapping("/{id}")
+     public AjaxResult status(@PathVariable("id") String id) {
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalRecoveryWorker.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalRecoveryWorker.java
+index 48d0a0d..6d3efbd 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalRecoveryWorker.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalRecoveryWorker.java
+@@ -1,32 +1,141 @@
+ package com.bocit.bdap.service;
+ 
+-import lombok.RequiredArgsConstructor;
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.beans.factory.annotation.Value;
+ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+ import org.springframework.context.annotation.Profile;
+ import org.springframework.scheduling.annotation.EnableScheduling;
+ import org.springframework.scheduling.annotation.Scheduled;
+ import org.springframework.stereotype.Component;
+ 
++import javax.annotation.PreDestroy;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import java.util.concurrent.ArrayBlockingQueue;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.RejectedExecutionException;
++import java.util.concurrent.ThreadFactory;
++import java.util.concurrent.ThreadPoolExecutor;
++import java.util.concurrent.TimeUnit;
++import java.util.concurrent.atomic.AtomicInteger;
++
++/**
++ * Capacity-bounded recovery dispatcher.
++ * The scheduler thread never runs remote calls; each worker acquires its lease only when execution starts.
++ */
+ @Component
+ @Profile("local")
+ @EnableScheduling
+ @ConditionalOnProperty(name = "bocit.recovery.enabled", matchIfMissing = true)
+-@RequiredArgsConstructor
+ public class ApprovalRecoveryWorker {
+     private static final Logger LOG = LoggerFactory.getLogger(ApprovalRecoveryWorker.class);
+     private final ApprovalService service;
+     private final RecoveryStore store;
++    private final RecoveryMetrics metrics;
++    private final int threads;
++    private final int queueCapacity;
++    private final int batchSize;
++    private final ThreadPoolExecutor executor;
++    private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
++
++    @Autowired
++    public ApprovalRecoveryWorker(ApprovalService service, RecoveryStore store, RecoveryMetrics metrics,
++            @Value("${bocit.recovery.threads:4}") int threads,
++            @Value("${bocit.recovery.queue-capacity:16}") int queueCapacity,
++            @Value("${bocit.recovery.batch-size:20}") int batchSize) {
++        if (threads < 1 || queueCapacity < 1 || batchSize < 1) {
++            throw new IllegalArgumentException("Invalid recovery pool configuration");
++        }
++        this.service = service;
++        this.store = store;
++        this.metrics = metrics == null ? new RecoveryMetrics() : metrics;
++        this.threads = threads;
++        this.queueCapacity = queueCapacity;
++        this.batchSize = batchSize;
++        AtomicInteger seq = new AtomicInteger(1);
++        ThreadFactory factory = task -> {
++            Thread t = new Thread(task, "approval-recovery-" + seq.getAndIncrement());
++            t.setDaemon(true);
++            return t;
++        };
++        this.executor = new ThreadPoolExecutor(
++                threads, threads, 60L, TimeUnit.SECONDS,
++                new ArrayBlockingQueue<>(queueCapacity), factory, new ThreadPoolExecutor.AbortPolicy());
++    }
+ 
+-    @Scheduled(fixedDelay = 1000)
++    @Scheduled(fixedDelayString = "${bocit.recovery.scan-delay-ms:1000}")
+     public void recover() {
+-        for (String id : store.due()) {
++        int capacity = threads + queueCapacity;
++        int free = capacity - inFlight.size();
++        long oldestWaitMs = store.oldestDueWaitMs();
++        if (free <= 0) {
++            LOG.info("Recovery scan saturated active={}/{} queue={}/{} inFlight={} oldestDueWaitMs={}",
++                    executor.getActiveCount(), threads, executor.getQueue().size(), queueCapacity,
++                    inFlight.size(), oldestWaitMs);
++            return;
++        }
++        int fetchLimit = Math.min(200, inFlight.size() + Math.min(batchSize, free));
++        List<String> due = store.due(fetchLimit);
++        int dispatched = 0;
++        int skipped = 0;
++        int rejected = 0;
++        for (String id : due) {
++            if (dispatched >= free) break;
++            if (!inFlight.add(id)) {
++                skipped++;
++                continue;
++            }
+             try {
+-                service.attempt(id);
+-            } catch (RuntimeException ex) {
+-                LOG.error("Could not process recovery job {}", id, ex);
++                executor.execute(() -> runOne(id));
++                dispatched++;
++                metrics.recordDispatch();
++            } catch (RejectedExecutionException ex) {
++                inFlight.remove(id);
++                rejected++;
++                metrics.recordRejected();
++                break;
++            } catch (RuntimeException | Error ex) {
++                inFlight.remove(id);
++                throw ex;
+             }
+         }
++        if (!due.isEmpty() || !inFlight.isEmpty() || rejected > 0) {
++            LOG.info("Recovery scan due={} dispatched={} skippedInFlight={} rejected={} active={}/{} queue={}/{} oldestDueWaitMs={}",
++                    due.size(), dispatched, skipped, rejected,
++                    executor.getActiveCount(), threads, executor.getQueue().size(), queueCapacity, oldestWaitMs);
++        }
++    }
++
++    private void runOne(String id) {
++        try {
++            service.attempt(id);
++        } catch (RuntimeException ex) {
++            LOG.error("Could not process recovery job {}", id, ex);
++        } finally {
++            inFlight.remove(id);
++        }
++    }
++
++    public Map<String, Object> metricsSnapshot() {
++        return metrics.snapshot(
++                executor.getActiveCount(),
++                threads,
++                executor.getQueue().size(),
++                queueCapacity,
++                inFlight.size(),
++                store.oldestDueWaitMs());
++    }
++
++    int inFlightCount() {
++        return inFlight.size();
++    }
++
++    @PreDestroy
++    public void shutdown() {
++        executor.shutdownNow();
++        inFlight.clear();
+     }
+ }
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
+index bb4e4dc..e22fcf0 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalService.java
+@@ -21,20 +21,30 @@ public class ApprovalService {
+     private final RecoveryStore recovery;
+     private final ApprovalAccess access;
+     private final OwnershipTestHook testHook;
++    private final RecoveryMetrics metrics;
+ 
+     @Autowired
+     public ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
+-            RecoveryStore recovery, ApprovalAccess access, ObjectProvider<OwnershipTestHook> testHook) {
+-        this(transactions, workflow, recovery, access, testHook.getIfAvailable(() -> OwnershipTestHook.NOOP));
++            RecoveryStore recovery, ApprovalAccess access, ObjectProvider<OwnershipTestHook> testHook,
++            ObjectProvider<RecoveryMetrics> metrics) {
++        this(transactions, workflow, recovery, access,
++                testHook.getIfAvailable(() -> OwnershipTestHook.NOOP),
++                metrics.getIfAvailable(RecoveryMetrics::new));
+     }
+ 
+     ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
+             RecoveryStore recovery, ApprovalAccess access, OwnershipTestHook testHook) {
++        this(transactions, workflow, recovery, access, testHook, new RecoveryMetrics());
++    }
++
++    ApprovalService(ApprovalTransactions transactions, ApprovalWorkflow workflow,
++            RecoveryStore recovery, ApprovalAccess access, OwnershipTestHook testHook, RecoveryMetrics metrics) {
+         this.transactions = transactions;
+         this.workflow = workflow;
+         this.recovery = recovery;
+         this.access = access;
+         this.testHook = testHook == null ? OwnershipTestHook.NOOP : testHook;
++        this.metrics = metrics == null ? new RecoveryMetrics() : metrics;
+     }
+ 
+     public Integer execute(ApprovalCommand cmd) throws Exception {
+@@ -114,6 +124,7 @@ public class ApprovalService {
+     private Integer attempt(String id, boolean initial) {
+         int attempt = initial ? recovery.acquireInitial(id) : recovery.acquire(id);
+         if (attempt == 0) return null;
++        long startNs = System.nanoTime();
+         String stage = "LOAD";
+         try {
+             ApprovalIntent intent = recovery.load(id, attempt);
+@@ -123,13 +134,20 @@ public class ApprovalService {
+             stage = "ENGINE";
+             WorkflowInfoDto receipt = workflow.deliver(intent, attempt);
+             stage = "LOCAL_COMMIT";
+-            return transactions.commit(intent, attempt, receipt);
++            int appId = transactions.commit(intent, attempt, receipt);
++            long durationMs = (System.nanoTime() - startNs) / 1_000_000L;
++            metrics.recordProcessed(durationMs, true);
++            LOG.info("Recovery attempt request={} attempt={} thread={} outcome=DONE app={} durationMs={}",
++                    id, attempt, Thread.currentThread().getName(), appId, durationMs);
++            return appId;
+         } catch (Exception ex) {
++            long durationMs = (System.nanoTime() - startNs) / 1_000_000L;
++            metrics.recordProcessed(durationMs, false);
+             boolean permanent = ex instanceof BusinessException || ex instanceof HttpClientErrorException;
+             String reason = stage + (ex instanceof HttpClientErrorException
+                     ? "_" + ((HttpClientErrorException) ex).getRawStatusCode() : "");
+-            LOG.warn("Approval request {} attempt {} failed at {} ({})",
+-                    id, attempt, reason, ex.getClass().getSimpleName());
++            LOG.warn("Recovery attempt request={} attempt={} thread={} outcome=FAILED reason={} ex={} durationMs={}",
++                    id, attempt, Thread.currentThread().getName(), reason, ex.getClass().getSimpleName(), durationMs);
+             recovery.failed(id, attempt, reason, permanent);
+             return null;
+         }
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
+index 3d2fd57..8e75980 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalWorkflow.java
+@@ -58,8 +58,15 @@ class ApprovalWorkflow {
+             require("STARTED".equals(state) || "NOT_STARTED".equals(state), STALE);
+             recovery.event(id, attempt, "HISTORY_" + state);
+             WorkflowInfoDto first = "STARTED".equals(state) ? prior : engine.startWorkflow(request);
+-            require(first.getProcessInstanceId() != null && first.getTaskId() != null
+-                    && "usertask1".equals(first.getTask()), STALE);
++            if (first.getProcessInstanceId() == null || first.getTaskId() == null || !"usertask1".equals(first.getTask())) {
++                // Another concurrent attempt may have completed usertask1 between operationHistory and startWorkflow.
++                WorkflowInfoDto recheck = engine.operationHistory(request);
++                if ("APPLIED".equals(recheck.getOperationState())) {
++                    recovery.event(id, attempt, "HISTORY_APPLIED");
++                    return verifyReceipt(request, recheck);
++                }
++                require(false, STALE);
++            }
+             request.setExecutionId(first.getProcessInstanceId());
+             request.setTaskId(first.getTaskId());
+         } else {
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryMetrics.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryMetrics.java
+new file mode 100644
+index 0000000..ffe798d
+--- /dev/null
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryMetrics.java
+@@ -0,0 +1,77 @@
++package com.bocit.bdap.service;
++
++import org.springframework.stereotype.Component;
++
++import java.util.LinkedHashMap;
++import java.util.Map;
++import java.util.concurrent.atomic.AtomicLong;
++
++/** Thread-safe operational metrics for durable recovery execution. */
++@Component
++public class RecoveryMetrics {
++    private final AtomicLong acquireSuccess = new AtomicLong();
++    private final AtomicLong acquireConflict = new AtomicLong();
++    private final AtomicLong dispatched = new AtomicLong();
++    private final AtomicLong rejected = new AtomicLong();
++    private final AtomicLong completed = new AtomicLong();
++    private final AtomicLong failed = new AtomicLong();
++    private final AtomicLong manualEscalated = new AtomicLong();
++    private final AtomicLong manualRequeued = new AtomicLong();
++    private final AtomicLong processedCount = new AtomicLong();
++    private final AtomicLong totalProcessingMs = new AtomicLong();
++    private final AtomicLong maxProcessingMs = new AtomicLong();
++
++    void recordAcquire(boolean success) {
++        if (success) acquireSuccess.incrementAndGet();
++        else acquireConflict.incrementAndGet();
++    }
++
++    void recordDispatch() {
++        dispatched.incrementAndGet();
++    }
++
++    void recordRejected() {
++        rejected.incrementAndGet();
++    }
++
++    void recordProcessed(long durationMs, boolean success) {
++        long clamped = Math.max(0L, durationMs);
++        processedCount.incrementAndGet();
++        totalProcessingMs.addAndGet(clamped);
++        maxProcessingMs.accumulateAndGet(clamped, Math::max);
++        if (success) completed.incrementAndGet();
++        else failed.incrementAndGet();
++    }
++
++    void recordManualEscalated() {
++        manualEscalated.incrementAndGet();
++    }
++
++    void recordManualRequeue() {
++        manualRequeued.incrementAndGet();
++    }
++
++    public Map<String, Object> snapshot(int activeThreads, int maxThreads, int queueDepth,
++            int queueCapacity, int inFlight, long oldestDueWaitMs) {
++        long count = processedCount.get();
++        Map<String, Object> map = new LinkedHashMap<>();
++        map.put("activeThreads", activeThreads);
++        map.put("maxThreads", maxThreads);
++        map.put("queueDepth", queueDepth);
++        map.put("queueCapacity", queueCapacity);
++        map.put("inFlight", inFlight);
++        map.put("oldestDueWaitMs", oldestDueWaitMs);
++        map.put("acquireSuccess", acquireSuccess.get());
++        map.put("acquireConflict", acquireConflict.get());
++        map.put("dispatched", dispatched.get());
++        map.put("rejected", rejected.get());
++        map.put("completed", completed.get());
++        map.put("failed", failed.get());
++        map.put("manualEscalated", manualEscalated.get());
++        map.put("manualRequeued", manualRequeued.get());
++        map.put("processedCount", count);
++        map.put("avgProcessingMs", count == 0 ? 0.0 : Math.round((totalProcessingMs.get() * 100.0) / count) / 100.0);
++        map.put("maxProcessingMs", maxProcessingMs.get());
++        return map;
++    }
++}
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
+index 9cfa9e8..cc7a5b6 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/RecoveryStore.java
+@@ -2,6 +2,10 @@ package com.bocit.bdap.service;
+ 
+ import com.bocit.bdap.entity.dto.WorkflowInfoDto;
+ import com.fasterxml.jackson.databind.ObjectMapper;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.beans.factory.annotation.Value;
+ import org.springframework.jdbc.core.JdbcTemplate;
+ import org.springframework.stereotype.Repository;
+ import org.springframework.transaction.annotation.Transactional;
+@@ -16,14 +20,26 @@ import static com.bocit.bdap.service.ApprovalAccess.require;
+ /** A durable per-application fence and a leased work queue in the business database. */
+ @Repository
+ public class RecoveryStore {
++    private static final Logger LOG = LoggerFactory.getLogger(RecoveryStore.class);
+     private static final ObjectMapper JSON = new ObjectMapper();
+     private static final String DUE = "state in ('PENDING','RETRY','RUNNING') and due_at<=now(3)";
+     private static final String SUMMARY = "select request_id,actor_id,app_id,execution_id,task_id,state," +
+             "attempts,retries,last_error,resolution,updated_at from bdap_recovery ";
+     private final JdbcTemplate db;
++    private final RecoveryMetrics metrics;
++    private final int leaseSeconds;
+ 
+-    public RecoveryStore(DataSource source) {
++    @Autowired
++    public RecoveryStore(DataSource source, RecoveryMetrics metrics,
++            @Value("${bocit.recovery.lease-seconds:75}") int leaseSeconds) {
++        if (leaseSeconds < 1) throw new IllegalArgumentException("Invalid recovery lease seconds: " + leaseSeconds);
+         this.db = new JdbcTemplate(source);
++        this.metrics = metrics == null ? new RecoveryMetrics() : metrics;
++        this.leaseSeconds = leaseSeconds;
++    }
++
++    RecoveryStore(DataSource source) {
++        this(source, new RecoveryMetrics(), 75);
+     }
+ 
+     static final class StateView {
+@@ -84,15 +100,31 @@ public class RecoveryStore {
+     }
+ 
+     List<String> due() {
++        return due(20);
++    }
++
++    List<String> due(int limit) {
+         return db.queryForList("select request_id from bdap_recovery where " + DUE +
+-                " order by due_at limit 20", String.class);
++                " order by due_at limit ?", String.class, Math.max(1, limit));
++    }
++
++    public long oldestDueWaitMs() {
++        Long wait = db.queryForObject(
++                "select coalesce(greatest(0, timestampdiff(microsecond, min(due_at), now(3)) div 1000), 0) " +
++                "from bdap_recovery where " + DUE, Long.class);
++        return wait == null ? 0L : wait;
+     }
+ 
+     @Transactional
+     public int acquireInitial(String id) {
+         int rows = db.update("update bdap_recovery set state='RUNNING',attempts=attempts+1," +
+-                "due_at=timestampadd(second,75,now(3)) where request_id=? and state='PENDING'", id);
+-        if (rows == 0) return 0;
++                "due_at=timestampadd(second,?,now(3)) where request_id=? and state='PENDING'", leaseSeconds, id);
++        if (rows == 0) {
++            metrics.recordAcquire(false);
++            LOG.info("Recovery acquire conflict request={} initial=true", id);
++            return 0;
++        }
++        metrics.recordAcquire(true);
+         int attempt = db.queryForObject("select attempts from bdap_recovery where request_id=?", Integer.class, id);
+         event(id, attempt, "RUNNING");
+         return attempt;
+@@ -102,8 +134,13 @@ public class RecoveryStore {
+     public int acquire(String id) {
+         // attempts is monotonic, even across manual requeues. Fence a late worker by this value.
+         int rows = db.update("update bdap_recovery set state='RUNNING',attempts=attempts+1," +
+-                "due_at=timestampadd(second,75,now(3)) where request_id=? and " + DUE, id);
+-        if (rows == 0) return 0;
++                "due_at=timestampadd(second,?,now(3)) where request_id=? and " + DUE, leaseSeconds, id);
++        if (rows == 0) {
++            metrics.recordAcquire(false);
++            LOG.info("Recovery acquire conflict request={} initial=false", id);
++            return 0;
++        }
++        metrics.recordAcquire(true);
+         int attempt = db.queryForObject("select attempts from bdap_recovery where request_id=?", Integer.class, id);
+         event(id, attempt, "RUNNING");
+         return attempt;
+@@ -131,13 +168,22 @@ public class RecoveryStore {
+         int rows = db.update("update bdap_recovery set state=if(? or retries>=3,'MANUAL','RETRY')," +
+                 "last_error=?,due_at=timestampadd(second,2 << retries,now(3)),retries=retries+1 " +
+                 "where request_id=? and state='RUNNING' and attempts=?", permanent, reason, id, attempt);
+-        if (rows == 1) event(id, attempt, status(id).get("state") + "_" + reason);
++        if (rows == 1) {
++            String next = String.valueOf(status(id).get("state"));
++            event(id, attempt, next + "_" + reason);
++            if ("MANUAL".equals(next)) {
++                metrics.recordManualEscalated();
++                LOG.warn("Recovery escalated to MANUAL request={} attempt={} reason={}", id, attempt, reason);
++            }
++        }
+     }
+ 
+     @Transactional
+     public void requeue(String id) {
+         require(db.update("update bdap_recovery set state='RETRY',retries=0,due_at=now(3) " +
+                 "where request_id=? and state='MANUAL'", id) == 1, "仅可重新核对待人工处理的操作");
++        metrics.recordManualRequeue();
++        LOG.info("Recovery admin requeue request={}", id);
+         event(id, ((Number) status(id).get("attempts")).intValue(), "ADMIN_REQUEUE");
+     }
+ }
+diff --git a/bocit-bdap/src/test/java/com/bocit/bdap/service/RecoveryWorkerBoundedTest.java b/bocit-bdap/src/test/java/com/bocit/bdap/service/RecoveryWorkerBoundedTest.java
+new file mode 100644
+index 0000000..c2c89f7
+--- /dev/null
++++ b/bocit-bdap/src/test/java/com/bocit/bdap/service/RecoveryWorkerBoundedTest.java
+@@ -0,0 +1,168 @@
++package com.bocit.bdap.service;
++
++import com.bocit.bdap.Enums.AppActionType;
++import com.bocit.bdap.entity.dto.WorkflowInfoDto;
++import com.bocit.common.exception.BusinessException;
++import junit.framework.TestCase;
++
++import java.util.Arrays;
++import java.util.Collections;
++import java.util.Set;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.TimeUnit;
++import java.util.concurrent.atomic.AtomicInteger;
++
++import static org.mockito.ArgumentMatchers.anyInt;
++import static org.mockito.Mockito.*;
++
++public class RecoveryWorkerBoundedTest extends TestCase {
++
++    public void testSlowTaskDoesNotBlockNormalTasksAndRunsOffSchedulerThread() throws Exception {
++        ApprovalService service = mock(ApprovalService.class);
++        RecoveryStore store = mock(RecoveryStore.class);
++        RecoveryMetrics metrics = new RecoveryMetrics();
++        CountDownLatch slowStarted = new CountDownLatch(1);
++        CountDownLatch releaseSlow = new CountDownLatch(1);
++        CountDownLatch normalsDone = new CountDownLatch(3);
++        Set<String> workerThreads = ConcurrentHashMap.newKeySet();
++
++        doAnswer(inv -> {
++            String id = inv.getArgument(0);
++            workerThreads.add(Thread.currentThread().getName());
++            if ("slow".equals(id)) {
++                slowStarted.countDown();
++                releaseSlow.await(5, TimeUnit.SECONDS);
++            } else {
++                normalsDone.countDown();
++            }
++            return null;
++        }).when(service).attempt(anyString());
++        when(store.due(anyInt())).thenReturn(Arrays.asList("slow", "n1", "n2", "n3"));
++
++        ApprovalRecoveryWorker worker = new ApprovalRecoveryWorker(service, store, metrics, 2, 4, 20);
++        try {
++            worker.recover();
++            assertTrue("Slow task should start", slowStarted.await(3, TimeUnit.SECONDS));
++            assertTrue("All 3 normal tasks must finish before slow task is released",
++                    normalsDone.await(3, TimeUnit.SECONDS));
++            for (String name : workerThreads) {
++                assertTrue("Expected recovery worker thread, got " + name, name.startsWith("approval-recovery-"));
++            }
++            releaseSlow.countDown();
++            long deadline = System.currentTimeMillis() + 3000;
++            while (worker.inFlightCount() > 0 && System.currentTimeMillis() < deadline) {
++                Thread.sleep(20);
++            }
++            assertEquals(0, worker.inFlightCount());
++        } finally {
++            releaseSlow.countDown();
++            worker.shutdown();
++        }
++    }
++
++    public void testInFlightDedupAndCleanupOnExceptionAndShutdown() throws Exception {
++        ApprovalService service = mock(ApprovalService.class);
++        RecoveryStore store = mock(RecoveryStore.class);
++        RecoveryMetrics metrics = new RecoveryMetrics();
++        CountDownLatch entered = new CountDownLatch(1);
++        CountDownLatch release = new CountDownLatch(1);
++        AtomicInteger callsForA = new AtomicInteger();
++
++        doAnswer(inv -> {
++            String id = inv.getArgument(0);
++            if ("a".equals(id)) {
++                callsForA.incrementAndGet();
++                entered.countDown();
++                release.await(5, TimeUnit.SECONDS);
++                throw new RuntimeException("simulated worker crash");
++            }
++            return null;
++        }).when(service).attempt(anyString());
++        when(store.due(anyInt())).thenReturn(Arrays.asList("a", "b", "c", "d"));
++
++        // Capacity = 1 active thread + 1 queue slot = 2 total
++        ApprovalRecoveryWorker worker = new ApprovalRecoveryWorker(service, store, metrics, 1, 1, 10);
++        try {
++            worker.recover();
++            assertTrue(entered.await(3, TimeUnit.SECONDS));
++            // Second scan while saturated must NOT duplicate "a" or "b" or exceed capacity 2.
++            worker.recover();
++            assertEquals(2, worker.inFlightCount());
++            assertEquals(1, callsForA.get());
++
++            // Shutting down cancels queued "b" and clears inFlight cleanly.
++            worker.shutdown();
++            assertEquals(0, worker.inFlightCount());
++        } finally {
++            release.countDown();
++            worker.shutdown();
++        }
++
++        // Verify exception path cleans up inFlight so a later scan can re-dispatch.
++        ApprovalService failingService = mock(ApprovalService.class);
++        CountDownLatch failedDone = new CountDownLatch(1);
++        doAnswer(inv -> {
++            try {
++                throw new RuntimeException("boom");
++            } finally {
++                failedDone.countDown();
++            }
++        }).when(failingService).attempt("x");
++        when(store.due(anyInt())).thenReturn(Collections.singletonList("x"));
++        ApprovalRecoveryWorker worker2 = new ApprovalRecoveryWorker(failingService, store, metrics, 1, 2, 10);
++        try {
++            worker2.recover();
++            assertTrue(failedDone.await(3, TimeUnit.SECONDS));
++            long deadline = System.currentTimeMillis() + 3000;
++            while (worker2.inFlightCount() > 0 && System.currentTimeMillis() < deadline) {
++                Thread.sleep(20);
++            }
++            assertEquals(0, worker2.inFlightCount());
++        } finally {
++            worker2.shutdown();
++        }
++    }
++
++    public void testConcurrentStartCompletionRechecksOperationHistory() throws Exception {
++        IBdapWorkflowService engine = mock(IBdapWorkflowService.class);
++        RecoveryStore store = mock(RecoveryStore.class);
++        ApprovalWorkflow wf = new ApprovalWorkflow(engine, store);
++
++        ApprovalIntent intent = new ApprovalIntent();
++        intent.action = AppActionType.SUBMIT_INDEX;
++        intent.request = new WorkflowInfoDto();
++        intent.request.setRequestId("11111111-1111-1111-1111-111111111111");
++        intent.request.setDeploymentId("it-COMMON");
++
++        WorkflowInfoDto notStarted = new WorkflowInfoDto();
++        notStarted.setOperationState("NOT_STARTED");
++        WorkflowInfoDto alreadyMoved = new WorkflowInfoDto();
++        alreadyMoved.setProcessInstanceId("inst-1");
++        alreadyMoved.setTaskId("t-2");
++        alreadyMoved.setTask("usertask2");
++        WorkflowInfoDto applied = new WorkflowInfoDto();
++        applied.setOperationState("APPLIED");
++        applied.setExecutionId("inst-1");
++        applied.setSourceTaskId("t-1");
++
++        // Concurrent worker completed usertask1 between operationHistory and startWorkflow -> recovers via APPLIED!
++        when(engine.operationHistory(intent.request)).thenReturn(notStarted, applied);
++        when(engine.startWorkflow(intent.request)).thenReturn(alreadyMoved);
++        WorkflowInfoDto receipt = wf.deliver(intent, 2);
++        assertEquals("APPLIED", receipt.getOperationState());
++        assertEquals("inst-1", receipt.getExecutionId());
++        verify(engine, never()).completeTask(any());
++
++        // If recheck does NOT confirm APPLIED, must fail closed with BusinessException.
++        WorkflowInfoDto unexpected = new WorkflowInfoDto();
++        unexpected.setOperationState("NOT_APPLIED");
++        when(engine.operationHistory(intent.request)).thenReturn(notStarted, unexpected);
++        try {
++            wf.deliver(intent, 2);
++            fail("Expected BusinessException when recheck is not APPLIED");
++        } catch (BusinessException expected) {
++            assertTrue(expected.getMessage().contains("任务已变更"));
++        }
++    }
++}
+diff --git a/local/run.py b/local/run.py
+index 0deae41..abe47d4 100644
+--- a/local/run.py
++++ b/local/run.py
+@@ -185,6 +185,8 @@ def start():
+                      '-Dbocit.approval.test-barrier-port=18086'])
+     elif '--b1-test' in sys.argv:
+         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=6000'])
++    elif '--b2-test' in sys.argv:
++        args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=12000'])
+     proc = launch('app',args+['-jar',str(wars[-1])],dict(os.environ,BOCIT_DB_PORT=str(DBPORT),BOCIT_LOCAL_DB_PASSWORD=(DATA/'app.key').read_text(),
+                                                          BOCIT_WORKFLOW_TOKEN=token))
+     for _ in range(120):

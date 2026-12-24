@@ -1,0 +1,5 @@
+PAUSE B2-2 (700..799): max_active=4/4, max_queue=12/16, max_in_flight=16/20, mid_states=[DONE	32
+, RUNNING	4
+, RETRY	64], burned_retry=0
+Saved raw B2 evidence to docs\approval\round2\b2\after-b2-2-pause.json
+PASS verify_b2

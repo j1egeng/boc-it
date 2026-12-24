@@ -1,0 +1,255 @@
+{
+  "timestamp": "2026-12-24T15:45:12",
+  "B2_3": [
+    {
+      "phase": "START",
+      "order": "A_FIRST",
+      "app_id": 593,
+      "request_id": "e683c7ee-b73d-4386-b85c-8dbd4334e53d",
+      "execution_id": "77861",
+      "final_attempts": 2,
+      "resolution": "HISTORY_REPAIRED",
+      "events": [
+        "ACCEPTED",
+        "RUNNING",
+        "RUNNING",
+        "HISTORY_NOT_STARTED",
+        "HISTORY_APPLIED",
+        "HISTORY_REPAIRED"
+      ],
+      "wf_complete_receipts": 1,
+      "timeline": [
+        {
+          "step": "start_worker_a",
+          "ts_ms": 1798098312683.48
+        },
+        {
+          "step": "worker_a_acquired_attempt_1",
+          "ts_ms": 1798098313139.36
+        },
+        {
+          "step": "worker_b_acquired_attempt_2",
+          "ts_ms": 1798098314486.54
+        },
+        {
+          "step": "release_a_first",
+          "ts_ms": 1798098314486.54
+        },
+        {
+          "step": "worker_a_fenced_release_b",
+          "ts_ms": 1798098315075.41
+        }
+      ]
+    },
+    {
+      "phase": "START",
+      "order": "B_FIRST",
+      "app_id": 594,
+      "request_id": "82de4d2c-fc65-4f77-9c66-9174a086e557",
+      "execution_id": "77879",
+      "final_attempts": 2,
+      "resolution": "DELIVERED",
+      "events": [
+        "ACCEPTED",
+        "RUNNING",
+        "RUNNING",
+        "HISTORY_NOT_STARTED",
+        "DELIVERED",
+        "HISTORY_APPLIED"
+      ],
+      "wf_complete_receipts": 1,
+      "timeline": [
+        {
+          "step": "start_worker_a",
+          "ts_ms": 1798098318428.59
+        },
+        {
+          "step": "worker_a_acquired_attempt_1",
+          "ts_ms": 1798098318786.82
+        },
+        {
+          "step": "worker_b_acquired_attempt_2",
+          "ts_ms": 1798098319450.12
+        },
+        {
+          "step": "release_b_first",
+          "ts_ms": 1798098319450.12
+        },
+        {
+          "step": "worker_b_committed_done_release_a",
+          "ts_ms": 1798098319758.94
+        }
+      ]
+    },
+    {
+      "phase": "START",
+      "order": "SIMULTANEOUS",
+      "app_id": 596,
+      "request_id": "16053324-98b2-4241-ba79-826a1225f0f0",
+      "execution_id": "77897",
+      "final_attempts": 3,
+      "resolution": "HISTORY_REPAIRED",
+      "events": [
+        "ACCEPTED",
+        "RUNNING",
+        "RUNNING",
+        "HISTORY_NOT_STARTED",
+        "HISTORY_NOT_STARTED",
+        "RETRY_ENGINE",
+        "RUNNING",
+        "HISTORY_APPLIED",
+        "HISTORY_REPAIRED"
+      ],
+      "wf_complete_receipts": 1,
+      "timeline": [
+        {
+          "step": "start_worker_a",
+          "ts_ms": 1798098322840.41
+        },
+        {
+          "step": "worker_a_acquired_attempt_1",
+          "ts_ms": 1798098323242.56
+        },
+        {
+          "step": "worker_b_acquired_attempt_2",
+          "ts_ms": 1798098324530.43
+        },
+        {
+          "step": "release_both_simultaneously",
+          "ts_ms": 1798098324530.43
+        }
+      ]
+    },
+    {
+      "phase": "COMPLETE",
+      "order": "A_FIRST",
+      "app_id": 597,
+      "request_id": "f6ef596a-33e2-40c5-9968-312905d25204",
+      "execution_id": "77923",
+      "final_attempts": 2,
+      "resolution": "HISTORY_REPAIRED",
+      "events": [
+        "ACCEPTED",
+        "RUNNING",
+        "RUNNING",
+        "HISTORY_NOT_APPLIED",
+        "HISTORY_APPLIED",
+        "HISTORY_REPAIRED"
+      ],
+      "wf_complete_receipts": 1,
+      "timeline": [
+        {
+          "step": "start_worker_a",
+          "ts_ms": 1798098330807.02
+        },
+        {
+          "step": "worker_a_acquired_attempt_1",
+          "ts_ms": 1798098331159.4
+        },
+        {
+          "step": "worker_b_acquired_attempt_2",
+          "ts_ms": 1798098332545.51
+        },
+        {
+          "step": "release_a_first",
+          "ts_ms": 1798098332545.51
+        },
+        {
+          "step": "worker_a_fenced_release_b",
+          "ts_ms": 1798098333044.51
+        }
+      ]
+    },
+    {
+      "phase": "COMPLETE",
+      "order": "B_FIRST",
+      "app_id": 598,
+      "request_id": "5ec03954-d5da-40be-8e32-06a759af61c1",
+      "execution_id": "77941",
+      "final_attempts": 2,
+      "resolution": "DELIVERED",
+      "events": [
+        "ACCEPTED",
+        "RUNNING",
+        "RUNNING",
+        "HISTORY_NOT_APPLIED",
+        "DELIVERED",
+        "HISTORY_APPLIED"
+      ],
+      "wf_complete_receipts": 1,
+      "timeline": [
+        {
+          "step": "start_worker_a",
+          "ts_ms": 1798098335089.48
+        },
+        {
+          "step": "worker_a_acquired_attempt_1",
+          "ts_ms": 1798098335480.97
+        },
+        {
+          "step": "worker_b_acquired_attempt_2",
+          "ts_ms": 1798098336522.52
+        },
+        {
+          "step": "release_b_first",
+          "ts_ms": 1798098336522.52
+        },
+        {
+          "step": "worker_b_committed_done_release_a",
+          "ts_ms": 1798098336831.25
+        }
+      ]
+    },
+    {
+      "phase": "COMPLETE",
+      "order": "SIMULTANEOUS",
+      "app_id": 599,
+      "request_id": "f3a3d287-9d26-4f96-a68b-c6a70358ebe5",
+      "execution_id": "77959",
+      "final_attempts": 2,
+      "resolution": "DELIVERED",
+      "events": [
+        "ACCEPTED",
+        "RUNNING",
+        "RUNNING",
+        "HISTORY_NOT_APPLIED",
+        "HISTORY_NOT_APPLIED",
+        "DELIVERED"
+      ],
+      "wf_complete_receipts": 1,
+      "timeline": [
+        {
+          "step": "start_worker_a",
+          "ts_ms": 1798098338569.48
+        },
+        {
+          "step": "worker_a_acquired_attempt_1",
+          "ts_ms": 1798098338952.57
+        },
+        {
+          "step": "worker_b_acquired_attempt_2",
+          "ts_ms": 1798098340521.12
+        },
+        {
+          "step": "release_both_simultaneously",
+          "ts_ms": 1798098340521.12
+        }
+      ]
+    }
+  ],
+  "thread_logs": [
+    "15:45:14 WARN  c.b.bdap.service.ApprovalService - Recovery attempt request=e683c7ee-b73d-4386-b85c-8dbd4334e53d attempt=1 thread=http-nio-127.0.0.1-8082-exec-24 outcome=FAILED reason=LOCAL_COMMIT ex=BusinessException durationMs=1948",
+    "15:45:15 INFO  c.b.bdap.service.ApprovalService - Recovery attempt request=e683c7ee-b73d-4386-b85c-8dbd4334e53d attempt=2 thread=approval-recovery-4 outcome=DONE app=593 durationMs=1082",
+    "15:45:19 INFO  c.b.bdap.service.ApprovalService - Recovery attempt request=82de4d2c-fc65-4f77-9c66-9174a086e557 attempt=2 thread=approval-recovery-3 outcome=DONE app=594 durationMs=488",
+    "15:45:19 INFO  c.b.bdap.service.ApprovalService - Recovery attempt request=82de4d2c-fc65-4f77-9c66-9174a086e557 attempt=1 thread=http-nio-127.0.0.1-8082-exec-25 outcome=DONE app=594 durationMs=1404",
+    "15:45:24 WARN  c.b.bdap.service.ApprovalService - Recovery attempt request=16053324-98b2-4241-ba79-826a1225f0f0 attempt=2 thread=approval-recovery-2 outcome=FAILED reason=ENGINE ex=InternalServerError durationMs=481",
+    "15:45:24 WARN  c.b.bdap.service.ApprovalService - Recovery attempt request=16053324-98b2-4241-ba79-826a1225f0f0 attempt=1 thread=http-nio-127.0.0.1-8082-exec-19 outcome=FAILED reason=LOCAL_COMMIT ex=BusinessException durationMs=1815",
+    "15:45:27 INFO  c.b.bdap.service.ApprovalService - Recovery attempt request=16053324-98b2-4241-ba79-826a1225f0f0 attempt=3 thread=approval-recovery-1 outcome=DONE app=596 durationMs=98",
+    "15:45:32 WARN  c.b.bdap.service.ApprovalService - Recovery attempt request=f6ef596a-33e2-40c5-9968-312905d25204 attempt=1 thread=http-nio-127.0.0.1-8082-exec-25 outcome=FAILED reason=LOCAL_COMMIT ex=BusinessException durationMs=1861",
+    "15:45:33 INFO  c.b.bdap.service.ApprovalService - Recovery attempt request=f6ef596a-33e2-40c5-9968-312905d25204 attempt=2 thread=approval-recovery-4 outcome=DONE app=597 durationMs=970",
+    "15:45:36 INFO  c.b.bdap.service.ApprovalService - Recovery attempt request=5ec03954-d5da-40be-8e32-06a759af61c1 attempt=2 thread=approval-recovery-3 outcome=DONE app=598 durationMs=479",
+    "15:45:36 INFO  c.b.bdap.service.ApprovalService - Recovery attempt request=5ec03954-d5da-40be-8e32-06a759af61c1 attempt=1 thread=http-nio-127.0.0.1-8082-exec-13 outcome=DONE app=598 durationMs=1804",
+    "15:45:40 WARN  c.b.bdap.service.ApprovalService - Recovery attempt request=f3a3d287-9d26-4f96-a68b-c6a70358ebe5 attempt=1 thread=http-nio-127.0.0.1-8082-exec-4 outcome=FAILED reason=ENGINE ex=InternalServerError durationMs=1974",
+    "15:45:40 INFO  c.b.bdap.service.ApprovalService - Recovery attempt request=f3a3d287-9d26-4f96-a68b-c6a70358ebe5 attempt=2 thread=approval-recovery-2 outcome=DONE app=599 durationMs=484"
+  ]
+}

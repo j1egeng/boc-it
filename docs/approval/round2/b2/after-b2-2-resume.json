@@ -1,0 +1,35 @@
+{
+  "timestamp": "2026-12-24T15:50:01",
+  "B2_2_resume": {
+    "app_id_range": [
+      700,
+      799
+    ],
+    "max_active": 4,
+    "max_queue": 12,
+    "max_in_flight": 16,
+    "running_at_restart": 8,
+    "post_restart_states": "DONE\t41\r\nRETRY\t51\r\nRUNNING\t8",
+    "final_done": 100,
+    "final_running": 0,
+    "metrics_after": {
+      "activeThreads": 0,
+      "maxThreads": 4,
+      "queueDepth": 0,
+      "queueCapacity": 16,
+      "inFlight": 0,
+      "oldestDueWaitMs": 0,
+      "acquireSuccess": 67,
+      "acquireConflict": 0,
+      "dispatched": 67,
+      "rejected": 0,
+      "completed": 59,
+      "failed": 8,
+      "manualEscalated": 0,
+      "manualRequeued": 0,
+      "processedCount": 67,
+      "avgProcessingMs": 498.09,
+      "maxProcessingMs": 2165
+    }
+  }
+}

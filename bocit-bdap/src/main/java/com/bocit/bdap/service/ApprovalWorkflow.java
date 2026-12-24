@@ -58,8 +58,15 @@ class ApprovalWorkflow {
             require("STARTED".equals(state) || "NOT_STARTED".equals(state), STALE);
             recovery.event(id, attempt, "HISTORY_" + state);
             WorkflowInfoDto first = "STARTED".equals(state) ? prior : engine.startWorkflow(request);
-            require(first.getProcessInstanceId() != null && first.getTaskId() != null
-                    && "usertask1".equals(first.getTask()), STALE);
+            if (first.getProcessInstanceId() == null || first.getTaskId() == null || !"usertask1".equals(first.getTask())) {
+                // Another concurrent attempt may have completed usertask1 between operationHistory and startWorkflow.
+                WorkflowInfoDto recheck = engine.operationHistory(request);
+                if ("APPLIED".equals(recheck.getOperationState())) {
+                    recovery.event(id, attempt, "HISTORY_APPLIED");
+                    return verifyReceipt(request, recheck);
+                }
+                require(false, STALE);
+            }
             request.setExecutionId(first.getProcessInstanceId());
             request.setTaskId(first.getTaskId());
         } else {
