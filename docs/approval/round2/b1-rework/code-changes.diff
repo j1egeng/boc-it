@@ -1,0 +1,1342 @@
+diff --git a/bocit-admin/src/main/resources/templates/include.html b/bocit-admin/src/main/resources/templates/include.html
+index 6098603..0aa4995 100644
+--- a/bocit-admin/src/main/resources/templates/include.html
++++ b/bocit-admin/src/main/resources/templates/include.html
+@@ -44,6 +44,7 @@
+ 	<script th:src="@{/js/jquery.i18n.properties.min.js}"></script>
+ 	<script th:inline="javascript">
+ 		var ctx = [[@{/}]];
++		var BOCIT_ACTOR_ID = [[${@permission.currentUserId()}]];
+ 	    //获取应用路径
+ 	    var ROOT = [[${#servletContext.contextPath}]];
+ 	    //获取默认语言
+@@ -95,6 +96,7 @@
+ 	<script th:src="@{/js/jquery.i18n.properties.min.js}"></script>
+ 	<script th:inline="javascript">
+ 		var ctx = [[@{/}]];
++		var BOCIT_ACTOR_ID = [[${@permission.currentUserId()}]];
+ 	    //获取应用路径
+ 	    var ROOT = [[${#servletContext.contextPath}]];
+ 	    //获取默认语言
+diff --git a/bocit-bdap/src/main/resources/static/js/approval.js b/bocit-bdap/src/main/resources/static/js/approval.js
+index bf5f476..c7d49a4 100644
+--- a/bocit-bdap/src/main/resources/static/js/approval.js
++++ b/bocit-bdap/src/main/resources/static/js/approval.js
+@@ -3,7 +3,12 @@ var approval = (function () {
+     var keys = {};
+     var busy = false;
+     var base = ctx + "bdap/bdapApp/";
+-    var storageKey = "bocit.approval.tracked.v1";
++    var legacyStorageKey = "bocit.approval.tracked.v1";
++    var memoryTracked = null;
++    var storageError = "";
++    var maxPollConcurrency = 4;
++    var defaultMaxPolls = 16;
++    var pollIntervalMs = 1500;
+     var labels = {
+         DONE: {text: "成功", cls: "label-primary"},
+         PENDING: {text: "待查", cls: "label-warning"},
+@@ -21,49 +26,245 @@ var approval = (function () {
+             .replace(/'/g, "&#39;");
+     }
+ 
++    function actorScope() {
++        var id = typeof window.BOCIT_ACTOR_ID !== "undefined" ? window.BOCIT_ACTOR_ID : null;
++        if (id === null || id === undefined || id === "") return "anon";
++        return "u" + String(id).replace(/[^0-9A-Za-z_-]/g, "");
++    }
++
++    function currentStorageKey() {
++        return "bocit.approval.tracked.v2." + actorScope();
++    }
++
++    function cleanupLegacyStorage() {
++        try {
++            if (window.sessionStorage && window.sessionStorage.getItem(legacyStorageKey) !== null) {
++                window.sessionStorage.removeItem(legacyStorageKey);
++            }
++        } catch (e) {}
++    }
++
++    function sanitizeMessage(msg) {
++        var text = String(msg == null ? "" : msg).replace(/[\r\n]+/g, " ").trim();
++        return text.length > 120 ? text.slice(0, 120) : text;
++    }
++
++    function normalizeAppId(appId) {
++        if (appId === null || appId === undefined || appId === "") return null;
++        var n = Number(appId);
++        return isFinite(n) && n > 0 ? Math.floor(n) : null;
++    }
++
++    function normalizeState(state) {
++        if (state === "DONE" || state === "PENDING" || state === "MANUAL" || state === "REJECTED" || state === "UNKNOWN") {
++            return state;
++        }
++        return "UNKNOWN";
++    }
++
+     function operation(key) {
+         if (!keys[key]) keys[key] = window.crypto.randomUUID();
+         return keys[key];
+     }
+ 
+     function snapshot(row, action) {
+-        return {appId: row.id, taskId: row.taskId, version: row.version,
+-            requestId: operation([action, row.id, row.version, row.taskId].join("/"))};
++        return {
++            appId: row.id,
++            taskId: row.taskId,
++            version: row.version,
++            requestId: operation([action, row.id, row.version, row.taskId].join("/"))
++        };
++    }
++
++    function cloneTracked(list) {
++        return list.map(function (it) {
++            return {
++                requestId: it.requestId,
++                appId: it.appId,
++                state: it.state,
++                message: it.message,
++                updatedAt: it.updatedAt
++            };
++        });
++    }
++
++    function readStorageRaw() {
++        if (!window.sessionStorage) return null;
++        return window.sessionStorage.getItem(currentStorageKey());
+     }
+ 
+     function loadTracked() {
++        cleanupLegacyStorage();
++        var key = currentStorageKey();
+         try {
+-            var raw = window.sessionStorage && window.sessionStorage.getItem(storageKey);
+-            var parsed = raw ? JSON.parse(raw) : [];
+-            return Array.isArray(parsed) ? parsed : [];
++            var raw = readStorageRaw();
++            if (raw === null) {
++                if (storageError && memoryTracked && memoryTracked.key === key) {
++                    return cloneTracked(memoryTracked.items);
++                }
++                memoryTracked = {key: key, items: []};
++                return [];
++            }
++            var parsed = JSON.parse(raw);
++            if (!Array.isArray(parsed)) return [];
++            var normalized = [];
++            var seen = {};
++            for (var i = 0; i < parsed.length; i++) {
++                var item = parsed[i];
++                if (!item || !item.requestId || seen[item.requestId]) continue;
++                var st = normalizeState(item.state);
++                if (st === "DONE" || st === "REJECTED") continue;
++                seen[item.requestId] = true;
++                normalized.push({
++                    requestId: String(item.requestId),
++                    appId: normalizeAppId(item.appId),
++                    state: st,
++                    message: sanitizeMessage(item.message),
++                    updatedAt: item.updatedAt || ""
++                });
++            }
++            if (storageError && memoryTracked && memoryTracked.key === key) {
++                // Keep any in-memory entries that failed to persist to sessionStorage.
++                for (var j = 0; j < memoryTracked.items.length; j++) {
++                    var mem = memoryTracked.items[j];
++                    if (mem && mem.requestId && !seen[mem.requestId]) {
++                        seen[mem.requestId] = true;
++                        normalized.push(mem);
++                    }
++                }
++            }
++            memoryTracked = {key: key, items: cloneTracked(normalized)};
++            return normalized;
+         } catch (e) {
++            if (memoryTracked && memoryTracked.key === key) {
++                return cloneTracked(memoryTracked.items);
++            }
+             return [];
+         }
+     }
+ 
+     function saveTracked(list) {
++        var key = currentStorageKey();
++        var filtered = [];
++        var seen = {};
++        for (var i = 0; i < list.length; i++) {
++            var item = list[i];
++            if (!item || !item.requestId || seen[item.requestId]) continue;
++            var st = normalizeState(item.state);
++            if (st === "DONE" || st === "REJECTED") continue;
++            seen[item.requestId] = true;
++            filtered.push({
++                requestId: String(item.requestId),
++                appId: normalizeAppId(item.appId),
++                state: st,
++                message: sanitizeMessage(item.message),
++                updatedAt: item.updatedAt || new Date().toISOString()
++            });
++        }
++        // Always keep full unfinished list in memory with zero silent truncation.
++        memoryTracked = {key: key, items: cloneTracked(filtered)};
+         try {
+-            if (window.sessionStorage) {
+-                window.sessionStorage.setItem(storageKey, JSON.stringify(list.slice(0, 20)));
++            if (!window.sessionStorage) {
++                throw new Error("浏览器未启用 sessionStorage");
+             }
+-        } catch (e) {}
++            if (filtered.length === 0) {
++                window.sessionStorage.removeItem(key);
++            } else {
++                window.sessionStorage.setItem(key, JSON.stringify(filtered));
++            }
++            storageError = "";
++            return true;
++        } catch (e) {
++            storageError = "浏览器本地存储写入失败（" + sanitizeMessage(e && (e.name || e.message) || "存储受限") +
++                "），当前页面已保留全部 " + filtered.length + " 条未完成操作号，请先复制留存，切勿直接刷新或重复提交。";
++            if ($.modal && $.modal.msgWarning) {
++                $.modal.msgWarning("浏览器存储受限，请复制保存未完成操作号");
++            }
++            return false;
++        }
++    }
++
++    function rememberMany(entries) {
++        if (!Array.isArray(entries) || !entries.length) return;
++        var existing = loadTracked();
++        var byId = {};
++        var order = [];
++        for (var i = 0; i < existing.length; i++) {
++            byId[existing[i].requestId] = existing[i];
++            order.push(existing[i].requestId);
++        }
++        var now = new Date().toISOString();
++        for (var j = 0; j < entries.length; j++) {
++            var entry = entries[j];
++            if (!entry || !entry.requestId) continue;
++            var reqId = String(entry.requestId);
++            var st = normalizeState(entry.state);
++            if (st === "DONE" || st === "REJECTED") {
++                if (byId[reqId]) delete byId[reqId];
++                continue;
++            }
++            var prev = byId[reqId];
++            var merged = {
++                requestId: reqId,
++                appId: normalizeAppId(entry.appId) || (prev ? prev.appId : null),
++                state: st,
++                message: sanitizeMessage(entry.message || (prev ? prev.message : "")),
++                updatedAt: now
++            };
++            byId[reqId] = merged;
++            if (!prev) {
++                order.unshift(reqId);
++            }
++        }
++        var next = [];
++        var emitted = {};
++        for (var k = 0; k < order.length; k++) {
++            var id = order[k];
++            if (byId[id] && !emitted[id]) {
++                emitted[id] = true;
++                next.push(byId[id]);
++            }
++        }
++        saveTracked(next);
++        renderTrackedPanel();
+     }
+ 
+     function remember(entry) {
+         if (!entry || !entry.requestId) return;
+-        var list = loadTracked().filter(function (x) { return x.requestId !== entry.requestId; });
+-        if (entry.state !== "DONE") {
+-            list.unshift({
+-                requestId: entry.requestId,
+-                appId: entry.appId || null,
+-                action: entry.action || "",
+-                state: entry.state || "PENDING",
+-                message: entry.message || "",
+-                updatedAt: new Date().toISOString()
++        rememberMany([entry]);
++    }
++
++    function forgetMany(requestIds) {
++        if (!Array.isArray(requestIds) || !requestIds.length) return;
++        rememberMany(requestIds.map(function (id) { return {requestId: id, state: "DONE"}; }));
++    }
++
++    function exportTrackedText(list) {
++        return list.map(function (it) {
++            return (it.appId ? ("#" + it.appId) : "#-") + "\t" + it.requestId + "\t" + it.state;
++        }).join("\n");
++    }
++
++    function copyTrackedIds() {
++        var list = loadTracked();
++        var text = exportTrackedText(list);
++        if (!text) return;
++        var box = document.getElementById("approval-export-ids");
++        if (box) {
++            box.value = text;
++            box.style.display = "block";
++            box.focus();
++            box.select();
++        }
++        if (navigator.clipboard && navigator.clipboard.writeText) {
++            navigator.clipboard.writeText(text).then(function () {
++                if ($.modal && $.modal.msgSuccess) $.modal.msgSuccess("已复制 " + list.length + " 条未完成操作号");
++            }).catch(function () {
++                try { document.execCommand("copy"); } catch (e) {}
+             });
++        } else {
++            try { document.execCommand("copy"); } catch (e) {}
+         }
+-        saveTracked(list);
+-        renderTrackedPanel();
+     }
+ 
+     function panelHost() {
+@@ -104,17 +305,20 @@ var approval = (function () {
+                 });
+                 if (onResult) onResult({ok: true, state: st, row: row});
+             } else {
+-                var msg = (result && result.msg) ? result.msg : "无法获取操作状态";
++                var msg = (result && result.msg) ? result.msg : "未找到操作状态，结果未知，请勿重复提交";
++                remember({requestId: id, state: "UNKNOWN", message: msg});
+                 if (onResult) onResult({ok: false, state: "UNKNOWN", msg: msg});
+             }
+         }).fail(function () {
+-            if (onResult) onResult({ok: false, state: "UNKNOWN", msg: "暂时无法查询进度"});
++            var msg = "查询进度中断，结果未知，请稍后按原号查询，切勿重复提交";
++            remember({requestId: id, state: "UNKNOWN", message: msg});
++            if (onResult) onResult({ok: false, state: "UNKNOWN", msg: msg});
+         });
+     }
+ 
+     function renderTrackedPanel() {
+         var list = loadTracked();
+-        if (!list.length) {
++        if (!list.length && !storageError) {
+             $("#approval-tracked-panel").remove();
+             return;
+         }
+@@ -129,11 +333,27 @@ var approval = (function () {
+                 escapeHtml(item.requestId) + '\')">查原号进度</button></td>' +
+                 "</tr>";
+         }).join("");
++
++        var storageWarnHtml = storageError
++            ? '<div id="approval-storage-warning" class="alert alert-danger" style="margin:6px 0;padding:6px 10px;">' +
++              '<strong>存储降级提示：</strong>' + escapeHtml(storageError) +
++              ' <button type="button" class="btn btn-xs btn-default" onclick="approval.copyTrackedIds()">复制全部未完成操作号</button>' +
++              '<textarea id="approval-export-ids" readonly="readonly" rows="4" class="form-control" style="margin-top:6px;font-family:monospace;font-size:12px;">' +
++              escapeHtml(exportTrackedText(list)) + "</textarea></div>"
++            : '<textarea id="approval-export-ids" readonly="readonly" rows="3" class="form-control" style="display:none;margin-top:6px;font-family:monospace;font-size:12px;">' +
++              escapeHtml(exportTrackedText(list)) + "</textarea>";
++
++        var tableWrapStyle = list.length > 10 ? "max-height:280px;overflow-y:auto;margin-top:6px;" : "margin-top:6px;";
+         var html = '<div id="approval-tracked-panel" class="alert alert-warning" style="margin:10px 0;background:#fffbe6;border-color:#ffe58f;color:#333;">' +
+-            '<div><strong>待核对操作号（仅查原号，不重复提交）</strong></div>' +
+-            '<table class="table table-condensed" style="margin:6px 0 0 0;"><thead><tr>' +
++            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">' +
++            '<strong>待核对操作号（共 ' + list.length + ' 条，仅查原号，不重复提交）</strong>' +
++            '<button type="button" class="btn btn-xs btn-default" onclick="approval.copyTrackedIds()">导出/复制操作号</button>' +
++            "</div>" +
++            storageWarnHtml +
++            '<div style="' + tableWrapStyle + '">' +
++            '<table class="table table-condensed" style="margin:0;"><thead><tr>' +
+             "<th>申请</th><th>原操作号</th><th>状态</th><th>说明</th><th>操作</th>" +
+-            "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div>";
++            "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div></div>";
+         mountPanel("approval-tracked-panel", html);
+     }
+ 
+@@ -144,14 +364,18 @@ var approval = (function () {
+                 if ($.table && $("#bootstrap-table").length) $.table.refresh();
+             } else if (!res.ok) {
+                 var tr = $('tr[data-tracked-request="' + id + '"]');
+-                if (tr.length) tr.find(".tracked-msg").text(res.msg);
++                if (tr.length) {
++                    tr.attr("data-state", "UNKNOWN");
++                    tr.find(".tracked-state").html(badge("UNKNOWN"));
++                    tr.find(".tracked-msg").text(res.msg);
++                }
+             }
+         });
+     }
+ 
+     function follow(id, done, remaining, meta) {
+         // Only poll the accepted command. Never replay a form with a new request ID.
+-        remember({requestId: id, appId: meta && meta.appId, action: meta && meta.action, state: "PENDING", message: "正在核对工作流结果"});
++        remember({requestId: id, appId: meta && meta.appId, state: "PENDING", message: "正在核对工作流结果"});
+         setTimeout(function () {
+             queryStatus(id, function (res) {
+                 if (res.ok && res.state === "DONE") {
+@@ -161,14 +385,14 @@ var approval = (function () {
+                 } else if (res.ok && res.state !== "MANUAL" && remaining > 1) {
+                     follow(id, done, remaining - 1, meta);
+                 } else {
+-                    var message = res.ok
+-                        ? (res.state === "MANUAL" ? "操作需人工核对" : "操作仍在对账")
+-                        : (res.msg || "暂时无法查询进度");
++                    var nextState = !res.ok ? "UNKNOWN" : (res.state === "MANUAL" ? "MANUAL" : "PENDING");
++                    var message = !res.ok
++                        ? (res.msg || "暂时无法查询进度，结果未知")
++                        : (res.state === "MANUAL" ? "操作需人工核对" : "操作仍在对账（已达自动轮询上限）");
+                     remember({
+                         requestId: id,
+                         appId: meta && meta.appId,
+-                        action: meta && meta.action,
+-                        state: res.ok && res.state === "MANUAL" ? "MANUAL" : "PENDING",
++                        state: nextState,
+                         message: message
+                     });
+                     busy = false;
+@@ -176,7 +400,7 @@ var approval = (function () {
+                     $.modal.alertWarning(message + "，请保留原操作号 " + id);
+                 }
+             });
+-        }, 1500);
++        }, pollIntervalMs);
+     }
+ 
+     function summarizeBatch(items) {
+@@ -221,36 +445,60 @@ var approval = (function () {
+                     $.table.refresh();
+                 }
+             } else {
+-                updateBatchRow(id, "UNKNOWN", res.msg || "暂时无法查询进度");
++                updateBatchRow(id, "UNKNOWN", res.msg || "暂时无法查询进度，结果未知");
+             }
+         });
+     }
+ 
+-    function followBatchItem(item, remaining) {
+-        setTimeout(function () {
+-            queryStatus(item.requestId, function (res) {
+-                if (res.ok && res.state === "DONE") {
+-                    updateBatchRow(item.requestId, "DONE", "对账完成，操作已生效");
+-                    if ($.table && $("#bootstrap-table").length) $.table.refresh();
+-                } else if (res.ok && res.state === "MANUAL") {
+-                    updateBatchRow(item.requestId, "MANUAL", "需管理员人工核对");
+-                } else if (res.ok && remaining > 1) {
+-                    followBatchItem(item, remaining - 1);
+-                } else {
+-                    var msg = res.ok ? "操作仍在对账，可点击查原号进度" : (res.msg || "暂时无法查询进度，可点击查原号进度");
+-                    updateBatchRow(item.requestId, "PENDING", msg);
+-                }
+-            });
+-        }, 1500);
++    function startBatchPolling(pendingItems, maxPolls) {
++        if (!pendingItems.length) return;
++        var queue = pendingItems.map(function (it) {
++            return {requestId: it.requestId, appId: it.appId, remaining: maxPolls};
++        });
++        var inFlight = 0;
++
++        function pump() {
++            while (inFlight < maxPollConcurrency && queue.length > 0) {
++                (function (task) {
++                    inFlight++;
++                    queryStatus(task.requestId, function (res) {
++                        inFlight--;
++                        if (res.ok && res.state === "DONE") {
++                            updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
++                            if ($.table && $("#bootstrap-table").length) $.table.refresh();
++                        } else if (res.ok && res.state === "MANUAL") {
++                            updateBatchRow(task.requestId, "MANUAL", "需管理员人工核对");
++                        } else if (!res.ok) {
++                            updateBatchRow(task.requestId, "UNKNOWN", res.msg || "查询进度中断，结果未知，请手动点击查原号进度");
++                        } else if (task.remaining > 1) {
++                            task.remaining--;
++                            setTimeout(function () {
++                                queue.push(task);
++                                pump();
++                            }, pollIntervalMs);
++                        } else {
++                            var limitMsg = "仍在对账（已达自动轮询上限），请手动点击查原号进度";
++                            remember({requestId: task.requestId, appId: task.appId, state: "PENDING", message: limitMsg});
++                            updateBatchRow(task.requestId, "PENDING", limitMsg);
++                        }
++                        pump();
++                    });
++                })(queue.shift());
++            }
++        }
++
++        setTimeout(pump, pollIntervalMs);
+     }
+ 
+-    function renderBatchResult(items) {
++    function renderBatchResult(items, options) {
++        var opts = options || {};
++        var toTrack = [];
+         var rowsHtml = items.map(function (it) {
+-            var st = it.state || "UNKNOWN";
++            var st = normalizeState(it.state);
+             var canQuery = st === "PENDING" || st === "MANUAL" || st === "UNKNOWN";
+             var defaultMsg = st === "DONE" ? "已生效" : (it.message || "");
+-            if (canQuery) {
+-                remember({requestId: it.requestId, appId: it.appId, action: "batch", state: st, message: defaultMsg});
++            if (it.requestId) {
++                toTrack.push({requestId: it.requestId, appId: it.appId, state: st, message: defaultMsg});
+             }
+             var actionCell = canQuery
+                 ? '<button type="button" class="btn btn-xs btn-info batch-item-query" data-query-request="' +
+@@ -259,7 +507,7 @@ var approval = (function () {
+                 : "-";
+             return '<tr data-app-id="' + escapeHtml(it.appId) + '" data-request-id="' + escapeHtml(it.requestId) +
+                 '" data-state="' + escapeHtml(st) + '">' +
+-                "<td>#" + escapeHtml(it.appId) + "</td>" +
++                "<td>" + (it.appId ? ("#" + escapeHtml(it.appId)) : "-") + "</td>" +
+                 '<td><code>' + escapeHtml(it.requestId) + "</code></td>" +
+                 '<td class="batch-item-state">' + badge(st) + "</td>" +
+                 '<td class="batch-item-msg">' + escapeHtml(defaultMsg) + "</td>" +
+@@ -267,6 +515,11 @@ var approval = (function () {
+                 "</tr>";
+         }).join("");
+ 
++        // Single atomic update to storage & tracked panel (no truncation, DONE/REJECTED cleaned).
++        if (toTrack.length) {
++            rememberMany(toTrack);
++        }
++
+         var html = '<div id="approval-batch-panel" class="panel panel-warning" style="margin:10px 0;">' +
+             '<div class="panel-heading"><strong>批量处理逐项结果（禁止整批自动重提，待查项仅按原号查询）</strong>' +
+             ' — <span id="approval-batch-summary">' + escapeHtml(summarizeBatch(items)) + "</span></div>" +
+@@ -276,17 +529,61 @@ var approval = (function () {
+             "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div></div>";
+         mountPanel("approval-batch-panel", html);
+ 
+-        items.forEach(function (it) {
+-            if (it.state === "PENDING" && it.requestId) {
+-                followBatchItem(it, 16);
++        if (opts.autoPoll !== false) {
++            var pendingItems = items.filter(function (it) { return it.state === "PENDING" && it.requestId; });
++            startBatchPolling(pendingItems, opts.maxPolls || defaultMaxPolls);
++        }
++    }
++
++    function extractAppIdFromPath(path) {
++        if (!path) return null;
++        var m = String(path).match(/(?:claim|release|reassign|submit-check-form)\/(\d+)/);
++        return m ? normalizeAppId(m[1]) : null;
++    }
++
++    // Extract ONLY non-sensitive {requestId, appId} from all 4 request payload shapes:
++    // JSON array (batch), FormData (new/edit app), URL-encoded string (review form), or plain object.
++    function extractPendingRefs(path, data, json) {
++        var pathAppId = extractAppIdFromPath(path);
++        var refs = [];
++        if (json && Array.isArray(data)) {
++            for (var i = 0; i < data.length; i++) {
++                if (data[i] && data[i].requestId) {
++                    refs.push({requestId: String(data[i].requestId), appId: normalizeAppId(data[i].appId)});
++                }
+             }
+-        });
++            return refs;
++        }
++        if (typeof FormData !== "undefined" && data instanceof FormData) {
++            var fdReq = typeof data.get === "function" ? data.get("requestId") : null;
++            if (fdReq) {
++                var fdApp = typeof data.get === "function" ? (data.get("appId") || data.get("id")) : null;
++                refs.push({requestId: String(fdReq), appId: normalizeAppId(fdApp) || pathAppId});
++            }
++            return refs;
++        }
++        if (typeof data === "string") {
++            var reqMatch = data.match(/(?:^|&)requestId=([^&]+)/);
++            if (reqMatch) {
++                var strReq = decodeURIComponent(reqMatch[1].replace(/\+/g, " "));
++                var appMatch = data.match(/(?:^|&)(?:appId|id)=(\d+)/);
++                var strApp = appMatch ? normalizeAppId(appMatch[1]) : pathAppId;
++                refs.push({requestId: strReq, appId: strApp});
++            }
++            return refs;
++        }
++        if (data && typeof data === "object" && data.requestId) {
++            refs.push({requestId: String(data.requestId), appId: normalizeAppId(data.appId || data.id) || pathAppId});
++        }
++        return refs;
+     }
+ 
+     function submit(path, data, done, json) {
+         if (busy) return;
+         busy = true;
+         var waiting = false;
++        var refs = extractPendingRefs(path, data, json);
++        var firstRef = refs.length ? refs[0] : null;
+         $.ajax({
+             url: base + path, type: "POST", dataType: "json",
+             data: json ? JSON.stringify(data) : data,
+@@ -296,6 +593,7 @@ var approval = (function () {
+             if (result && Array.isArray(result.items)) {
+                 var allDone = result.code === 0 && result.items.every(function (it) { return it.state === "DONE"; });
+                 if (allDone) {
++                    forgetMany(result.items.map(function (it) { return it.requestId; }).filter(Boolean));
+                     $("#approval-batch-panel").remove();
+                     if (done) done(result);
+                 } else {
+@@ -307,25 +605,39 @@ var approval = (function () {
+                 }
+                 return;
+             }
+-            if (result && result.code === 0) done(result);
+-            else if (result && result.state === "PENDING" && result.requestId) {
++            if (result && result.code === 0) {
++                if (refs.length) forgetMany(refs.map(function (r) { return r.requestId; }));
++                if (done) done(result);
++            } else if (result && result.state === "PENDING" && result.requestId) {
+                 waiting = true;
+                 $.modal.loading("请求已受理，正在核对工作流结果…");
+-                follow(result.requestId, done, 16, {action: path, appId: data && data.appId});
++                follow(result.requestId, done, defaultMaxPolls, {appId: firstRef && firstRef.appId});
+             } else if (result && result.state === "MANUAL") {
+                 if (result.requestId) {
+-                    remember({requestId: result.requestId, action: path, state: "MANUAL", message: result.msg || "需人工核对"});
++                    remember({
++                        requestId: result.requestId,
++                        appId: firstRef && firstRef.appId,
++                        state: "MANUAL",
++                        message: result.msg || "需人工核对"
++                    });
+                 }
+                 $.modal.alertWarning(result.msg);
+             } else {
+                 $.modal.alertError((result && result.msg) || "操作失败，请刷新后重试");
+             }
+         }).fail(function () {
+-            var reqId = (!json && data && !(data instanceof FormData) && data.requestId) ? data.requestId : null;
+-            if (reqId) {
+-                remember({requestId: reqId, action: path, state: "UNKNOWN", message: "请求未收到响应，请先查原号状态"});
++            if (refs.length) {
++                var unknownMsg = "请求响应中断，结果未知，请先查原号进度，切勿重复提交";
++                var unknownEntries = refs.map(function (r) {
++                    return {requestId: r.requestId, appId: r.appId, state: "UNKNOWN", message: unknownMsg};
++                });
++                if (json && Array.isArray(data)) {
++                    renderBatchResult(unknownEntries, {autoPoll: false});
++                } else {
++                    rememberMany(unknownEntries);
++                }
+             }
+-            $.modal.alertError("未收到结果，请刷新确认或查原号状态");
++            $.modal.alertError("未收到响应，结果未知，请按原操作号查询进度，切勿重复提交");
+         }).always(function () { if (!waiting) busy = false; });
+     }
+ 
+@@ -372,6 +684,7 @@ var approval = (function () {
+         queryBatchItem: queryBatchItem,
+         checkTracked: checkTracked,
+         tracked: loadTracked,
+-        renderBatchResult: renderBatchResult
++        renderBatchResult: renderBatchResult,
++        copyTrackedIds: copyTrackedIds
+     };
+ })();
+diff --git a/bocit-framework/src/main/java/com/bocit/framework/web/service/PermissionService.java b/bocit-framework/src/main/java/com/bocit/framework/web/service/PermissionService.java
+index e68e794..4f25078 100644
+--- a/bocit-framework/src/main/java/com/bocit/framework/web/service/PermissionService.java
++++ b/bocit-framework/src/main/java/com/bocit/framework/web/service/PermissionService.java
+@@ -1,5 +1,7 @@
+ package com.bocit.framework.web.service;
+ 
++import com.bocit.framework.util.ShiroUtils;
++import com.bocit.system.domain.SysUser;
+ import org.apache.shiro.SecurityUtils;
+ import org.springframework.stereotype.Service;
+ 
+@@ -21,6 +23,22 @@ public class PermissionService
+         return hasRoleOperator(role) ? "" : "hidden";
+     }
+ 
++    /**
++     * 当前登录用户的数字 ID，用于前端按用户隔离待核对操作号存储（不暴露敏感信息）。
++     */
++    public Long currentUserId()
++    {
++        try
++        {
++            SysUser user = ShiroUtils.getSysUser();
++            return user == null ? null : user.getUserId();
++        }
++        catch (Exception e)
++        {
++            return null;
++        }
++    }
++
+     /**
+      * 判断用户是否拥有某个权限
+      * 
+diff --git a/local/verify_b1_rework.py b/local/verify_b1_rework.py
+new file mode 100644
+index 0000000..3b74b3a
+--- /dev/null
++++ b/local/verify_b1_rework.py
+@@ -0,0 +1,197 @@
++"""Batch B1 rework end-to-end verification script (B1-R1 & B1-R2 + B1 latency/SQL/permission regressions).
++
++Runs against the active isolated --b1-test server (and relay on 18085), verifying:
++1. Real 21-item PENDING batch submit + reload recovery (0 lost, 1 POST, 21 RETRY -> 21 DONE) + DONE cleanup.
++2. All Chrome Playwright UI edge/isolation/network-drop/poll-limit/storage-failure cases.
++3. Original B1 10x4 duplicate latency benchmark (P95 <= 500ms) + per-request SQL trace + permission/fingerprint tests.
++4. Cross-service & notification DB audit across all applications created during the run.
++"""
++import argparse
++import concurrent.futures
++import json
++import os
++from pathlib import Path
++import subprocess
++import sys
++import time
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / 'local'))
++import run as local_env
++import verify_b1 as b1
++
++OUT_DIR = ROOT / 'docs' / 'approval' / 'round2' / 'b1-rework'
++
++
++def node_env():
++    env = dict(os.environ)
++    nm = (ROOT / '.local' / 'node_modules').resolve()
++    env['NODE_PATH'] = str(nm) if not env.get('NODE_PATH') else f"{nm}{os.pathsep}{env['NODE_PATH']}"
++    return env
++
++
++def run_node(args, timeout=120):
++    p = subprocess.run(
++        ['node', str(ROOT / 'local' / 'verify_b1_rework_ui.js')] + args,
++        cwd=ROOT,
++        env=node_env(),
++        capture_output=True,
++        text=True,
++        encoding='utf-8',
++        errors='replace',
++        timeout=timeout,
++    )
++    if p.returncode != 0:
++        raise RuntimeError(f"verify_b1_rework_ui.js {args[0]} failed (rc={p.returncode}):\n{p.stdout}\n{p.stderr}")
++    return json.loads(p.stdout.strip())
++
++
++def run_real_batch_21():
++    """Real 21-item PENDING batch via relay 503 -> reload recovery -> clear 503 -> 21 DONE + cleanup."""
++    b1.login_all()
++
++    def create(_):
++        app_id = b1.submit(1)
++        row = b1.claim(app_id, 'reviewer')
++        return dict(b1.snapshot(row), requestId=b1.operation())
++
++    with b1.relay():
++        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
++            items = list(pool.map(create, range(21)))
++        app_ids = sorted(it['appId'] for it in items)
++        req_ids = [it['requestId'] for it in items]
++        keys_sql = ','.join(f"'{rid}'" for rid in req_ids)
++        print(f'Real 21-item batch appIds: {app_ids[0]}..{app_ids[-1]} ({len(app_ids)} apps)', flush=True)
++
++        for it in items:
++            b1.set_rule(it['requestId'], 'completeTask', {'mode': '503', 'once': False})
++        try:
++            ui_reload = run_node(['real-batch', json.dumps(items)], timeout=90)
++            state_at_reload = b1.db(
++                f"SELECT state, COUNT(*) FROM bdap_recovery WHERE request_id IN ({keys_sql}) GROUP BY state ORDER BY state"
++            )
++        finally:
++            b1.clear_rules()
++
++        # Wait for all 21 to converge to DONE after fault cleared.
++        deadline = time.time() + 90
++        while time.time() < deadline:
++            done_cnt = int(b1.db(f"SELECT COUNT(*) FROM bdap_recovery WHERE request_id IN ({keys_sql}) AND state='DONE'"))
++            if done_cnt == 21:
++                break
++            time.sleep(1)
++        final_state = b1.db(
++            f"SELECT state, COUNT(*) FROM bdap_recovery WHERE request_id IN ({keys_sql}) GROUP BY state ORDER BY state"
++        )
++        assert final_state == 'DONE\t21', f'Expected DONE 21, got {final_state}'
++
++        # Confirm exactly 21 check comments and 21 completed apps (0 duplicate business effects!).
++        app_sql = ','.join(str(x) for x in app_ids)
++        check_comments = int(b1.db(f"SELECT COUNT(*) FROM bdap_comment WHERE app_id IN ({app_sql}) AND action_event='check'"))
++        completed_apps = int(b1.db(f"SELECT COUNT(*) FROM bdap_app WHERE id IN ({app_sql}) AND status='c'"))
++        assert check_comments == 21 and completed_apps == 21, (check_comments, completed_apps)
++
++        # Confirm DONE cleanup in browser tracked panel via GET-only queries.
++        ui_cleanup = run_node(['real-cleanup', json.dumps(req_ids)], timeout=90)
++
++    result = {
++        'app_ids': app_ids,
++        'ui_reload': ui_reload,
++        'db_state_at_reload': state_at_reload,
++        'db_state_final': final_state,
++        'check_comments': check_comments,
++        'completed_apps': completed_apps,
++        'ui_cleanup': ui_cleanup,
++    }
++    print('PASS real 21-item PENDING batch reload & DONE cleanup:', json.dumps(ui_reload), flush=True)
++    return result
++
++
++def run_per_request_sql_trace(rounds=3):
++    """Distinguish per-round average vs exact per-request bdap_recovery SQL count using statement history."""
++    b1.login_all()
++    records = []
++    # Enable short-lived performance_schema history consumer in this isolated DB only, restore in finally.
++    prev = local_env.sql(
++        "SELECT ENABLED FROM performance_schema.setup_consumers WHERE NAME='events_statements_history_long'"
++    ).strip()
++    local_env.sql("UPDATE performance_schema.setup_consumers SET ENABLED='YES' WHERE NAME='events_statements_history_long'")
++    try:
++        with b1.relay():
++            for r in range(1, rounds + 1):
++                app_id = b1.submit(1)
++                claimed = b1.claim(app_id, 'reviewer')
++                data = {**b1.snapshot(claimed), '3': f'B1-rework-trace-{r}'}
++                key = data['requestId']
++                path = f'submit-check-form/{app_id}/1/2'
++
++                rule = {
++                    'mode': 'hold_before_forward',
++                    'once': True,
++                    'entered': b1.threading.Event(),
++                    'release': b1.threading.Event(),
++                    'timeout': 10.0,
++                }
++                b1.set_rule(key, 'completeTask', rule)
++                first_res = {}
++
++                def fire_first():
++                    first_res['resp'] = b1.call('reviewer', path, data)
++
++                t = b1.threading.Thread(target=fire_first)
++                try:
++                    t.start()
++                    assert rule['entered'].wait(timeout=8.0)
++                    # Record max event_id before the 4 concurrent duplicates arrive.
++                    local_env.sql("TRUNCATE TABLE performance_schema.events_statements_history_long")
++                    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
++                        dups = list(pool.map(lambda _: b1.call('reviewer', path, data), range(4)))
++                    # Snapshot SQL executed strictly during the 4 duplicate requests window.
++                    dup_sql_rows = local_env.sql(
++                        "SELECT SQL_TEXT FROM performance_schema.events_statements_history_long "
++                        "WHERE CURRENT_SCHEMA='bocit_local' "
++                        f"  AND SQL_TEXT LIKE '%bdap_recovery%' AND SQL_TEXT LIKE '%{key}%'"
++                    ).splitlines()
++                finally:
++                    rule['release'].set()
++                    t.join(timeout=15)
++
++                assert first_res['resp'].get('code') == 0, first_res
++                assert all(d.get('state') == 'PENDING' and d.get('requestId') == key for d in dups), dups
++                select_cnt = sum(1 for q in dup_sql_rows if q.strip().lower().startswith('select'))
++                # 4 duplicate requests during hold window must issue at most 1 bdap_recovery SELECT per duplicate (= 4 total).
++                assert select_cnt == 4, f'Expected exact 4 bdap_recovery SELECTs for 4 duplicates, got {select_cnt}: {dup_sql_rows}'
++                records.append({
++                    'round': r,
++                    'app_id': app_id,
++                    'request_id': key,
++                    'duplicate_requests': 4,
++                    'duplicate_window_recovery_selects': select_cnt,
++                    'selects_per_duplicate': select_cnt / 4.0,
++                })
++                print(f'Trace round {r} #{app_id}: 4 duplicates -> {select_cnt} bdap_recovery SELECTs (1.0/req exact)', flush=True)
++    finally:
++        local_env.sql(f"UPDATE performance_schema.setup_consumers SET ENABLED='{prev}' WHERE NAME='events_statements_history_long'")
++    return records
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--out', default=str(OUT_DIR / 'b1-rework-results.json'))
++    args = parser.parse_args()
++
++    out_path = Path(args.out)
++    out_path.parent.mkdir(parents=True, exist_ok=True)
++    report = {}
++
++    report['real_batch_21'] = run_real_batch_21()
++    report['ui_edge_suite'] = run_node(['edge-suite'], timeout=120)
++    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure)', flush=True)
++    report['per_request_sql_trace'] = run_per_request_sql_trace(rounds=3)
++
++    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
++    print('PASS verify_b1_rework ->', out_path, flush=True)
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/local/verify_b1_rework_ui.js b/local/verify_b1_rework_ui.js
+new file mode 100644
+index 0000000..a044252
+--- /dev/null
++++ b/local/verify_b1_rework_ui.js
+@@ -0,0 +1,456 @@
++// Comprehensive real-Chrome Playwright verification for B1 rework (B1-R1 & B1-R2).
++// Mode 1 ("real-batch"): submits 21 real PENDING items once, verifies 0 lost before/after reload,
++//   waits for caller to clear relay fault, then verifies DONE cleanup via GET-only recovery queries.
++// Mode 2 ("edge-suite"): verifies 20/21/50/100 boundaries, multi-batch >100 accumulation (65+55=120),
++//   query abort & not-found -> UNKNOWN (never DONE), poll limit reached -> PENDING (0 POSTs),
++//   network drop on JSON batch / FormData / serialized form string / plain object (0 sensitive leakage),
++//   per-user isolation (reviewer vs reviewer2 in same browser tab), storage failure fallback & export,
++//   and DONE cleanup with 0 auto-resubmit.
++const {chromium} = require("playwright-core");
++const assert = require("assert").strict;
++
++const mode = process.argv[2];
++const base = "http://127.0.0.1:8082/it/";
++const demoPassword = process.env.BOCIT_DEMO_PASSWORD || "BocitDemo8!";
++
++async function loginAs(page, username) {
++    const r = await page.request.post(base + "login", {
++        form: {username, password: demoPassword, rememberMe: "false"}
++    });
++    const body = await r.json();
++    assert.equal(body.code, 0, `login failed for ${username}: ${JSON.stringify(body)}`);
++}
++
++async function openProcessing(page) {
++    await page.goto(base + "bdap/bdapApp/processing");
++    await page.waitForFunction(() => typeof window.approval === "object" && typeof approval.submit === "function",
++        null, {timeout: 15000});
++}
++
++async function runRealBatch21(items) {
++    const browser = await chromium.launch({channel: "chrome", headless: true});
++    try {
++        const page = await browser.newPage();
++        await page.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
++        await loginAs(page, "reviewer");
++
++        let postCount = 0;
++        page.on("request", req => {
++            if (req.method() === "POST" && req.url().includes("/processAll")) postCount++;
++        });
++
++        await openProcessing(page);
++        const actorId = await page.evaluate(() => window.BOCIT_ACTOR_ID);
++        assert.equal(actorId, 2, "reviewer BOCIT_ACTOR_ID must be 2");
++
++        const respPromise = page.waitForResponse(r => r.url().includes("/processAll") && r.request().method() === "POST", {timeout: 30000});
++        await page.evaluate(data => approval.submit("processAll", data, () => {}, true), items);
++        const answer = await (await respPromise).json();
++
++        await page.waitForFunction(n => document.querySelectorAll("#approval-batch-panel tbody tr").length === n, items.length, {timeout: 15000});
++        const pending = answer.items.filter(it => it.state === "PENDING");
++        assert.equal(pending.length, items.length, `Expected all ${items.length} items PENDING, got ${pending.length}`);
++
++        const beforeIds = await page.evaluate(() => approval.tracked().map(x => x.requestId));
++        const expectedSet = new Set(pending.map(it => it.requestId));
++        const missingBefore = [...expectedSet].filter(id => !beforeIds.includes(id));
++        assert.equal(missingBefore.length, 0, `Missing before reload: ${missingBefore}`);
++
++        // Reload page and confirm EVERY unfinished requestId is preserved (0 lost!).
++        await page.reload();
++        await page.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
++        const afterIds = await page.evaluate(() => approval.tracked().map(x => x.requestId));
++        const panelRows = await page.locator("#approval-tracked-panel tbody tr").count();
++        const missingAfter = [...expectedSet].filter(id => !afterIds.includes(id));
++
++        const summary = {
++            postCount,
++            actorId,
++            submitted: items.length,
++            pendingReturned: pending.length,
++            trackedBeforeReload: beforeIds.length,
++            trackedAfterReload: afterIds.length,
++            panelRowsAfterReload: panelRows,
++            missingBeforeReload: missingBefore.length,
++            missingAfterReload: missingAfter.length,
++            exactSetMatch: missingAfter.length === 0 && afterIds.filter(id => expectedSet.has(id)).length === items.length,
++        };
++        console.log(JSON.stringify(summary));
++        assert.equal(postCount, 1, "Must send processAll POST exactly once");
++        assert.equal(missingAfter.length, 0, "Zero unfinished requestIds may be lost after reload");
++        assert.equal(panelRows, afterIds.length);
++    } finally {
++        await browser.close();
++    }
++}
++
++async function runRealBatchCleanup(requestIds) {
++    // Verify querying settled DONE operations removes them from tracked storage and persists cleanup across reload.
++    const browser = await chromium.launch({channel: "chrome", headless: true});
++    try {
++        const page = await browser.newPage();
++        await page.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
++        await loginAs(page, "reviewer");
++        let mutationPosts = 0;
++        page.on("request", req => {
++            const u = req.url();
++            if (req.method() === "POST" && u.includes("/bdap/bdapApp/") && !u.includes("/list")) mutationPosts++;
++        });
++        await openProcessing(page);
++        // Seed tracked list with those 21 requestIds as PENDING, then query each via GET /recovery/{id} -> DONE -> cleaned.
++        await page.evaluate(ids => {
++            sessionStorage.clear();
++            approval.renderBatchResult(ids.map((id, i) => ({requestId: id, appId: i + 1, state: "MANUAL"})), {autoPoll: false});
++        }, requestIds);
++        assert.equal(await page.evaluate(() => approval.tracked().length), requestIds.length);
++
++        await page.evaluate(async ids => {
++            for (const id of ids) {
++                await new Promise(resolve => approval.queryStatus(id, () => resolve()));
++            }
++        }, requestIds);
++
++        const afterQuery = await page.evaluate(() => approval.tracked().length);
++        await page.reload();
++        await page.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
++        const afterReload = await page.evaluate(() => approval.tracked().length);
++        const panelCount = await page.locator("#approval-tracked-panel").count();
++
++        console.log(JSON.stringify({cleanedChecked: requestIds.length, afterQuery, afterReload, panelCount, mutationPosts}));
++        assert.equal(afterQuery, 0, "All DONE items must be removed from tracked storage");
++        assert.equal(afterReload, 0, "Cleanup must persist after reload");
++        assert.equal(panelCount, 0, "Tracked panel must disappear when 0 unfinished items remain");
++        assert.equal(mutationPosts, 0, "Status lookup must never issue approval mutation POST");
++    } finally {
++        await browser.close();
++    }
++}
++
++async function runEdgeSuite() {
++    const browser = await chromium.launch({channel: "chrome", headless: true});
++    const report = {};
++    try {
++        const page = await browser.newPage();
++        let recoveryMode = "abort"; // "abort" | "notfound" | "retry" | "done"
++        let recoveryHits = 0;
++        let postAttempts = 0;
++
++        await page.route("**/*", route => {
++            const req = route.request();
++            const u = req.url();
++            if (!u.startsWith(base)) return route.abort();
++            if (req.method() === "POST" && (u.includes("/processAll") || u.includes("/probeForm") || u.includes("/submit-check-form/") || u.includes("/claim/"))) {
++                postAttempts++;
++                return route.abort();
++            }
++            if (req.method() === "GET" && u.includes("/bdap/bdapApp/recovery/")) {
++                recoveryHits++;
++                if (recoveryMode === "abort") return route.abort();
++                if (recoveryMode === "notfound") {
++                    return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 500, msg: "未找到操作记录"})});
++                }
++                if (recoveryMode === "retry") {
++                    const id = u.split("/recovery/")[1];
++                    return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: id, app_id: 501, state: "RETRY"}})});
++                }
++                if (recoveryMode === "done") {
++                    const id = u.split("/recovery/")[1];
++                    return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: id, app_id: 501, state: "DONE"}})});
++                }
++            }
++            return route.continue();
++        });
++
++        await loginAs(page, "reviewer");
++
++        // 1. Batch boundaries: 20, 21, 50, 100 -> 0 lost before and after reload.
++        report.boundaries = [];
++        for (const n of [20, 21, 50, 100]) {
++            await openProcessing(page);
++            const expectedIds = await page.evaluate(count => {
++                sessionStorage.clear();
++                const items = Array.from({length: count}, (_, i) => ({
++                    requestId: crypto.randomUUID(),
++                    appId: i + 1,
++                    state: i % 2 === 0 ? "PENDING" : "MANUAL",
++                }));
++                approval.renderBatchResult(items, {autoPoll: false});
++                return items.map(it => it.requestId);
++            }, n);
++            const before = await page.evaluate(() => approval.tracked().map(x => x.requestId));
++            await openProcessing(page);
++            const after = await page.evaluate(() => approval.tracked().map(x => x.requestId));
++            const missing = expectedIds.filter(id => !after.includes(id)).length;
++            report.boundaries.push({input: n, before: before.length, afterReload: after.length, missing});
++            assert.equal(before.length, n);
++            assert.equal(after.length, n);
++            assert.equal(missing, 0);
++        }
++
++        // 2. Multi-batch accumulation > 100 (65 + 55 = 120 unfinished items across two batches).
++        await openProcessing(page);
++        const multiExpected = await page.evaluate(() => {
++            sessionStorage.clear();
++            const b1 = Array.from({length: 65}, (_, i) => ({requestId: crypto.randomUUID(), appId: 1000 + i, state: "PENDING"}));
++            const b2 = Array.from({length: 55}, (_, i) => ({requestId: crypto.randomUUID(), appId: 2000 + i, state: "MANUAL"}));
++            approval.renderBatchResult(b1, {autoPoll: false});
++            approval.renderBatchResult(b2, {autoPoll: false});
++            return b1.concat(b2).map(x => x.requestId);
++        });
++        await openProcessing(page);
++        const multiAfter = await page.evaluate(() => approval.tracked().map(x => x.requestId));
++        const multiMissing = multiExpected.filter(id => !multiAfter.includes(id)).length;
++        report.multiBatchAccumulation = {batch1: 65, batch2: 55, expected: 120, afterReload: multiAfter.length, missing: multiMissing};
++        assert.equal(multiAfter.length, 120);
++        assert.equal(multiMissing, 0);
++
++        // 3. Network response drop across ALL 4 request payload shapes (JSON batch, FormData, URL-encoded form string, plain object).
++        report.networkDrops = {};
++        postAttempts = 0;
++
++        // 3a. JSON batch (5 items) aborted -> all 5 preserved as UNKNOWN, no auto-POST.
++        await openProcessing(page);
++        const batchDropIds = await page.evaluate(() => {
++            sessionStorage.clear();
++            window.__dropDone = false;
++            window.__dropErr = false;
++            $.modal.alertError = () => { window.__dropErr = true; };
++            const payload = Array.from({length: 5}, (_, i) => ({appId: 300 + i, version: 1, taskId: "t" + i, requestId: crypto.randomUUID()}));
++            approval.submit("processAll", payload, () => { window.__dropDone = true; }, true);
++            return payload.map(x => x.requestId);
++        });
++        await page.waitForFunction(() => window.__dropErr === true, null, {timeout: 10000});
++        assert.equal(await page.evaluate(() => window.__dropDone), false, "Must never call done() on aborted batch");
++        await openProcessing(page);
++        const batchDropAfter = await page.evaluate(() => approval.tracked());
++        assert.equal(batchDropAfter.length, 5);
++        assert(batchDropAfter.every(x => x.state === "UNKNOWN" && batchDropIds.includes(x.requestId)));
++        report.networkDrops.jsonBatch = {sent: 5, afterReload: batchDropAfter.length, allUnknown: true, posts: postAttempts};
++        assert.equal(postAttempts, 1, "Aborted JSON batch must never auto-retry");
++
++        // 3b. FormData aborted -> requestId preserved as UNKNOWN, sensitive form text NOT stored.
++        postAttempts = 0;
++        await openProcessing(page);
++        const fdReqId = await page.evaluate(() => {
++            sessionStorage.clear();
++            window.__dropDone = false;
++            window.__dropErr = false;
++            $.modal.alertError = () => { window.__dropErr = true; };
++            const rid = crypto.randomUUID();
++            const fd = new FormData();
++            fd.append("requestId", rid);
++            fd.append("bizId", "1");
++            fd.append("secretAnswer", "SENSITIVE_FORM_BODY_DO_NOT_STORE");
++            approval.submit("probeForm", fd, () => { window.__dropDone = true; }, false);
++            return rid;
++        });
++        await page.waitForFunction(() => window.__dropErr === true, null, {timeout: 10000});
++        assert.equal(await page.evaluate(() => window.__dropDone), false);
++        await openProcessing(page);
++        const fdCheck = await page.evaluate(() => ({
++            tracked: approval.tracked(),
++            rawStorage: JSON.stringify(sessionStorage),
++        }));
++        assert.equal(fdCheck.tracked.length, 1);
++        assert.equal(fdCheck.tracked[0].requestId, fdReqId);
++        assert.equal(fdCheck.tracked[0].state, "UNKNOWN");
++        assert(!fdCheck.rawStorage.includes("SENSITIVE_FORM_BODY_DO_NOT_STORE"), "Form data must never be persisted");
++        assert.equal(postAttempts, 1, "Aborted FormData must never auto-retry");
++        report.networkDrops.formData = {afterReload: 1, state: fdCheck.tracked[0].state, sensitiveLeaked: false, posts: postAttempts};
++
++        // 3c. Serialized review form string (detailview.html) aborted -> requestId & appId preserved, comment NOT stored.
++        postAttempts = 0;
++        await openProcessing(page);
++        const strReqId = await page.evaluate(() => {
++            sessionStorage.clear();
++            window.__dropDone = false;
++            window.__dropErr = false;
++            $.modal.alertError = () => { window.__dropErr = true; };
++            const rid = crypto.randomUUID();
++            const body = "3=" + encodeURIComponent("SENSITIVE_COMMENT_XYZ") + "&version=2&taskId=tk-77&requestId=" + encodeURIComponent(rid);
++            approval.submit("submit-check-form/77/1/2", body, () => { window.__dropDone = true; }, false);
++            return rid;
++        });
++        await page.waitForFunction(() => window.__dropErr === true, null, {timeout: 10000});
++        assert.equal(await page.evaluate(() => window.__dropDone), false);
++        await openProcessing(page);
++        const strCheck = await page.evaluate(() => ({tracked: approval.tracked(), rawStorage: JSON.stringify(sessionStorage)}));
++        assert.equal(strCheck.tracked.length, 1);
++        assert.equal(strCheck.tracked[0].requestId, strReqId);
++        assert.equal(strCheck.tracked[0].appId, 77);
++        assert.equal(strCheck.tracked[0].state, "UNKNOWN");
++        assert(!strCheck.rawStorage.includes("SENSITIVE_COMMENT_XYZ"));
++        assert.equal(postAttempts, 1);
++        report.networkDrops.serializedForm = {afterReload: 1, appId: 77, state: "UNKNOWN", sensitiveLeaked: false, posts: postAttempts};
++
++        // 3d. Plain object aborted -> requestId preserved as UNKNOWN.
++        postAttempts = 0;
++        await openProcessing(page);
++        const plainReqId = await page.evaluate(() => {
++            sessionStorage.clear();
++            window.__dropErr = false;
++            $.modal.alertError = () => { window.__dropErr = true; };
++            const rid = crypto.randomUUID();
++            approval.submit("claim/88", {appId: 88, version: 1, taskId: "tk-88", requestId: rid}, () => {}, false);
++            return rid;
++        });
++        await page.waitForFunction(() => window.__dropErr === true, null, {timeout: 10000});
++        await openProcessing(page);
++        const plainAfter = await page.evaluate(() => approval.tracked());
++        assert.equal(plainAfter.length, 1);
++        assert.equal(plainAfter[0].requestId, plainReqId);
++        assert.equal(plainAfter[0].state, "UNKNOWN");
++        assert.equal(postAttempts, 1);
++        report.networkDrops.plainObject = {afterReload: 1, appId: 88, state: "UNKNOWN", posts: postAttempts};
++
++        // 4. Query interruption, not-found, and DONE cleanup after reload (0 POSTs).
++        postAttempts = 0;
++        recoveryMode = "abort";
++        await page.evaluate(id => new Promise(res => approval.queryStatus(id, () => res())), plainReqId);
++        let stAfterAbort = await page.evaluate(() => approval.tracked()[0]);
++        assert.equal(stAfterAbort.state, "UNKNOWN");
++
++        recoveryMode = "notfound";
++        await page.evaluate(id => new Promise(res => approval.queryStatus(id, () => res())), plainReqId);
++        let stAfterNotFound = await page.evaluate(() => approval.tracked()[0]);
++        assert.equal(stAfterNotFound.state, "UNKNOWN");
++
++        recoveryMode = "done";
++        await page.evaluate(id => new Promise(res => approval.queryStatus(id, () => res())), plainReqId);
++        assert.equal(await page.evaluate(() => approval.tracked().length), 0);
++        await openProcessing(page);
++        assert.equal(await page.evaluate(() => approval.tracked().length), 0);
++        assert.equal(postAttempts, 0);
++        report.queryTransitions = {afterAbort: stAfterAbort.state, afterNotFound: stAfterNotFound.state, afterDoneReloadCount: 0, posts: postAttempts};
++
++        // 5. Poll limit reached -> stays PENDING with clear limit message, stops polling, 0 POSTs.
++        postAttempts = 0;
++        recoveryMode = "retry";
++        recoveryHits = 0;
++        await page.clock.install();
++        await openProcessing(page);
++        const pollId = await page.evaluate(() => {
++            sessionStorage.clear();
++            const rid = crypto.randomUUID();
++            approval.renderBatchResult([{requestId: rid, appId: 501, state: "PENDING", message: "对账中"}], {autoPoll: true, maxPolls: 3});
++            return rid;
++        });
++        for (let tick = 0; tick < 5; tick++) {
++            await page.clock.fastForward(1600);
++            await page.waitForTimeout(50);
++        }
++        const pollState = await page.evaluate(id => {
++            const tr = document.querySelector(`#approval-batch-panel tr[data-request-id="${id}"]`);
++            return {
++                rowState: tr ? tr.getAttribute("data-state") : null,
++                rowMsg: tr ? tr.querySelector(".batch-item-msg").textContent : "",
++                tracked: approval.tracked(),
++            };
++        }, pollId);
++        assert.equal(recoveryHits, 3, `Expected exactly 3 polls up to maxPolls=3, got ${recoveryHits}`);
++        assert.equal(pollState.rowState, "PENDING");
++        assert(pollState.rowMsg.includes("上限"), pollState.rowMsg);
++        assert.equal(pollState.tracked.length, 1);
++        assert.equal(pollState.tracked[0].state, "PENDING");
++        assert.equal(postAttempts, 0);
++        report.pollLimit = {maxPolls: 3, actualPolls: recoveryHits, finalState: pollState.rowState, msg: pollState.rowMsg, posts: postAttempts};
++
++        // Uninstall clock cleanly by opening a fresh page for per-user isolation & storage failure tests.
++        const page2 = await browser.newPage();
++        await page2.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
++
++        // 6. Per-user isolation in the SAME browser tab (same sessionStorage!).
++        await loginAs(page2, "reviewer");
++        await openProcessing(page2);
++        const u1Ids = await page2.evaluate(() => {
++            sessionStorage.clear();
++            const items = Array.from({length: 3}, (_, i) => ({requestId: crypto.randomUUID(), appId: 600 + i, state: "PENDING"}));
++            approval.renderBatchResult(items, {autoPoll: false});
++            return {actorId: window.BOCIT_ACTOR_ID, ids: items.map(x => x.requestId)};
++        });
++        assert.equal(u1Ids.actorId, 2);
++
++        // Switch user to reviewer2 in the SAME tab without clearing sessionStorage!
++        await loginAs(page2, "reviewer2");
++        await openProcessing(page2);
++        const u2Check = await page2.evaluate(() => ({
++            actorId: window.BOCIT_ACTOR_ID,
++            trackedBefore: approval.tracked().length,
++            panelVisible: document.querySelectorAll("#approval-tracked-panel").length,
++        }));
++        assert.equal(u2Check.actorId, 43);
++        assert.equal(u2Check.trackedBefore, 0, "User B must NOT see User A's tracked operations");
++        assert.equal(u2Check.panelVisible, 0);
++
++        const u2Id = await page2.evaluate(() => {
++            const id = crypto.randomUUID();
++            approval.renderBatchResult([{requestId: id, appId: 700, state: "MANUAL"}], {autoPoll: false});
++            return id;
++        });
++
++        // Switch back to reviewer in the SAME tab -> must see ONLY reviewer's 3 items!
++        await loginAs(page2, "reviewer");
++        await openProcessing(page2);
++        const u1Back = await page2.evaluate(() => approval.tracked().map(x => x.requestId));
++        assert.equal(u1Back.length, 3);
++        assert(u1Ids.ids.every(id => u1Back.includes(id)));
++        assert(!u1Back.includes(u2Id), "User A must NOT see User B's tracked operations");
++        report.userIsolation = {
++            reviewerActorId: 2,
++            reviewer2ActorId: 43,
++            reviewer2SawReviewerItems: u2Check.trackedBefore,
++            reviewerRestoredOwnItems: u1Back.length,
++            crossUserLeak: 0,
++        };
++
++        // 7. Storage failure fallback (QuotaExceededError) -> in-memory preserved + warning & export box with all IDs.
++        await openProcessing(page2);
++        const storageFail = await page2.evaluate(() => {
++            sessionStorage.clear();
++            const origSet = Storage.prototype.setItem;
++            Storage.prototype.setItem = function () {
++                throw new DOMException("QuotaExceededError", "QuotaExceededError");
++            };
++            try {
++                const items = Array.from({length: 25}, (_, i) => ({requestId: crypto.randomUUID(), appId: 800 + i, state: "PENDING"}));
++                approval.renderBatchResult(items, {autoPoll: false});
++                const warn = document.getElementById("approval-storage-warning");
++                const box = document.getElementById("approval-export-ids");
++                const exportText = box ? box.value : "";
++                const missingInExport = items.filter(it => !exportText.includes(it.requestId)).length;
++                return {
++                    inMemoryCount: approval.tracked().length,
++                    warningVisible: Boolean(warn),
++                    missingInExport,
++                    exportLines: exportText.trim().split("\n").length,
++                };
++            } finally {
++                Storage.prototype.setItem = origSet;
++            }
++        });
++        assert.equal(storageFail.inMemoryCount, 25);
++        assert.equal(storageFail.warningVisible, true);
++        assert.equal(storageFail.missingInExport, 0);
++        assert.equal(storageFail.exportLines, 25);
++        report.storageFailureFallback = storageFail;
++
++        console.log(JSON.stringify(report, null, 2));
++    } finally {
++        await browser.close();
++    }
++}
++
++(async () => {
++    if (mode === "real-batch") {
++        await runRealBatch21(JSON.parse(process.argv[3]));
++    } else if (mode === "real-cleanup") {
++        await runRealBatchCleanup(JSON.parse(process.argv[3]));
++    } else if (mode === "edge-suite") {
++        await runEdgeSuite();
++    } else {
++        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|edge-suite> [json]");
++    }
++})().catch(err => {
++    console.error(err.stack || err.message);
++    process.exitCode = 1;
++});

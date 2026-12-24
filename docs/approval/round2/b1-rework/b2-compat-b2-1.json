@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-12-24T21:12:23",
+  "B2_1": {
+    "mode": "b2_bounded_pool",
+    "slow_seconds": 5.0,
+    "app_ids": [
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+    ],
+    "slow_app_id": 35,
+    "slow_released_at_ms": 6333.25,
+    "completed_before_slow_release": 19,
+    "normal_total": 19,
+    "normal_wait_p50_ms": 2089.71,
+    "normal_wait_p95_ms": 2523.99,
+    "normal_wait_max_ms": 2523.99,
+    "slow_done_ms": 6673.78,
+    "total_batch_ms": 6773.97
+  }
+}

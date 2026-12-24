@@ -1,0 +1,72 @@
+=== start isolated --build --b1-test ===
+[INFO] BUILD SUCCESS
+[INFO] Total time:  27.236 s
+[INFO] Running local.workflow.WorkflowTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.879 s - in local.workflow.WorkflowTest
+[INFO] Results:
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  11.715 s
+Local MySQL port: 13306
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+[exit_code=0]
+=== verify_b1_rework (21-PENDING reload + edge/isolation/network/storage UI + SQL trace) ===
+Real 21-item batch appIds: 1..21 (21 apps)
+PASS real 21-item PENDING batch reload & DONE cleanup: {"postCount": 1, "actorId": 2, "submitted": 21, "pendingReturned": 21, "trackedBeforeReload": 21, "trackedAfterReload": 21, "panelRowsAfterReload": 21, "missingBeforeReload": 0, "missingAfterReload": 0, "exactSetMatch": true}
+PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure)
+Trace round 1 #22: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+Trace round 2 #23: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+Trace round 3 #24: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+PASS verify_b1_rework -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\b1-rework\b1-rework-results.json
+[exit_code=0]
+=== verify_b1 (10x4 duplicate latency + permission/fingerprint + concurrency) ===
+Action history: ['0', '2']
+B1 round 1/10 #25: first=2185.65ms, dups=[8.8, 8.6, 8.3, 9.9]ms, states={'PENDING': 4}, sql/dup=0.75, engine_calls=1
+Action history: ['0', '2']
+B1 round 2/10 #26: first=2198.6ms, dups=[9.1, 8.2, 8.7, 9.9]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 3/10 #27: first=2195.5ms, dups=[11.0, 10.7, 10.3, 11.8]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 4/10 #28: first=2216.2ms, dups=[8.8, 8.3, 8.1, 9.5]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 5/10 #29: first=2154.04ms, dups=[8.7, 9.2, 8.1, 10.3]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 6/10 #30: first=2192.39ms, dups=[8.6, 7.9, 7.7, 8.9]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 7/10 #31: first=2177.14ms, dups=[9.4, 8.9, 8.6, 9.8]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 8/10 #32: first=2144.33ms, dups=[8.2, 7.7, 7.5, 8.9]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 9/10 #33: first=2163.65ms, dups=[8.5, 7.9, 8.4, 9.4]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 10/10 #34: first=2157.28ms, dups=[9.0, 9.4, 8.9, 10.3]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+PASS B1 benchmark (b1_fast_duplicate): first_p50=2181.39ms, dup_p50=8.83ms, dup_p95=10.71ms, dup_max=11.78ms, mean_sql/dup=0.97, max_sql/dup=1.0
+#35 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1-2/4 #35: RETRY duplicates preserved quota (attempts=1,retries=1), DONE replay 0 SQL
+#36 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1-3 #36: MANUAL duplicate returned immediately (19.3ms), visibility enforced
+PASS B1-5 #37: impersonation & tampered opinion rejected immediately during RUNNING
+PASS B1-7 #38,#39,#40: mixed batch returned PENDING/DONE/REJECTED fast (179.17ms)
+Saved raw B1 evidence to e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\b1-rework\b1-benchmark.json
+PASS verify_b1
+[exit_code=0]
+=== verify_b1 --ui (4-state mixed batch browser UI) ===
+PASS browser batch UI: processAll POSTs=1, pending GET reads=2, manual GET reads=1, tracked reload preserved MANUAL requestId
+#44 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1 batch UI #41,#42,#43,#44: all 4 states verified in Chrome & finalized
+Saved raw B1 evidence to e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\b1-rework\b1-batch-ui.json
+PASS verify_b1
+[exit_code=0]
+=== audit_notifications 1..40 (all settled B1 rework + benchmark apps) ===
+Applications / completed / closed / invalid terminal fields 40 40 0 0
+Operations / matching receipts and finished tasks / pending or uncleared 80 80 0
+Historical tasks / distinct completed task receipts / active tasks 80 80 0
+Start receipts / distinct instances 40 40
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 160 160 0 0 0
+Completed / closed / completion cards / mismatches 40 0 40 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+[exit_code=0]

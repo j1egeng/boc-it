@@ -44,6 +44,7 @@
 	<script th:src="@{/js/jquery.i18n.properties.min.js}"></script>
 	<script th:inline="javascript">
 		var ctx = [[@{/}]];
+		var BOCIT_ACTOR_ID = [[${@permission.currentUserId()}]];
 	    //获取应用路径
 	    var ROOT = [[${#servletContext.contextPath}]];
 	    //获取默认语言
@@ -95,6 +96,7 @@
 	<script th:src="@{/js/jquery.i18n.properties.min.js}"></script>
 	<script th:inline="javascript">
 		var ctx = [[@{/}]];
+		var BOCIT_ACTOR_ID = [[${@permission.currentUserId()}]];
 	    //获取应用路径
 	    var ROOT = [[${#servletContext.contextPath}]];
 	    //获取默认语言

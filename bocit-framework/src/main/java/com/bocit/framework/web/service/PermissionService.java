@@ -1,5 +1,7 @@
 package com.bocit.framework.web.service;
 
+import com.bocit.framework.util.ShiroUtils;
+import com.bocit.system.domain.SysUser;
 import org.apache.shiro.SecurityUtils;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +21,22 @@ public class PermissionService
     public String hasRole(String role)
     {
         return hasRoleOperator(role) ? "" : "hidden";
+    }
+
+    /**
+     * 当前登录用户的数字 ID，用于前端按用户隔离待核对操作号存储（不暴露敏感信息）。
+     */
+    public Long currentUserId()
+    {
+        try
+        {
+            SysUser user = ShiroUtils.getSysUser();
+            return user == null ? null : user.getUserId();
+        }
+        catch (Exception e)
+        {
+            return null;
+        }
     }
 
     /**

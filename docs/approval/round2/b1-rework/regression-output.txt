@@ -1,0 +1,138 @@
+=== verify_archive ===
+before valid 664 / 1326 P50 361.05 P95 468.38 RPS 43.8 errors 0
+after valid 3310 / 3310 P50 162.38 P95 230.28 RPS 109.96 errors 0
+PASS 8156 samples, 30 summary rows including both mixed totals
+PASS archive links, restart case, concurrency and audit records
+[exit_code=0]
+=== bocit-bdap unit tests ===
+[INFO] Running com.bocit.bdap.service.ApprovalStateTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.681 s -- in com.bocit.bdap.service.ApprovalStateTest
+[INFO] Running com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.750 s -- in com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Running com.bocit.bdap.service.impl.DeferredJoinQueryTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.082 s -- in com.bocit.bdap.service.impl.DeferredJoinQueryTest
+[INFO] Running com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.098 s -- in com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Running com.bocit.bdap.service.RecoveryWorkerBoundedTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.068 s -- in com.bocit.bdap.service.RecoveryWorkerBoundedTest
+[INFO] Results:
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  10.270 s
+[exit_code=0]
+=== boc-core-workflow unit tests ===
+[INFO] Running local.workflow.WorkflowTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.123 s - in local.workflow.WorkflowTest
+[INFO] Results:
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  10.476 s
+[exit_code=0]
+=== start isolated regular mode ===
+Local MySQL port: 13306
+Installing the local demo database...
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+[exit_code=0]
+=== verify_state ===
+Action history: ['0', '4', '2']
+PASS #1 transfer once, task ID unchanged, old owner blocked, new owner approved
+Action history: ['0', '2']
+Action history: ['0', '2']
+PASS #2, #3 mixed batch isolated failures, replay safe, same outcome as single approval
+PASS #4 execution rejects approval, return needs reason, applicant may close
+PASS
+[exit_code=0]
+=== verify_workflow ===
+Application 5 status r role developer
+Application 5 status c role None
+Action history: ['0', '1', '3', '2']
+Application 6 status x role None
+Application 7 status p role opwt_maker
+Application 7 status rt role developer
+Application 7 status p role opwt_maker
+Application 7 status c role None
+Action history: ['0', '2', '6', '3', '5']
+Application 8 status r role developer
+Application 8 status p role checker
+Application 8 status p role lead
+Application 8 status c role None
+Action history: ['0', '1', '3', '2', '1', '2', '2', '5']
+PASS
+[exit_code=0]
+=== verify_approval ===
+PASS role/department/applicant, release and reclaim, close and resubmit permissions
+#10 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#11 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#12 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#13 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#14 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#15 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#16 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#17 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#18 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#19 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+Action history: ['0', '2', '1', '2', '2', '5']
+PASS repeated lead node, different keys racing to approve, engine and comments
+PASS batch ownership and duplicate approval
+PASS
+[exit_code=0]
+=== verify_notifications ===
+Checking assignment 23
+PASS #23 3 candidates, cross-user read denied, release and transfer, 1 reminder after repeated scans
+PASS #24 applicant excluded, 0 reminders after completion
+PASS #25 return and resubmit, only the new execution task alerted
+PASS #26 rejected then closed, 0 reminders after close
+PASS #27 4 injected failures, 1/2/4 minute backoff, manual queue, admin-only retry
+PASS #28 pending reconciliation hidden, 0 stale reminders, 1 completion after history repair
+PASS notification scenarios
+[exit_code=0]
+=== audit_notifications 1..28 ===
+Applications / completed / closed / invalid terminal fields 28 24 4 0
+Operations / matching receipts and finished tasks / pending or uncleared 79 79 0
+Historical tasks / distinct completed task receipts / active tasks 79 79 0
+Start receipts / distinct instances 28 28
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 135 135 3 0 0
+Completed / closed / completion cards / mismatches 24 4 24 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+[exit_code=0]
+=== stop regular mode ===
+BOC IT local demo stopped.
+[exit_code=0]
+=== start isolated --recovery-test ===
+Local MySQL port: 13306
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+[exit_code=0]
+=== verify_recovery ===
+#29 2 attempts: ACCEPTED RUNNING HISTORY_NOT_STARTED RETRY_ENGINE RUNNING HISTORY_STARTED DELIVERED
+#29 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '2']
+#30 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS mixed batch PENDING/DONE, isolated 503, replay safe
+#32 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_LOCAL_COMMIT RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '2', '2', '5']
+#33 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS retry limit, manual queue, owner visibility, admin requeue
+PASS recovery scenarios
+[exit_code=0]
+=== verify_recovery --ui ===
+PASS browser completion callback, POSTs 1 status reads 2
+#34 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+[exit_code=0]
+=== stop --recovery-test ===
+BOC IT local demo stopped.
+[exit_code=0]
+=== start isolated --b2-test ===
+Local MySQL port: 13306
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+[exit_code=0]
+=== verify_b2 --b2-1 (compatibility spot-check) ===
+PASS B2-1 (b2_bounded_pool): normal_done_before_slow_release=19/19, normal_p50=2089.71ms, normal_p95=2523.99ms, total_batch=6773.97ms
+Saved raw B2 evidence to e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\b1-rework\b2-compat-b2-1.json
+PASS verify_b2
+[exit_code=0]

@@ -1,0 +1,164 @@
+{
+  "real_batch_21": {
+    "app_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "ui_reload": {
+      "postCount": 1,
+      "actorId": 2,
+      "submitted": 21,
+      "pendingReturned": 21,
+      "trackedBeforeReload": 21,
+      "trackedAfterReload": 21,
+      "panelRowsAfterReload": 21,
+      "missingBeforeReload": 0,
+      "missingAfterReload": 0,
+      "exactSetMatch": true
+    },
+    "db_state_at_reload": "RETRY\t21",
+    "db_state_final": "DONE\t21",
+    "check_comments": 21,
+    "completed_apps": 21,
+    "ui_cleanup": {
+      "cleanedChecked": 21,
+      "afterQuery": 0,
+      "afterReload": 0,
+      "panelCount": 0,
+      "mutationPosts": 0
+    }
+  },
+  "ui_edge_suite": {
+    "boundaries": [
+      {
+        "input": 20,
+        "before": 20,
+        "afterReload": 20,
+        "missing": 0
+      },
+      {
+        "input": 21,
+        "before": 21,
+        "afterReload": 21,
+        "missing": 0
+      },
+      {
+        "input": 50,
+        "before": 50,
+        "afterReload": 50,
+        "missing": 0
+      },
+      {
+        "input": 100,
+        "before": 100,
+        "afterReload": 100,
+        "missing": 0
+      }
+    ],
+    "multiBatchAccumulation": {
+      "batch1": 65,
+      "batch2": 55,
+      "expected": 120,
+      "afterReload": 120,
+      "missing": 0
+    },
+    "networkDrops": {
+      "jsonBatch": {
+        "sent": 5,
+        "afterReload": 5,
+        "allUnknown": true,
+        "posts": 1
+      },
+      "formData": {
+        "afterReload": 1,
+        "state": "UNKNOWN",
+        "sensitiveLeaked": false,
+        "posts": 1
+      },
+      "serializedForm": {
+        "afterReload": 1,
+        "appId": 77,
+        "state": "UNKNOWN",
+        "sensitiveLeaked": false,
+        "posts": 1
+      },
+      "plainObject": {
+        "afterReload": 1,
+        "appId": 88,
+        "state": "UNKNOWN",
+        "posts": 1
+      }
+    },
+    "queryTransitions": {
+      "afterAbort": "UNKNOWN",
+      "afterNotFound": "UNKNOWN",
+      "afterDoneReloadCount": 0,
+      "posts": 0
+    },
+    "pollLimit": {
+      "maxPolls": 3,
+      "actualPolls": 3,
+      "finalState": "PENDING",
+      "msg": "仍在对账（已达自动轮询上限），请手动点击查原号进度",
+      "posts": 0
+    },
+    "userIsolation": {
+      "reviewerActorId": 2,
+      "reviewer2ActorId": 43,
+      "reviewer2SawReviewerItems": 0,
+      "reviewerRestoredOwnItems": 3,
+      "crossUserLeak": 0
+    },
+    "storageFailureFallback": {
+      "inMemoryCount": 25,
+      "warningVisible": true,
+      "missingInExport": 0,
+      "exportLines": 25
+    }
+  },
+  "per_request_sql_trace": [
+    {
+      "round": 1,
+      "app_id": 22,
+      "request_id": "0d35b5d4-b514-4d86-a6f0-2e972b1519f3",
+      "duplicate_requests": 4,
+      "duplicate_window_recovery_selects": 4,
+      "selects_per_duplicate": 1.0
+    },
+    {
+      "round": 2,
+      "app_id": 23,
+      "request_id": "274f78d9-1994-43f2-a1e2-f65a99e208ff",
+      "duplicate_requests": 4,
+      "duplicate_window_recovery_selects": 4,
+      "selects_per_duplicate": 1.0
+    },
+    {
+      "round": 3,
+      "app_id": 24,
+      "request_id": "c443e1cf-e33c-49c2-8b32-cff6a2a5fa6c",
+      "duplicate_requests": 4,
+      "duplicate_window_recovery_selects": 4,
+      "selects_per_duplicate": 1.0
+    }
+  ]
+}
