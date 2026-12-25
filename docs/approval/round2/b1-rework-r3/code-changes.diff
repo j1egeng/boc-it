@@ -1,0 +1,455 @@
+diff --git a/bocit-bdap/src/main/resources/static/js/approval.js b/bocit-bdap/src/main/resources/static/js/approval.js
+index 84ef22e..83da103 100644
+--- a/bocit-bdap/src/main/resources/static/js/approval.js
++++ b/bocit-bdap/src/main/resources/static/js/approval.js
+@@ -7,14 +7,17 @@ var approval = (function () {
+     // Per-user degraded storage map: storageKey -> {items: [...], error: "..."}.
+     // While present for a user, its in-memory list is authoritative over stale sessionStorage.
+     var degradedByKey = {};
+-    // Per-(actor, requestId) monotonic query sequence to drop out-of-order stale responses.
++    // Per-(actor, requestId) monotonic query sequence and in-flight count to drop stale responses
++    // and recycle sequence keys as soon as no in-flight GET or pending poll remains.
+     var querySeq = {};
++    var inFlightQueryCount = {};
+     // Bounded LRU of terminal DONE (actor:requestId) keys so late responses never revive settled items.
+     var settledDoneMap = {};
+     var settledDoneOrder = [];
+     var maxSettledDoneCache = 500;
+     // Active auto-poll timer handles keyed by (actor:requestId) so DONE/MANUAL cancels pending polls.
+     var pollTimers = {};
++    var tableRefreshTimer = null;
+     var maxPollConcurrency = 4;
+     var defaultMaxPolls = 16;
+     var pollIntervalMs = 1500;
+@@ -84,6 +87,22 @@ var approval = (function () {
+             clearTimeout(pollTimers[sk]);
+             delete pollTimers[sk];
+         }
++        if (!inFlightQueryCount[sk]) {
++            delete querySeq[sk];
++        }
++    }
++
++    function scheduleTableRefresh() {
++        if (!($.table && $("#bootstrap-table").length)) return;
++        if (tableRefreshTimer) {
++            clearTimeout(tableRefreshTimer);
++        }
++        tableRefreshTimer = setTimeout(function () {
++            tableRefreshTimer = null;
++            if ($.table && $("#bootstrap-table").length) {
++                $.table.refresh();
++            }
++        }, 120);
+     }
+ 
+     function cleanupLegacyStorage() {
+@@ -343,15 +362,34 @@ var approval = (function () {
+         var sk = scopedRequestKey(id);
+         var mySeq = (querySeq[sk] || 0) + 1;
+         querySeq[sk] = mySeq;
++        inFlightQueryCount[sk] = (inFlightQueryCount[sk] || 0) + 1;
++        var finished = false;
++
++        function finishQuery() {
++            if (finished) return;
++            finished = true;
++            var left = (inFlightQueryCount[sk] || 1) - 1;
++            if (left <= 0) {
++                delete inFlightQueryCount[sk];
++                if (!pollTimers[sk]) {
++                    delete querySeq[sk];
++                }
++            } else {
++                inFlightQueryCount[sk] = left;
++            }
++        }
+ 
+         return $.getJSON(base + "recovery/" + encodeURIComponent(id)).done(function (result) {
++            var latestSeq = querySeq[sk] || mySeq;
+             if (result && result.code === 0 && result.data) {
+                 var row = result.data;
+                 var st = row.state === "DONE" ? "DONE" : (row.state === "MANUAL" ? "MANUAL" : "PENDING");
++                var wasAlreadySettled = isSettledDone(id);
+                 // Terminal DONE always wins; non-DONE responses that are older than a newer query or
+                 // arrive after DONE was already confirmed must be dropped so they never revive tracked items.
+-                if (st !== "DONE" && (isSettledDone(id) || mySeq < querySeq[sk])) {
+-                    if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : st, row: row});
++                if (st !== "DONE" && (wasAlreadySettled || mySeq < latestSeq)) {
++                    finishQuery();
++                    if (onResult) onResult({ok: true, stale: true, newlySettled: false, state: wasAlreadySettled ? "DONE" : st, row: row});
+                     return;
+                 }
+                 if (st === "DONE") {
+@@ -366,24 +404,40 @@ var approval = (function () {
+                     message: st === "DONE" ? "对账完成，操作已生效"
+                         : (st === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新")
+                 });
+-                if (onResult) onResult({ok: true, stale: false, state: st, row: row});
++                finishQuery();
++                if (onResult) {
++                    onResult({
++                        ok: true,
++                        stale: st === "DONE" && wasAlreadySettled,
++                        newlySettled: st === "DONE" && !wasAlreadySettled,
++                        state: st,
++                        row: row
++                    });
++                }
+             } else {
+-                if (isSettledDone(id) || mySeq < querySeq[sk]) {
+-                    if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : "UNKNOWN"});
++                var alreadySettled = isSettledDone(id);
++                if (alreadySettled || mySeq < latestSeq) {
++                    finishQuery();
++                    if (onResult) onResult({ok: true, stale: true, newlySettled: false, state: alreadySettled ? "DONE" : "UNKNOWN"});
+                     return;
+                 }
+                 var msg = (result && result.msg) ? result.msg : "未找到操作状态，结果未知，请勿重复提交";
+                 remember({requestId: id, state: "UNKNOWN", message: msg});
+-                if (onResult) onResult({ok: false, stale: false, state: "UNKNOWN", msg: msg});
++                finishQuery();
++                if (onResult) onResult({ok: false, stale: false, newlySettled: false, state: "UNKNOWN", msg: msg});
+             }
+         }).fail(function () {
+-            if (isSettledDone(id) || mySeq < querySeq[sk]) {
+-                if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : "UNKNOWN"});
++            var latestSeq = querySeq[sk] || mySeq;
++            var alreadySettled = isSettledDone(id);
++            if (alreadySettled || mySeq < latestSeq) {
++                finishQuery();
++                if (onResult) onResult({ok: true, stale: true, newlySettled: false, state: alreadySettled ? "DONE" : "UNKNOWN"});
+                 return;
+             }
+             var msg = "查询进度中断，结果未知，请稍后按原号查询，切勿重复提交";
+             remember({requestId: id, state: "UNKNOWN", message: msg});
+-            if (onResult) onResult({ok: false, stale: false, state: "UNKNOWN", msg: msg});
++            finishQuery();
++            if (onResult) onResult({ok: false, stale: false, newlySettled: false, state: "UNKNOWN", msg: msg});
+         });
+     }
+ 
+@@ -435,7 +489,7 @@ var approval = (function () {
+             if (res.ok && res.state === "DONE") {
+                 updateBatchRow(id, "DONE", "对账完成，操作已生效");
+                 if ($.modal && $.modal.msgSuccess) $.modal.msgSuccess("操作号 " + id + " 已生效");
+-                if ($.table && $("#bootstrap-table").length) $.table.refresh();
++                scheduleTableRefresh();
+             } else if (!res.ok) {
+                 var tr = $('tr[data-tracked-request="' + id + '"]');
+                 if (tr.length) {
+@@ -533,8 +587,8 @@ var approval = (function () {
+                 var msg = res.state === "DONE" ? "对账完成，操作已生效"
+                     : (res.state === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新");
+                 updateBatchRow(id, res.state, msg);
+-                if (res.state === "DONE" && $.table && $("#bootstrap-table").length) {
+-                    $.table.refresh();
++                if (res.state === "DONE") {
++                    scheduleTableRefresh();
+                 }
+             } else {
+                 updateBatchRow(id, "UNKNOWN", res.msg || "暂时无法查询进度，结果未知");
+@@ -559,7 +613,7 @@ var approval = (function () {
+                     inFlight++;
+                     queryStatus(task.requestId, function (res) {
+                         inFlight--;
+-                        if (res.stale || isSettledDone(task.requestId)) {
++                        if (res.stale) {
+                             if (isSettledDone(task.requestId)) {
+                                 updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
+                             }
+@@ -568,7 +622,9 @@ var approval = (function () {
+                         }
+                         if (res.ok && res.state === "DONE") {
+                             updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
+-                            if ($.table && $("#bootstrap-table").length) $.table.refresh();
++                            if (res.newlySettled) {
++                                scheduleTableRefresh();
++                            }
+                         } else if (res.ok && res.state === "MANUAL") {
+                             updateBatchRow(task.requestId, "MANUAL", "需管理员人工核对");
+                         } else if (!res.ok) {
+diff --git a/local/verify_b1_rework.py b/local/verify_b1_rework.py
+index 982cfb0..af79641 100644
+--- a/local/verify_b1_rework.py
++++ b/local/verify_b1_rework.py
+@@ -195,6 +195,30 @@ def run_late_get_race(rounds=2):
+     return results
+ 
+ 
++def run_auto_done_refresh(rounds=2):
++    """Exact real-request verification that auto-poll DONE refreshes processing table without manual GET."""
++    b1.login_all()
++    results = []
++    with b1.relay():
++        for r in range(1, rounds + 1):
++            app_id = b1.submit(1)
++            row = b1.claim(app_id, 'reviewer')
++            item = dict(b1.snapshot(row), requestId=b1.operation())
++            b1.set_rule(item['requestId'], 'completeTask', {'mode': '503', 'once': True})
++            ui = run_node(['real-auto-refresh', json.dumps(item)], timeout=90)
++            db_state = b1.db(f"SELECT state, attempts FROM bdap_recovery WHERE request_id='{item['requestId']}'")
++            comments = int(b1.db(f"SELECT COUNT(*) FROM bdap_comment WHERE app_id={app_id} AND action_event='check'"))
++            assert db_state.startswith('DONE\t') and comments == 1, (db_state, comments)
++            entry = {'round': r, 'app_id': app_id, 'ui': ui, 'db_state': db_state, 'check_comments': comments}
++            results.append(entry)
++            print(
++                f"PASS auto-done table refresh round {r} #{app_id}: {db_state}, comments={comments}, "
++                f"inList={ui['afterAutoDone']['inList']}, listReads={ui['beforeReads']}->{ui['readsAfter']}",
++                flush=True,
++            )
++    return results
++
++
+ def main():
+     parser = argparse.ArgumentParser()
+     parser.add_argument('--out', default=str(OUT_DIR / 'b1-rework-results.json'))
+@@ -204,10 +228,13 @@ def main():
+     out_path.parent.mkdir(parents=True, exist_ok=True)
+     report = {}
+ 
++    report['query_seq_bounds'] = run_node(['query-seq-bounds'], timeout=30)
++    print('PASS query_seq_bounds (500/1000/1500 completed -> sequences=0, in-flight preserved during overlap)', flush=True)
++    report['real_auto_done_refresh'] = run_auto_done_refresh(rounds=2)
+     report['real_batch_21'] = run_real_batch_21()
+     report['real_late_get_race'] = run_late_get_race(rounds=2)
+     report['ui_edge_suite'] = run_node(['edge-suite'], timeout=150)
+-    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure, B1-R4 quota lifecycle, B1-R3 out-of-order guards)', flush=True)
++    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure, B1-R4 quota lifecycle, B1-R3 out-of-order guards, coalesced refresh)', flush=True)
+     report['per_request_sql_trace'] = run_per_request_sql_trace(rounds=3)
+ 
+     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+diff --git a/local/verify_b1_rework_ui.js b/local/verify_b1_rework_ui.js
+index 3b031c1..28afe11 100644
+--- a/local/verify_b1_rework_ui.js
++++ b/local/verify_b1_rework_ui.js
+@@ -591,12 +591,213 @@ async function runEdgeSuite() {
+         assert.deepEqual(raceReload, [[9002, "MANUAL"]], "Reload must keep only B as MANUAL");
+         report.outOfOrderQueryGuards = {raceSnap, raceReload, aHits: aHits.count, bHits: bHits.count};
+ 
++        // 10. Coalesced table refresh on burst auto-DONE & zero refresh on stale callbacks.
++        const page4 = await browser.newPage();
++        await page4.route("**/*", route => {
++            const u = route.request().url();
++            if (!u.startsWith(base)) return route.abort();
++            if (u.includes("/bdap/bdapApp/recovery/")) {
++                const id = u.split("/recovery/")[1];
++                return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: id, app_id: 9501, state: "DONE"}})});
++            }
++            return route.continue();
++        });
++        await loginAs(page4, "reviewer");
++        await openProcessing(page4);
++        const burst = await page4.evaluate(async () => {
++            sessionStorage.clear();
++            let refreshes = 0;
++            const origRefresh = $.table.refresh;
++            $.table.refresh = function () { refreshes++; };
++            try {
++                const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
++                approval.renderBatchResult(ids.map((id, i) => ({requestId: id, appId: 9501 + i, state: "PENDING"})), {autoPoll: false});
++                // Trigger 3 completions within the 120ms debounce window -> should coalesce into 1 refresh.
++                ids.forEach(id => approval.queryBatchItem(id));
++                await new Promise(r => setTimeout(r, 350));
++                const afterBurst = refreshes;
++                // Re-querying already-settled DONE items must be treated as stale -> 0 extra refreshes.
++                ids.forEach(id => approval.queryBatchItem(id));
++                await new Promise(r => setTimeout(r, 250));
++                return {afterBurst, afterDuplicateStale: refreshes, tracked: approval.tracked().length};
++            } finally {
++                $.table.refresh = origRefresh;
++            }
++        });
++        assert.equal(burst.afterBurst, 1, "Burst of 3 rapid DONE completions should coalesce into 1 table refresh");
++        assert.equal(burst.afterDuplicateStale, 1, "Stale/duplicate DONE callbacks must not trigger extra refreshes");
++        assert.equal(burst.tracked, 0);
++        report.coalescedTableRefresh = burst;
++
+         console.log(JSON.stringify(report, null, 2));
+     } finally {
+         await browser.close();
+     }
+ }
+ 
++async function runRealAutoRefresh(item) {
++    // Exact B1-R5 real-request verification: single POST -> 503(once) -> PENDING -> automatic poll -> DONE,
++    // without any manual query click, verifying processing table auto-refreshes and removes the completed app.
++    const browser = await chromium.launch({channel: "chrome", headless: true});
++    try {
++        const p = await browser.newPage();
++        await loginAs(p, "reviewer");
++        const log = {appId: item.appId, requestId: item.requestId, posts: 0, recoveryGets: 0, listRequests: 0};
++        p.on("request", r => {
++            if (r.method() === "POST" && r.url().includes("/processAll")) log.posts++;
++            if (r.url().includes("/recovery/" + item.requestId)) log.recoveryGets++;
++            if (r.url().includes("/listProcessing")) log.listRequests++;
++        });
++        await p.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
++
++        await openProcessing(p);
++        await p.waitForFunction(id => $("#bootstrap-table").bootstrapTable("getData").some(r => r.id === id), item.appId, {timeout: 15000});
++        const snap = () => p.evaluate(id => {
++            const rows = $("#bootstrap-table").bootstrapTable("getData");
++            const pos = rows.findIndex(x => x.id === id);
++            const tr = document.querySelector('#bootstrap-table tbody tr[data-index="' + pos + '"]');
++            return {
++                inList: pos >= 0,
++                canApprove: pos >= 0 && Boolean(rows[pos].params && rows[pos].params.canApprove),
++                processVisible: Boolean(tr && tr.querySelector("a.process")),
++                tracked: approval.tracked().map(x => x.state),
++                batchState: document.querySelector("#approval-batch-panel tbody tr")?.dataset.state || null,
++            };
++        }, item.appId);
++
++        log.before = await snap();
++        log.beforeReads = log.listRequests;
++        const postResp = p.waitForResponse(r => r.url().includes("/processAll") && r.request().method() === "POST", {timeout: 20000});
++        await p.evaluate(x => {
++            sessionStorage.clear();
++            approval.submit("processAll", [x], () => {}, true);
++        }, item);
++        log.initial = (await (await postResp).json()).items[0].state;
++        assert.equal(log.initial, "PENDING");
++
++        // Wait for automatic polling alone (zero manual clicks) to reach DONE and refresh the table.
++        await p.waitForFunction(() => document.querySelector("#approval-batch-panel tbody tr")?.dataset.state === "DONE", null, {timeout: 25000});
++        await p.waitForFunction(id => !$("#bootstrap-table").bootstrapTable("getData").some(r => r.id === id), item.appId, {timeout: 8000});
++        await p.waitForTimeout(500);
++        log.afterAutoDone = await snap();
++        log.readsAfter = log.listRequests;
++
++        const apiResp = await p.request.post(base + "bdap/bdapApp/listProcessing", {form: {pageNum: 1, pageSize: 50}});
++        const apiData = await apiResp.json();
++        assert.equal(apiData.code, 0);
++        log.apiContains = apiData.rows.some(x => x.id === item.appId);
++
++        console.log(JSON.stringify(log));
++        assert.equal(log.posts, 1);
++        assert.equal(log.before.inList, true);
++        assert.equal(log.afterAutoDone.batchState, "DONE");
++        assert.deepEqual(log.afterAutoDone.tracked, []);
++        assert.equal(log.afterAutoDone.inList, false, "Completed app must disappear from processing table automatically");
++        assert.equal(log.afterAutoDone.processVisible, false);
++        assert.equal(log.apiContains, false);
++        assert(log.readsAfter > log.beforeReads, "Processing table must auto-refresh after automatic DONE");
++    } finally {
++        await browser.close();
++    }
++}
++
++function runQuerySeqBounds() {
++    // White-box Node VM verification of querySeq / inFlightQueryCount / settledDoneMap lifecycle:
++    // 1. 500/1000/1500 completed IDs -> sequences=0, inFlight=0, doneCache<=500, timers=0.
++    // 2. While an older GET is still in flight and a newer GET finishes, querySeq stays alive until the older GET completes,
++    //    rejecting the older GET as stale and then recycling querySeq to 0 without affecting sibling IDs.
++    const fs = require("fs");
++    const vm = require("vm");
++    const {randomUUID} = require("crypto");
++    const src = fs.readFileSync("bocit-bdap/src/main/resources/static/js/approval.js", "utf8");
++    const marker = "operation: operation,";
++    const instrumented = src.replace(
++        marker,
++        marker + " _probe: function(){return {sequences:Object.keys(querySeq).length, inFlight:Object.keys(inFlightQueryCount).length, doneCache:Object.keys(settledDoneMap).length, timers:Object.keys(pollTimers).length};},"
++    );
++    const pendingCallbacks = [];
++    let mode = "sync-done";
++    let calls = 0;
++    const $ = () => ({remove() {}});
++    $.getJSON = (url) => {
++        const entry = {url, doneCb: null, failCb: null};
++        const api = {
++            done(fn) {
++                entry.doneCb = fn;
++                if (mode === "sync-done") {
++                    calls++;
++                    fn({code: 0, data: {state: "DONE", app_id: calls}});
++                } else {
++                    pendingCallbacks.push(entry);
++                }
++                return api;
++            },
++            fail(fn) {
++                entry.failCb = fn;
++                return api;
++            }
++        };
++        return api;
++    };
++    const ctxObj = {
++        ctx: "/it/",
++        window: {BOCIT_ACTOR_ID: 2, sessionStorage: {getItem: () => null, removeItem: () => {}, setItem: () => {}}},
++        $, clearTimeout, setTimeout
++    };
++    vm.runInNewContext(instrumented, ctxObj);
++    const a = ctxObj.approval;
++
++    const checkpoints = [];
++    for (let i = 1; i <= 1500; i++) {
++        a.queryStatus(randomUUID(), () => {});
++        if (i % 500 === 0) {
++            const snap = {completed: i, tracked: a.tracked().length, ...a._probe()};
++            checkpoints.push(snap);
++            assert.equal(snap.tracked, 0);
++            assert.equal(snap.sequences, 0);
++            assert.equal(snap.inFlight, 0);
++            assert(snap.doneCache <= 500);
++            assert.equal(snap.timers, 0);
++        }
++    }
++
++    // Verify in-flight sequence preservation during concurrent overlapping GETs + sibling independence.
++    mode = "manual";
++    const idA = randomUUID(), idB = randomUUID();
++    const resA = [], resB = [];
++    a.queryStatus(idA, r => resA.push(r)); // pendingCallbacks[0] (seq 1 for A)
++    a.queryStatus(idB, r => resB.push(r)); // pendingCallbacks[1] (seq 1 for B)
++    a.queryStatus(idA, r => resA.push(r)); // pendingCallbacks[2] (seq 2 for A)
++    const whileInFlight = a._probe();
++    assert.equal(whileInFlight.sequences, 2);
++    assert.equal(whileInFlight.inFlight, 2);
++
++    // Finish newer seq 2 for A as MANUAL -> seq 1 for A is STILL in flight, so querySeq[A] must remain!
++    pendingCallbacks[2].doneCb({code: 0, data: {state: "MANUAL", app_id: 7001}});
++    const afterANewer = a._probe();
++    assert.equal(afterANewer.sequences, 2, "querySeq for A must stay alive while older seq 1 GET is still in flight");
++    assert.equal(afterANewer.inFlight, 2);
++
++    // Finish older seq 1 for A as RETRY -> MUST be dropped as stale, and now querySeq[A] recycles!
++    pendingCallbacks[0].doneCb({code: 0, data: {state: "RETRY", app_id: 7001}});
++    const afterAOlder = a._probe();
++    assert.equal(resA[0].state, "MANUAL");
++    assert.equal(resA[0].stale, false);
++    assert.equal(resA[1].stale, true, "Older seq 1 GET must be rejected as stale");
++    assert.equal(afterAOlder.sequences, 1, "Only sibling B should remain in querySeq");
++    assert.equal(afterAOlder.inFlight, 1);
++
++    // Finish sibling B as DONE -> all sequences and in-flight counters recycle to 0!
++    pendingCallbacks[1].doneCb({code: 0, data: {state: "DONE", app_id: 7002}});
++    const afterB = a._probe();
++    assert.equal(resB[0].state, "DONE");
++    assert.equal(resB[0].newlySettled, true);
++    assert.equal(afterB.sequences, 0);
++    assert.equal(afterB.inFlight, 0);
++
++    console.log(JSON.stringify({checkpoints, whileInFlight, afterANewer, afterAOlder, afterB}, null, 2));
++}
++
+ async function runRealLateGet(item) {
+     // Exact B1-R3 real-request reproduction: hold first real RETRY GET, wait for server DONE,
+     // click manual query (DONE), release delayed RETRY GET, verify no revival before & after reload.
+@@ -689,10 +890,14 @@ async function runRealLateGet(item) {
+         await runRealBatchCleanup(JSON.parse(process.argv[3]));
+     } else if (mode === "real-late-get") {
+         await runRealLateGet(JSON.parse(process.argv[3]));
++    } else if (mode === "real-auto-refresh") {
++        await runRealAutoRefresh(JSON.parse(process.argv[3]));
++    } else if (mode === "query-seq-bounds") {
++        runQuerySeqBounds();
+     } else if (mode === "edge-suite") {
+         await runEdgeSuite();
+     } else {
+-        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|real-late-get|edge-suite> [json]");
++        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|real-late-get|real-auto-refresh|query-seq-bounds|edge-suite> [json]");
+     }
+ })().catch(err => {
+     console.error(err.stack || err.message);

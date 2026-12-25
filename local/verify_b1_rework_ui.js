@@ -591,10 +591,211 @@ async function runEdgeSuite() {
         assert.deepEqual(raceReload, [[9002, "MANUAL"]], "Reload must keep only B as MANUAL");
         report.outOfOrderQueryGuards = {raceSnap, raceReload, aHits: aHits.count, bHits: bHits.count};
 
+        // 10. Coalesced table refresh on burst auto-DONE & zero refresh on stale callbacks.
+        const page4 = await browser.newPage();
+        await page4.route("**/*", route => {
+            const u = route.request().url();
+            if (!u.startsWith(base)) return route.abort();
+            if (u.includes("/bdap/bdapApp/recovery/")) {
+                const id = u.split("/recovery/")[1];
+                return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: id, app_id: 9501, state: "DONE"}})});
+            }
+            return route.continue();
+        });
+        await loginAs(page4, "reviewer");
+        await openProcessing(page4);
+        const burst = await page4.evaluate(async () => {
+            sessionStorage.clear();
+            let refreshes = 0;
+            const origRefresh = $.table.refresh;
+            $.table.refresh = function () { refreshes++; };
+            try {
+                const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+                approval.renderBatchResult(ids.map((id, i) => ({requestId: id, appId: 9501 + i, state: "PENDING"})), {autoPoll: false});
+                // Trigger 3 completions within the 120ms debounce window -> should coalesce into 1 refresh.
+                ids.forEach(id => approval.queryBatchItem(id));
+                await new Promise(r => setTimeout(r, 350));
+                const afterBurst = refreshes;
+                // Re-querying already-settled DONE items must be treated as stale -> 0 extra refreshes.
+                ids.forEach(id => approval.queryBatchItem(id));
+                await new Promise(r => setTimeout(r, 250));
+                return {afterBurst, afterDuplicateStale: refreshes, tracked: approval.tracked().length};
+            } finally {
+                $.table.refresh = origRefresh;
+            }
+        });
+        assert.equal(burst.afterBurst, 1, "Burst of 3 rapid DONE completions should coalesce into 1 table refresh");
+        assert.equal(burst.afterDuplicateStale, 1, "Stale/duplicate DONE callbacks must not trigger extra refreshes");
+        assert.equal(burst.tracked, 0);
+        report.coalescedTableRefresh = burst;
+
         console.log(JSON.stringify(report, null, 2));
     } finally {
         await browser.close();
     }
+}
+
+async function runRealAutoRefresh(item) {
+    // Exact B1-R5 real-request verification: single POST -> 503(once) -> PENDING -> automatic poll -> DONE,
+    // without any manual query click, verifying processing table auto-refreshes and removes the completed app.
+    const browser = await chromium.launch({channel: "chrome", headless: true});
+    try {
+        const p = await browser.newPage();
+        await loginAs(p, "reviewer");
+        const log = {appId: item.appId, requestId: item.requestId, posts: 0, recoveryGets: 0, listRequests: 0};
+        p.on("request", r => {
+            if (r.method() === "POST" && r.url().includes("/processAll")) log.posts++;
+            if (r.url().includes("/recovery/" + item.requestId)) log.recoveryGets++;
+            if (r.url().includes("/listProcessing")) log.listRequests++;
+        });
+        await p.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+
+        await openProcessing(p);
+        await p.waitForFunction(id => $("#bootstrap-table").bootstrapTable("getData").some(r => r.id === id), item.appId, {timeout: 15000});
+        const snap = () => p.evaluate(id => {
+            const rows = $("#bootstrap-table").bootstrapTable("getData");
+            const pos = rows.findIndex(x => x.id === id);
+            const tr = document.querySelector('#bootstrap-table tbody tr[data-index="' + pos + '"]');
+            return {
+                inList: pos >= 0,
+                canApprove: pos >= 0 && Boolean(rows[pos].params && rows[pos].params.canApprove),
+                processVisible: Boolean(tr && tr.querySelector("a.process")),
+                tracked: approval.tracked().map(x => x.state),
+                batchState: document.querySelector("#approval-batch-panel tbody tr")?.dataset.state || null,
+            };
+        }, item.appId);
+
+        log.before = await snap();
+        log.beforeReads = log.listRequests;
+        const postResp = p.waitForResponse(r => r.url().includes("/processAll") && r.request().method() === "POST", {timeout: 20000});
+        await p.evaluate(x => {
+            sessionStorage.clear();
+            approval.submit("processAll", [x], () => {}, true);
+        }, item);
+        log.initial = (await (await postResp).json()).items[0].state;
+        assert.equal(log.initial, "PENDING");
+
+        // Wait for automatic polling alone (zero manual clicks) to reach DONE and refresh the table.
+        await p.waitForFunction(() => document.querySelector("#approval-batch-panel tbody tr")?.dataset.state === "DONE", null, {timeout: 25000});
+        await p.waitForFunction(id => !$("#bootstrap-table").bootstrapTable("getData").some(r => r.id === id), item.appId, {timeout: 8000});
+        await p.waitForTimeout(500);
+        log.afterAutoDone = await snap();
+        log.readsAfter = log.listRequests;
+
+        const apiResp = await p.request.post(base + "bdap/bdapApp/listProcessing", {form: {pageNum: 1, pageSize: 50}});
+        const apiData = await apiResp.json();
+        assert.equal(apiData.code, 0);
+        log.apiContains = apiData.rows.some(x => x.id === item.appId);
+
+        console.log(JSON.stringify(log));
+        assert.equal(log.posts, 1);
+        assert.equal(log.before.inList, true);
+        assert.equal(log.afterAutoDone.batchState, "DONE");
+        assert.deepEqual(log.afterAutoDone.tracked, []);
+        assert.equal(log.afterAutoDone.inList, false, "Completed app must disappear from processing table automatically");
+        assert.equal(log.afterAutoDone.processVisible, false);
+        assert.equal(log.apiContains, false);
+        assert(log.readsAfter > log.beforeReads, "Processing table must auto-refresh after automatic DONE");
+    } finally {
+        await browser.close();
+    }
+}
+
+function runQuerySeqBounds() {
+    // White-box Node VM verification of querySeq / inFlightQueryCount / settledDoneMap lifecycle:
+    // 1. 500/1000/1500 completed IDs -> sequences=0, inFlight=0, doneCache<=500, timers=0.
+    // 2. While an older GET is still in flight and a newer GET finishes, querySeq stays alive until the older GET completes,
+    //    rejecting the older GET as stale and then recycling querySeq to 0 without affecting sibling IDs.
+    const fs = require("fs");
+    const vm = require("vm");
+    const {randomUUID} = require("crypto");
+    const src = fs.readFileSync("bocit-bdap/src/main/resources/static/js/approval.js", "utf8");
+    const marker = "operation: operation,";
+    const instrumented = src.replace(
+        marker,
+        marker + " _probe: function(){return {sequences:Object.keys(querySeq).length, inFlight:Object.keys(inFlightQueryCount).length, doneCache:Object.keys(settledDoneMap).length, timers:Object.keys(pollTimers).length};},"
+    );
+    const pendingCallbacks = [];
+    let mode = "sync-done";
+    let calls = 0;
+    const $ = () => ({remove() {}});
+    $.getJSON = (url) => {
+        const entry = {url, doneCb: null, failCb: null};
+        const api = {
+            done(fn) {
+                entry.doneCb = fn;
+                if (mode === "sync-done") {
+                    calls++;
+                    fn({code: 0, data: {state: "DONE", app_id: calls}});
+                } else {
+                    pendingCallbacks.push(entry);
+                }
+                return api;
+            },
+            fail(fn) {
+                entry.failCb = fn;
+                return api;
+            }
+        };
+        return api;
+    };
+    const ctxObj = {
+        ctx: "/it/",
+        window: {BOCIT_ACTOR_ID: 2, sessionStorage: {getItem: () => null, removeItem: () => {}, setItem: () => {}}},
+        $, clearTimeout, setTimeout
+    };
+    vm.runInNewContext(instrumented, ctxObj);
+    const a = ctxObj.approval;
+
+    const checkpoints = [];
+    for (let i = 1; i <= 1500; i++) {
+        a.queryStatus(randomUUID(), () => {});
+        if (i % 500 === 0) {
+            const snap = {completed: i, tracked: a.tracked().length, ...a._probe()};
+            checkpoints.push(snap);
+            assert.equal(snap.tracked, 0);
+            assert.equal(snap.sequences, 0);
+            assert.equal(snap.inFlight, 0);
+            assert(snap.doneCache <= 500);
+            assert.equal(snap.timers, 0);
+        }
+    }
+
+    // Verify in-flight sequence preservation during concurrent overlapping GETs + sibling independence.
+    mode = "manual";
+    const idA = randomUUID(), idB = randomUUID();
+    const resA = [], resB = [];
+    a.queryStatus(idA, r => resA.push(r)); // pendingCallbacks[0] (seq 1 for A)
+    a.queryStatus(idB, r => resB.push(r)); // pendingCallbacks[1] (seq 1 for B)
+    a.queryStatus(idA, r => resA.push(r)); // pendingCallbacks[2] (seq 2 for A)
+    const whileInFlight = a._probe();
+    assert.equal(whileInFlight.sequences, 2);
+    assert.equal(whileInFlight.inFlight, 2);
+
+    // Finish newer seq 2 for A as MANUAL -> seq 1 for A is STILL in flight, so querySeq[A] must remain!
+    pendingCallbacks[2].doneCb({code: 0, data: {state: "MANUAL", app_id: 7001}});
+    const afterANewer = a._probe();
+    assert.equal(afterANewer.sequences, 2, "querySeq for A must stay alive while older seq 1 GET is still in flight");
+    assert.equal(afterANewer.inFlight, 2);
+
+    // Finish older seq 1 for A as RETRY -> MUST be dropped as stale, and now querySeq[A] recycles!
+    pendingCallbacks[0].doneCb({code: 0, data: {state: "RETRY", app_id: 7001}});
+    const afterAOlder = a._probe();
+    assert.equal(resA[0].state, "MANUAL");
+    assert.equal(resA[0].stale, false);
+    assert.equal(resA[1].stale, true, "Older seq 1 GET must be rejected as stale");
+    assert.equal(afterAOlder.sequences, 1, "Only sibling B should remain in querySeq");
+    assert.equal(afterAOlder.inFlight, 1);
+
+    // Finish sibling B as DONE -> all sequences and in-flight counters recycle to 0!
+    pendingCallbacks[1].doneCb({code: 0, data: {state: "DONE", app_id: 7002}});
+    const afterB = a._probe();
+    assert.equal(resB[0].state, "DONE");
+    assert.equal(resB[0].newlySettled, true);
+    assert.equal(afterB.sequences, 0);
+    assert.equal(afterB.inFlight, 0);
+
+    console.log(JSON.stringify({checkpoints, whileInFlight, afterANewer, afterAOlder, afterB}, null, 2));
 }
 
 async function runRealLateGet(item) {
@@ -689,10 +890,14 @@ async function runRealLateGet(item) {
         await runRealBatchCleanup(JSON.parse(process.argv[3]));
     } else if (mode === "real-late-get") {
         await runRealLateGet(JSON.parse(process.argv[3]));
+    } else if (mode === "real-auto-refresh") {
+        await runRealAutoRefresh(JSON.parse(process.argv[3]));
+    } else if (mode === "query-seq-bounds") {
+        runQuerySeqBounds();
     } else if (mode === "edge-suite") {
         await runEdgeSuite();
     } else {
-        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|real-late-get|edge-suite> [json]");
+        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|real-late-get|real-auto-refresh|query-seq-bounds|edge-suite> [json]");
     }
 })().catch(err => {
     console.error(err.stack || err.message);

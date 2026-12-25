@@ -195,6 +195,30 @@ def run_late_get_race(rounds=2):
     return results
 
 
+def run_auto_done_refresh(rounds=2):
+    """Exact real-request verification that auto-poll DONE refreshes processing table without manual GET."""
+    b1.login_all()
+    results = []
+    with b1.relay():
+        for r in range(1, rounds + 1):
+            app_id = b1.submit(1)
+            row = b1.claim(app_id, 'reviewer')
+            item = dict(b1.snapshot(row), requestId=b1.operation())
+            b1.set_rule(item['requestId'], 'completeTask', {'mode': '503', 'once': True})
+            ui = run_node(['real-auto-refresh', json.dumps(item)], timeout=90)
+            db_state = b1.db(f"SELECT state, attempts FROM bdap_recovery WHERE request_id='{item['requestId']}'")
+            comments = int(b1.db(f"SELECT COUNT(*) FROM bdap_comment WHERE app_id={app_id} AND action_event='check'"))
+            assert db_state.startswith('DONE\t') and comments == 1, (db_state, comments)
+            entry = {'round': r, 'app_id': app_id, 'ui': ui, 'db_state': db_state, 'check_comments': comments}
+            results.append(entry)
+            print(
+                f"PASS auto-done table refresh round {r} #{app_id}: {db_state}, comments={comments}, "
+                f"inList={ui['afterAutoDone']['inList']}, listReads={ui['beforeReads']}->{ui['readsAfter']}",
+                flush=True,
+            )
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', default=str(OUT_DIR / 'b1-rework-results.json'))
@@ -204,10 +228,13 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     report = {}
 
+    report['query_seq_bounds'] = run_node(['query-seq-bounds'], timeout=30)
+    print('PASS query_seq_bounds (500/1000/1500 completed -> sequences=0, in-flight preserved during overlap)', flush=True)
+    report['real_auto_done_refresh'] = run_auto_done_refresh(rounds=2)
     report['real_batch_21'] = run_real_batch_21()
     report['real_late_get_race'] = run_late_get_race(rounds=2)
     report['ui_edge_suite'] = run_node(['edge-suite'], timeout=150)
-    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure, B1-R4 quota lifecycle, B1-R3 out-of-order guards)', flush=True)
+    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure, B1-R4 quota lifecycle, B1-R3 out-of-order guards, coalesced refresh)', flush=True)
     report['per_request_sql_trace'] = run_per_request_sql_trace(rounds=3)
 
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

@@ -7,14 +7,17 @@ var approval = (function () {
     // Per-user degraded storage map: storageKey -> {items: [...], error: "..."}.
     // While present for a user, its in-memory list is authoritative over stale sessionStorage.
     var degradedByKey = {};
-    // Per-(actor, requestId) monotonic query sequence to drop out-of-order stale responses.
+    // Per-(actor, requestId) monotonic query sequence and in-flight count to drop stale responses
+    // and recycle sequence keys as soon as no in-flight GET or pending poll remains.
     var querySeq = {};
+    var inFlightQueryCount = {};
     // Bounded LRU of terminal DONE (actor:requestId) keys so late responses never revive settled items.
     var settledDoneMap = {};
     var settledDoneOrder = [];
     var maxSettledDoneCache = 500;
     // Active auto-poll timer handles keyed by (actor:requestId) so DONE/MANUAL cancels pending polls.
     var pollTimers = {};
+    var tableRefreshTimer = null;
     var maxPollConcurrency = 4;
     var defaultMaxPolls = 16;
     var pollIntervalMs = 1500;
@@ -84,6 +87,22 @@ var approval = (function () {
             clearTimeout(pollTimers[sk]);
             delete pollTimers[sk];
         }
+        if (!inFlightQueryCount[sk]) {
+            delete querySeq[sk];
+        }
+    }
+
+    function scheduleTableRefresh() {
+        if (!($.table && $("#bootstrap-table").length)) return;
+        if (tableRefreshTimer) {
+            clearTimeout(tableRefreshTimer);
+        }
+        tableRefreshTimer = setTimeout(function () {
+            tableRefreshTimer = null;
+            if ($.table && $("#bootstrap-table").length) {
+                $.table.refresh();
+            }
+        }, 120);
     }
 
     function cleanupLegacyStorage() {
@@ -343,15 +362,34 @@ var approval = (function () {
         var sk = scopedRequestKey(id);
         var mySeq = (querySeq[sk] || 0) + 1;
         querySeq[sk] = mySeq;
+        inFlightQueryCount[sk] = (inFlightQueryCount[sk] || 0) + 1;
+        var finished = false;
+
+        function finishQuery() {
+            if (finished) return;
+            finished = true;
+            var left = (inFlightQueryCount[sk] || 1) - 1;
+            if (left <= 0) {
+                delete inFlightQueryCount[sk];
+                if (!pollTimers[sk]) {
+                    delete querySeq[sk];
+                }
+            } else {
+                inFlightQueryCount[sk] = left;
+            }
+        }
 
         return $.getJSON(base + "recovery/" + encodeURIComponent(id)).done(function (result) {
+            var latestSeq = querySeq[sk] || mySeq;
             if (result && result.code === 0 && result.data) {
                 var row = result.data;
                 var st = row.state === "DONE" ? "DONE" : (row.state === "MANUAL" ? "MANUAL" : "PENDING");
+                var wasAlreadySettled = isSettledDone(id);
                 // Terminal DONE always wins; non-DONE responses that are older than a newer query or
                 // arrive after DONE was already confirmed must be dropped so they never revive tracked items.
-                if (st !== "DONE" && (isSettledDone(id) || mySeq < querySeq[sk])) {
-                    if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : st, row: row});
+                if (st !== "DONE" && (wasAlreadySettled || mySeq < latestSeq)) {
+                    finishQuery();
+                    if (onResult) onResult({ok: true, stale: true, newlySettled: false, state: wasAlreadySettled ? "DONE" : st, row: row});
                     return;
                 }
                 if (st === "DONE") {
@@ -366,24 +404,40 @@ var approval = (function () {
                     message: st === "DONE" ? "对账完成，操作已生效"
                         : (st === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新")
                 });
-                if (onResult) onResult({ok: true, stale: false, state: st, row: row});
+                finishQuery();
+                if (onResult) {
+                    onResult({
+                        ok: true,
+                        stale: st === "DONE" && wasAlreadySettled,
+                        newlySettled: st === "DONE" && !wasAlreadySettled,
+                        state: st,
+                        row: row
+                    });
+                }
             } else {
-                if (isSettledDone(id) || mySeq < querySeq[sk]) {
-                    if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : "UNKNOWN"});
+                var alreadySettled = isSettledDone(id);
+                if (alreadySettled || mySeq < latestSeq) {
+                    finishQuery();
+                    if (onResult) onResult({ok: true, stale: true, newlySettled: false, state: alreadySettled ? "DONE" : "UNKNOWN"});
                     return;
                 }
                 var msg = (result && result.msg) ? result.msg : "未找到操作状态，结果未知，请勿重复提交";
                 remember({requestId: id, state: "UNKNOWN", message: msg});
-                if (onResult) onResult({ok: false, stale: false, state: "UNKNOWN", msg: msg});
+                finishQuery();
+                if (onResult) onResult({ok: false, stale: false, newlySettled: false, state: "UNKNOWN", msg: msg});
             }
         }).fail(function () {
-            if (isSettledDone(id) || mySeq < querySeq[sk]) {
-                if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : "UNKNOWN"});
+            var latestSeq = querySeq[sk] || mySeq;
+            var alreadySettled = isSettledDone(id);
+            if (alreadySettled || mySeq < latestSeq) {
+                finishQuery();
+                if (onResult) onResult({ok: true, stale: true, newlySettled: false, state: alreadySettled ? "DONE" : "UNKNOWN"});
                 return;
             }
             var msg = "查询进度中断，结果未知，请稍后按原号查询，切勿重复提交";
             remember({requestId: id, state: "UNKNOWN", message: msg});
-            if (onResult) onResult({ok: false, stale: false, state: "UNKNOWN", msg: msg});
+            finishQuery();
+            if (onResult) onResult({ok: false, stale: false, newlySettled: false, state: "UNKNOWN", msg: msg});
         });
     }
 
@@ -435,7 +489,7 @@ var approval = (function () {
             if (res.ok && res.state === "DONE") {
                 updateBatchRow(id, "DONE", "对账完成，操作已生效");
                 if ($.modal && $.modal.msgSuccess) $.modal.msgSuccess("操作号 " + id + " 已生效");
-                if ($.table && $("#bootstrap-table").length) $.table.refresh();
+                scheduleTableRefresh();
             } else if (!res.ok) {
                 var tr = $('tr[data-tracked-request="' + id + '"]');
                 if (tr.length) {
@@ -533,8 +587,8 @@ var approval = (function () {
                 var msg = res.state === "DONE" ? "对账完成，操作已生效"
                     : (res.state === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新");
                 updateBatchRow(id, res.state, msg);
-                if (res.state === "DONE" && $.table && $("#bootstrap-table").length) {
-                    $.table.refresh();
+                if (res.state === "DONE") {
+                    scheduleTableRefresh();
                 }
             } else {
                 updateBatchRow(id, "UNKNOWN", res.msg || "暂时无法查询进度，结果未知");
@@ -559,7 +613,7 @@ var approval = (function () {
                     inFlight++;
                     queryStatus(task.requestId, function (res) {
                         inFlight--;
-                        if (res.stale || isSettledDone(task.requestId)) {
+                        if (res.stale) {
                             if (isSettledDone(task.requestId)) {
                                 updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
                             }
@@ -568,7 +622,9 @@ var approval = (function () {
                         }
                         if (res.ok && res.state === "DONE") {
                             updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
-                            if ($.table && $("#bootstrap-table").length) $.table.refresh();
+                            if (res.newlySettled) {
+                                scheduleTableRefresh();
+                            }
                         } else if (res.ok && res.state === "MANUAL") {
                             updateBatchRow(task.requestId, "MANUAL", "需管理员人工核对");
                         } else if (!res.ok) {
