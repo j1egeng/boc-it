@@ -1,0 +1,2106 @@
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/controller/BdapAppController.java b/bocit-bdap/src/main/java/com/bocit/bdap/controller/BdapAppController.java
+index 68552c9..045e9ef 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/controller/BdapAppController.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/controller/BdapAppController.java
+@@ -81,6 +81,9 @@ public class BdapAppController extends BaseController {
+     @Autowired
+     private ApprovalBatchService batches;
+ 
++    @Autowired
++    private ApprovalSnapshotService snapshots;
++
+     @Autowired
+     private ISysRoleService roleService;
+ 
+@@ -396,6 +399,7 @@ public class BdapAppController extends BaseController {
+         mmap.put("appId", id);
+         mmap.put("bizId", bdapApp.getBizId());
+         mmap.put("appStatus", bdapApp.getStatus());
++        mmap.put("rereviewEnabled", snapshots.isEnabled());
+         mmap.put("formId", biz.getFormId());
+         mmap.put("username", user.getUserName());
+         mmap.put("userDept", user.getDept().getDeptName());
+@@ -419,6 +423,13 @@ public class BdapAppController extends BaseController {
+         return saveApplication(cmd, formId, request);
+     }
+ 
++    @GetMapping("/rereview-audit/{appId}")
++    @ResponseBody
++    public AjaxResult rereviewAudit(@PathVariable("appId") Integer appId) {
++        access.readable(appId);
++        return AjaxResult.success(snapshots.auditView(appId));
++    }
++
+     @PostMapping("/remove")
+     @ResponseBody
+     public AjaxResult remove(ApprovalCommand.Snapshot snapshot) throws Exception {
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalIntent.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalIntent.java
+index 11b0643..e6b8421 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalIntent.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalIntent.java
+@@ -6,6 +6,7 @@ import com.bocit.bdap.entity.dto.WorkflowInfoDto;
+ import com.bocit.system.domain.SysUser;
+ 
+ import java.util.Date;
++import java.util.List;
+ import java.util.stream.Collectors;
+ 
+ /** Serializable, validated input. Never persist the Shiro session or the full user record. */
+@@ -16,6 +17,9 @@ public class ApprovalIntent {
+     public String actorName, refNo, sourceNode, sourceRole;
+     public Date acceptedAt;
+     public WorkflowInfoDto request;
++    public String resubmitRoute;
++    public Integer baselineSnapshotNo;
++    public List<String> resubmitReasons;
+ 
+     static ApprovalIntent capture(ApprovalCommand cmd, AppActionType action, BdapApp app,
+                                   SysUser user, String fingerprint, String check) {
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalResubmitPolicy.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalResubmitPolicy.java
+new file mode 100644
+index 0000000..b042ecb
+--- /dev/null
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalResubmitPolicy.java
+@@ -0,0 +1,348 @@
++package com.bocit.bdap.service;
++
++import com.fasterxml.jackson.annotation.JsonIgnore;
++import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
++
++import java.util.*;
++
++/**
++ * Pure, fail-closed policy evaluating whether an execution-returned (RETURNED) resubmission
++ * can return directly to execution (opwttask, check="3") or must trigger re-review (usertask2, check="2").
++ */
++public final class ApprovalResubmitPolicy {
++    public static final String ROUTE_DIRECT_EXECUTION = "DIRECT_EXECUTION";
++    public static final String ROUTE_RE_REVIEW = "RE_REVIEW";
++    public static final String IMPACT_CRITICAL = "CRITICAL";
++    public static final String IMPACT_SUPPLEMENT = "SUPPLEMENT";
++
++    public static final String ATTACHMENT_VERIFIED = "VERIFIED";
++    public static final String ATTACHMENT_MISSING = "MISSING";
++    public static final String ATTACHMENT_READ_ERROR = "READ_ERROR";
++
++    private ApprovalResubmitPolicy() {}
++
++    public static final class QuestionMeta {
++        public final long id;
++        public final String type;
++        public final boolean required;
++
++        public QuestionMeta(long id, String type, boolean required) {
++            this.id = id;
++            this.type = type == null ? "" : type;
++            this.required = required;
++        }
++
++        public boolean isUpload() {
++            return "upload".equalsIgnoreCase(type);
++        }
++    }
++
++    public static final class FieldRule {
++        public final long formQnId;
++        public final String impactLevel;
++        public final String category;
++
++        public FieldRule(long formQnId, String impactLevel, String category) {
++            this.formQnId = formQnId;
++            this.impactLevel = impactLevel;
++            this.category = category;
++        }
++    }
++
++    @JsonIgnoreProperties(ignoreUnknown = true)
++    public static final class AttachmentVersion {
++        public String name;
++        public long size;
++        public String sha256;
++        public String status;
++
++        public AttachmentVersion() {}
++
++        public AttachmentVersion(String name, long size, String sha256) {
++            this(name, size, sha256, ATTACHMENT_VERIFIED);
++        }
++
++        public AttachmentVersion(String name, long size, String sha256, String status) {
++            this.name = name == null ? "" : name;
++            this.size = size;
++            this.sha256 = sha256;
++            this.status = status;
++        }
++
++        public static AttachmentVersion verified(String name, long size, String sha256) {
++            return new AttachmentVersion(name, size, sha256, ATTACHMENT_VERIFIED);
++        }
++
++        public static AttachmentVersion missing(String name, long size) {
++            return new AttachmentVersion(name, size, null, ATTACHMENT_MISSING);
++        }
++
++        public static AttachmentVersion readError(String name, long size) {
++            return new AttachmentVersion(name, size, null, ATTACHMENT_READ_ERROR);
++        }
++
++        /**
++         * Returns true ONLY when the entry carries a real 64-hex SHA-256 content digest and is not marked
++         * MISSING or READ_ERROR. Legacy snapshots written before explicit status tagging (status == null)
++         * are accepted here only if they carry a 64-hex digest; if a legacy snapshot held an old placeholder
++         * hash, a still-missing live file fails closed via live status=MISSING and a restored live file fails
++         * closed via digest mismatch (ATTACHMENT_CHANGED).
++         */
++        @JsonIgnore
++        public boolean isVerified() {
++            boolean hasDigest = sha256 != null && sha256.matches("[0-9a-f]{64}");
++            if (status == null || status.isEmpty()) {
++                return hasDigest;
++            }
++            return ATTACHMENT_VERIFIED.equals(status) && hasDigest;
++        }
++
++        @JsonIgnore
++        public String effectiveStatus() {
++            if (status != null && !status.isEmpty()) return status;
++            return isVerified() ? ATTACHMENT_VERIFIED : ATTACHMENT_READ_ERROR;
++        }
++
++        public boolean contentEquals(AttachmentVersion other) {
++            if (other == null) return false;
++            return isVerified() && other.isVerified()
++                    && size == other.size
++                    && Objects.equals(name, other.name)
++                    && Objects.equals(sha256, other.sha256);
++        }
++
++        @Override
++        public boolean equals(Object o) {
++            if (this == o) return true;
++            if (!(o instanceof AttachmentVersion)) return false;
++            AttachmentVersion that = (AttachmentVersion) o;
++            return size == that.size
++                    && Objects.equals(name, that.name)
++                    && Objects.equals(sha256, that.sha256)
++                    && Objects.equals(effectiveStatus(), that.effectiveStatus());
++        }
++
++        @Override
++        public int hashCode() {
++            return Objects.hash(name, size, sha256, effectiveStatus());
++        }
++    }
++
++    public static final class ApprovedSnapshot {
++        public final int snapshotNo;
++        public final int formVersion;
++        public final Map<String, String> answers;
++        public final Map<String, List<AttachmentVersion>> attachments;
++
++        public ApprovedSnapshot(int snapshotNo, int formVersion,
++                                Map<String, String> answers,
++                                Map<String, List<AttachmentVersion>> attachments) {
++            this.snapshotNo = snapshotNo;
++            this.formVersion = formVersion;
++            this.answers = answers == null ? Collections.emptyMap() : answers;
++            this.attachments = attachments == null ? Collections.emptyMap() : attachments;
++        }
++    }
++
++    public static final class ResubmitDecision {
++        public final String routeDecision;
++        public final String engineCheck;
++        public final Integer baselineSnapshotNo;
++        public final List<String> reasons;
++
++        private ResubmitDecision(String routeDecision, String engineCheck, Integer baselineSnapshotNo, List<String> reasons) {
++            this.routeDecision = routeDecision;
++            this.engineCheck = engineCheck;
++            this.baselineSnapshotNo = baselineSnapshotNo;
++            this.reasons = Collections.unmodifiableList(new ArrayList<>(reasons));
++        }
++
++        public static ResubmitDecision directExecution(Integer snapshotNo, List<String> reasons) {
++            return new ResubmitDecision(ROUTE_DIRECT_EXECUTION, "3", snapshotNo, reasons);
++        }
++
++        public static ResubmitDecision reReview(Integer snapshotNo, List<String> reasons) {
++            return new ResubmitDecision(ROUTE_RE_REVIEW, "2", snapshotNo, reasons);
++        }
++
++        public boolean requiresReReview() {
++            return ROUTE_RE_REVIEW.equals(routeDecision);
++        }
++    }
++
++    /** Normalize answer strings so cosmetic CRLF or leading/trailing whitespace does not cause false positives. */
++    public static String normalizeValue(String raw) {
++        if (raw == null) return "";
++        return raw.replace("\r\n", "\n").replace('\r', '\n').trim();
++    }
++
++    public static boolean isCriticalUpload(FieldRule rule) {
++        return rule == null || !IMPACT_SUPPLEMENT.equalsIgnoreCase(rule.impactLevel);
++    }
++
++    /**
++     * Collect all unverifiable attachments belonging to critical (or unclassified) upload fields.
++     * Used before engine advancement on APPROVE and before capturing an approved snapshot.
++     */
++    public static List<String> findUnverifiableCriticalAttachments(
++            Map<Long, QuestionMeta> applicantQuestions,
++            Map<Long, FieldRule> rulesByQuestionId,
++            Map<String, List<AttachmentVersion>> attachments) {
++        List<String> failures = new ArrayList<>();
++        if (attachments == null || attachments.isEmpty()) return failures;
++        Map<Long, QuestionMeta> qMap = applicantQuestions == null ? Collections.emptyMap() : applicantQuestions;
++        Map<Long, FieldRule> rMap = rulesByQuestionId == null ? Collections.emptyMap() : rulesByQuestionId;
++        TreeSet<Long> uploadIds = new TreeSet<>();
++        for (String k : attachments.keySet()) {
++            Long id = parseId(k);
++            if (id != null) uploadIds.add(id);
++        }
++        for (Long qnId : uploadIds) {
++            QuestionMeta q = qMap.get(qnId);
++            if (q != null && !q.isUpload()) continue;
++            if (!isCriticalUpload(rMap.get(qnId))) continue;
++            List<AttachmentVersion> list = attachments.getOrDefault(String.valueOf(qnId), Collections.emptyList());
++            for (AttachmentVersion ver : list) {
++                if (ver == null || !ver.isVerified()) {
++                    String st = ver == null ? ATTACHMENT_READ_ERROR : ver.effectiveStatus();
++                    String nm = ver == null ? "" : ver.name;
++                    failures.add("qn=" + qnId + ":" + st + (nm.isEmpty() ? "" : ":" + nm));
++                }
++            }
++        }
++        return failures;
++    }
++
++    public static ResubmitDecision evaluate(
++            ApprovedSnapshot latestSnapshot,
++            int currentFormVersion,
++            Map<Long, QuestionMeta> applicantQuestions,
++            Map<Long, FieldRule> rulesByQuestionId,
++            Map<String, String> proposedAnswers,
++            Map<String, List<AttachmentVersion>> proposedAttachments) {
++        if (latestSnapshot == null) {
++            // Legacy in-flight instance or missing baseline snapshot: fail closed into re-review.
++            return ResubmitDecision.reReview(null, Collections.singletonList("MISSING_SNAPSHOT"));
++        }
++
++        List<String> reasons = new ArrayList<>();
++        if (currentFormVersion != latestSnapshot.formVersion) {
++            reasons.add("FORM_VERSION_UPGRADED:" + latestSnapshot.formVersion + "->" + currentFormVersion);
++        }
++
++        Map<Long, QuestionMeta> qMap = applicantQuestions == null ? Collections.emptyMap() : applicantQuestions;
++        Map<Long, FieldRule> rMap = rulesByQuestionId == null ? Collections.emptyMap() : rulesByQuestionId;
++        Map<String, String> propAns = proposedAnswers == null ? Collections.emptyMap() : proposedAnswers;
++        Map<String, List<AttachmentVersion>> propAtt = proposedAttachments == null ? Collections.emptyMap() : proposedAttachments;
++
++        // 1. Compare non-upload field answers by form_qn_id (sorted numerically for deterministic audit trails).
++        TreeSet<Long> textIds = new TreeSet<>();
++        for (String k : latestSnapshot.answers.keySet()) {
++            Long id = parseId(k);
++            if (id != null && !isUploadQuestion(qMap, id)) textIds.add(id);
++        }
++        for (String k : propAns.keySet()) {
++            Long id = parseId(k);
++            if (id != null && !isUploadQuestion(qMap, id)) textIds.add(id);
++        }
++        for (QuestionMeta q : qMap.values()) {
++            if (!q.isUpload()) textIds.add(q.id);
++        }
++
++        for (Long qnId : textIds) {
++            String key = String.valueOf(qnId);
++            String before = normalizeValue(latestSnapshot.answers.get(key));
++            String after = normalizeValue(propAns.get(key));
++            if (before.equals(after)) continue;
++
++            FieldRule rule = rMap.get(qnId);
++            if (rule == null) {
++                reasons.add("UNCLASSIFIED_FIELD_CHANGED:" + qnId);
++            } else if (!IMPACT_SUPPLEMENT.equalsIgnoreCase(rule.impactLevel)) {
++                if (!before.isEmpty() && after.isEmpty()) {
++                    reasons.add("CRITICAL_FIELD_CLEARED:" + qnId);
++                } else {
++                    reasons.add("CRITICAL_FIELD_CHANGED:" + qnId);
++                }
++            }
++        }
++
++        // 2. Compare attachment versions by form_qn_id (upload fields fail closed as CRITICAL unless explicitly SUPPLEMENT).
++        // Unverifiable attachments (MISSING / READ_ERROR / unverified snapshot baseline) ALWAYS force RE_REVIEW.
++        TreeSet<Long> uploadIds = new TreeSet<>();
++        for (String k : latestSnapshot.attachments.keySet()) {
++            Long id = parseId(k);
++            if (id != null) uploadIds.add(id);
++        }
++        for (String k : propAtt.keySet()) {
++            Long id = parseId(k);
++            if (id != null) uploadIds.add(id);
++        }
++        for (QuestionMeta q : qMap.values()) {
++            if (q.isUpload()) uploadIds.add(q.id);
++        }
++
++        for (Long qnId : uploadIds) {
++            FieldRule rule = rMap.get(qnId);
++            if (!isCriticalUpload(rule)) continue;
++
++            String key = String.valueOf(qnId);
++            List<AttachmentVersion> before = latestSnapshot.attachments.getOrDefault(key, Collections.emptyList());
++            List<AttachmentVersion> after = propAtt.getOrDefault(key, Collections.emptyList());
++
++            boolean liveMissing = false;
++            boolean liveReadError = false;
++            for (AttachmentVersion ver : after) {
++                if (ver == null || !ver.isVerified()) {
++                    String st = ver == null ? ATTACHMENT_READ_ERROR : ver.effectiveStatus();
++                    if (ATTACHMENT_MISSING.equals(st)) liveMissing = true;
++                    else liveReadError = true;
++                }
++            }
++            if (liveMissing) {
++                reasons.add("ATTACHMENT_MISSING:" + qnId);
++            }
++            if (liveReadError) {
++                reasons.add("ATTACHMENT_READ_ERROR:" + qnId);
++            }
++
++            boolean snapUnverified = false;
++            for (AttachmentVersion ver : before) {
++                if (ver == null || !ver.isVerified()) {
++                    snapUnverified = true;
++                    break;
++                }
++            }
++            if (snapUnverified) {
++                reasons.add("SNAPSHOT_ATTACHMENT_UNVERIFIED:" + qnId);
++            }
++
++            if (!liveMissing && !liveReadError && !snapUnverified && !attachmentsContentEqual(before, after)) {
++                reasons.add("ATTACHMENT_CHANGED:" + qnId);
++            }
++        }
++
++        if (!reasons.isEmpty()) {
++            return ResubmitDecision.reReview(latestSnapshot.snapshotNo, reasons);
++        }
++        return ResubmitDecision.directExecution(latestSnapshot.snapshotNo, Collections.singletonList("SUPPLEMENT_ONLY"));
++    }
++
++    private static boolean attachmentsContentEqual(List<AttachmentVersion> a, List<AttachmentVersion> b) {
++        if (a.size() != b.size()) return false;
++        for (int i = 0; i < a.size(); i++) {
++            if (!a.get(i).contentEquals(b.get(i))) return false;
++        }
++        return true;
++    }
++
++    private static boolean isUploadQuestion(Map<Long, QuestionMeta> qMap, long id) {
++        QuestionMeta q = qMap.get(id);
++        return q != null && q.isUpload();
++    }
++
++    private static Long parseId(String key) {
++        if (key == null || !key.matches("[1-9][0-9]*")) return null;
++        return Long.valueOf(key);
++    }
++}
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalSnapshotService.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalSnapshotService.java
+new file mode 100644
+index 0000000..b40ab5d
+--- /dev/null
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalSnapshotService.java
+@@ -0,0 +1,320 @@
++package com.bocit.bdap.service;
++
++import com.bocit.bdap.domain.BdapApp;
++import com.bocit.bdap.domain.BdapBusiness;
++import com.bocit.bdap.service.ApprovalResubmitPolicy.*;
++import com.bocit.common.exception.BusinessException;
++import com.fasterxml.jackson.core.type.TypeReference;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Service;
++
++import javax.sql.DataSource;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.nio.file.Paths;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.*;
++
++/**
++ * Persists structured snapshots of the most recent effective approval (answers + verified attachment versions),
++ * resolves per-business/per-form-version field sensitivity rules, enforces pre-approval critical attachment
++ * verifiability, and records resubmit routing audits.
++ *
++ * Disabled by default (bocit.approval.rereview.enabled=false) to preserve pre-D routing until explicitly enabled.
++ */
++@Service
++public class ApprovalSnapshotService {
++    private static final Logger LOG = LoggerFactory.getLogger(ApprovalSnapshotService.class);
++    private static final ObjectMapper JSON = new ObjectMapper();
++    private final JdbcTemplate db;
++    private final boolean enabled;
++
++    @Autowired
++    public ApprovalSnapshotService(DataSource source,
++            @Value("${bocit.approval.rereview.enabled:false}") boolean enabled) {
++        this.db = new JdbcTemplate(source);
++        this.enabled = enabled;
++    }
++
++    ApprovalSnapshotService(DataSource source) {
++        this(source, false);
++    }
++
++    public boolean isEnabled() {
++        return enabled;
++    }
++
++    /**
++     * Pre-engine verification for APPROVE_INDEX: fails closed BEFORE enqueueing or advancing the workflow engine
++     * if any critical (or unclassified) attachment on this application is missing or unreadable on disk.
++     * Reviewers can still reject (action=1) or applicants can close, and once the file is restored approval succeeds.
++     */
++    public void verifyCriticalAttachmentsBeforeApprove(BdapApp app, BdapBusiness biz) {
++        if (!enabled || app == null || biz == null) return;
++        Long formId = biz.getFormId();
++        int currentFormVersion = loadFormVersion(formId);
++        Map<Long, QuestionMeta> questions = loadApplicantQuestions(formId);
++        Map<Long, FieldRule> rules = loadEffectiveRules(biz.getId(), formId, currentFormVersion);
++        Map<String, List<AttachmentVersion>> attachments = loadCurrentAttachments(app.getId(), questions);
++        List<String> unverifiable = ApprovalResubmitPolicy.findUnverifiableCriticalAttachments(questions, rules, attachments);
++        if (!unverifiable.isEmpty()) {
++            LOG.warn("Blocked approval before engine advancement due to unverifiable critical attachments app={} issues={}",
++                    app.getId(), unverifiable);
++            throw new BusinessException("关键附件不可核验，禁止审批通过（请恢复附件或驳回重提）："
++                    + String.join(", ", unverifiable));
++        }
++    }
++
++    /**
++     * Evaluate an execution-returned (RETURNED) resubmission against the latest effective approval snapshot.
++     * Runs inside ApprovalTransactions.prepare() while the application row lock is held.
++     */
++    public ResubmitDecision evaluateReturnResubmit(BdapApp app, BdapBusiness biz, ApprovalCommand cmd) throws IOException {
++        if (!enabled) {
++            return ResubmitDecision.directExecution(null, Collections.singletonList("REREVIEW_DISABLED"));
++        }
++        Long formId = biz.getFormId();
++        int currentFormVersion = loadFormVersion(formId);
++        Map<Long, QuestionMeta> questions = loadApplicantQuestions(formId);
++        Map<Long, FieldRule> rules = loadEffectiveRules(biz.getId(), formId, currentFormVersion);
++        ApprovedSnapshot latest = loadLatestSnapshot(app.getId());
++
++        // Project exact post-resubmit state: current DB values overlaid by incoming command answers & uploads.
++        Map<String, String> proposedAnswers = loadCurrentAnswers(app.getId(), questions);
++        for (Map.Entry<String, String> entry : cmd.answers.entrySet()) {
++            String key = entry.getKey();
++            Long qnId = key.matches("[1-9][0-9]*") ? Long.valueOf(key) : null;
++            if (qnId != null && questions.containsKey(qnId) && !questions.get(qnId).isUpload()) {
++                proposedAnswers.put(key, ApprovalResubmitPolicy.normalizeValue(entry.getValue()));
++            }
++        }
++
++        Map<String, List<AttachmentVersion>> proposedAttachments = loadCurrentAttachments(app.getId(), questions);
++        for (Map.Entry<String, ApprovalCommand.Upload> entry : cmd.files.entrySet()) {
++            String key = entry.getKey();
++            Long qnId = key.matches("[1-9][0-9]*") ? Long.valueOf(key) : null;
++            if (qnId == null || !questions.containsKey(qnId)) continue;
++            ApprovalCommand.Upload up = entry.getValue();
++            String safeName = Paths.get(up.name).getFileName().toString();
++            AttachmentVersion ver = AttachmentVersion.verified(safeName, up.bytes.length, sha256Hex(up.bytes));
++            proposedAttachments.computeIfAbsent(key, k -> new ArrayList<>()).add(ver);
++        }
++
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                latest, currentFormVersion, questions, rules, proposedAnswers, proposedAttachments);
++        LOG.info("Return resubmit evaluated app={} snapshotNo={} route={} check={} reasons={}",
++                app.getId(), decision.baselineSnapshotNo, decision.routeDecision, decision.engineCheck, decision.reasons);
++        return decision;
++    }
++
++    /**
++     * Atomically capture the most recent effective approval snapshot when approval advances into execution (opwttask).
++     * Idempotent by request_id (uk_snapshot_request).
++     * If a critical attachment vanished or became unreadable between prepare() and commit() (e.g., during recovery),
++     * throws a retryable IOException so recovery retries / escalates to MANUAL without writing an unverified baseline
++     * or duplicating engine advancement (workflow operationHistory replays HISTORY_APPLIED).
++     */
++    public void captureApprovedSnapshot(BdapApp app, Long approvedBy, String approvedTask,
++                                        String approvedTaskId, String requestId) throws IOException {
++        if (!enabled) return;
++        Integer exists = db.queryForObject(
++                "select count(*) from bdap_approved_snapshot where request_id=?", Integer.class, requestId);
++        if (exists != null && exists > 0) return;
++
++        Long formId = db.queryForObject("select form_id from bdap_business where id=?", Long.class, app.getBizId());
++        int formVersion = loadFormVersion(formId);
++        Map<Long, QuestionMeta> questions = loadApplicantQuestions(formId);
++        Map<Long, FieldRule> rules = loadEffectiveRules(app.getBizId(), formId, formVersion);
++        Map<String, String> answers = loadCurrentAnswers(app.getId(), questions);
++        Map<String, List<AttachmentVersion>> attachments = loadCurrentAttachments(app.getId(), questions);
++
++        List<String> unverifiable = ApprovalResubmitPolicy.findUnverifiableCriticalAttachments(questions, rules, attachments);
++        if (!unverifiable.isEmpty()) {
++            LOG.warn("Deferring snapshot commit due to unverifiable critical attachments app={} request={} issues={}",
++                    app.getId(), requestId, unverifiable);
++            throw new IOException("关键附件不可核验，暂无法生成审批快照（请恢复附件后重试/重新入队）："
++                    + String.join(", ", unverifiable));
++        }
++
++        String answersJson = JSON.writeValueAsString(answers);
++        String attachmentsJson = JSON.writeValueAsString(attachments);
++        String digest = sha256Hex((formId + ":" + formVersion + ":" + answersJson + ":" + attachmentsJson)
++                .getBytes(StandardCharsets.UTF_8));
++
++        Integer maxNo = db.queryForObject(
++                "select coalesce(max(snapshot_no), 0) from bdap_approved_snapshot where app_id=?",
++                Integer.class, app.getId());
++        int nextNo = (maxNo == null ? 0 : maxNo) + 1;
++
++        db.update("insert into bdap_approved_snapshot(" +
++                        "app_id, snapshot_no, biz_id, form_id, form_version, approved_by, approved_task, " +
++                        "approved_task_id, request_id, answers_json, attachments_json, snapshot_digest) " +
++                        "values(?,?,?,?,?,?,?,?,?,?,?,?)",
++                app.getId(), nextNo, app.getBizId(), formId, formVersion, approvedBy, approvedTask,
++                approvedTaskId, requestId, answersJson, attachmentsJson, digest);
++        LOG.info("Captured approved snapshot app={} snapshotNo={} formVersion={} task={} request={}",
++                app.getId(), nextNo, formVersion, approvedTask, requestId);
++    }
++
++    /** Record structured resubmit routing audit atomically during commit (idempotent by request_id). */
++    public void recordResubmitAudit(String requestId, Integer appId, Integer snapshotNo,
++                                    String routeDecision, String engineCheck, List<String> reasons) throws IOException {
++        if (!enabled || routeDecision == null) return;
++        String reasonsJson = JSON.writeValueAsString(reasons == null ? Collections.emptyList() : reasons);
++        db.update("insert ignore into bdap_resubmit_audit(" +
++                        "request_id, app_id, snapshot_no, route_decision, engine_check, reasons_json) " +
++                        "values(?,?,?,?,?,?)",
++                requestId, appId, snapshotNo, routeDecision, engineCheck, reasonsJson);
++    }
++
++    /** Non-sensitive audit summary for authorized readers (gated by ApprovalAccess.readable in controller). */
++    public Map<String, Object> auditView(Integer appId) {
++        Map<String, Object> out = new LinkedHashMap<>();
++        out.put("enabled", enabled);
++        if (!enabled) {
++            out.put("latestSnapshot", null);
++            out.put("snapshotCount", 0);
++            out.put("resubmitHistory", Collections.emptyList());
++            return out;
++        }
++        List<Map<String, Object>> snaps = db.queryForList(
++                "select snapshot_no, biz_id, form_id, form_version, approved_by, approved_task, " +
++                        "approved_task_id, request_id, snapshot_digest, created_at " +
++                        "from bdap_approved_snapshot where app_id=? order by snapshot_no desc", appId);
++        List<Map<String, Object>> audits = db.queryForList(
++                "select request_id, app_id, snapshot_no, route_decision, engine_check, reasons_json, created_at " +
++                        "from bdap_resubmit_audit where app_id=? order by created_at asc", appId);
++        out.put("latestSnapshot", snaps.isEmpty() ? null : snaps.get(0));
++        out.put("snapshotCount", snaps.size());
++        out.put("resubmitHistory", audits);
++        return out;
++    }
++
++    private int loadFormVersion(Long formId) {
++        Integer ver = db.queryForObject("select coalesce(version, 1) from bdap_form where id=?", Integer.class, formId);
++        return ver == null ? 1 : ver;
++    }
++
++    private Map<Long, QuestionMeta> loadApplicantQuestions(Long formId) {
++        Map<Long, QuestionMeta> out = new LinkedHashMap<>();
++        db.query("select q.id, q.type, q.is_required from bdap_form_qn q " +
++                        "join bdap_form_sec s on s.id = q.form_sec_id " +
++                        "where q.form_id=? and s.perms is null order by q.id asc",
++                rs -> {
++                    long id = rs.getLong("id");
++                    out.put(id, new QuestionMeta(id, rs.getString("type"), "Y".equalsIgnoreCase(rs.getString("is_required"))));
++                }, formId);
++        return out;
++    }
++
++    private Map<Long, FieldRule> loadEffectiveRules(Integer bizId, Long formId, int formVersion) {
++        Map<Long, FieldRule> rules = new HashMap<>();
++        // Load form-level defaults (biz_id = 0) first, then overlay business-specific rules (biz_id = app.bizId).
++        db.query("select biz_id, form_qn_id, impact_level, category from bdap_field_review_rule " +
++                        "where form_id=? and form_version=? and biz_id in (0, ?) order by biz_id asc",
++                rs -> {
++                    long qnId = rs.getLong("form_qn_id");
++                    rules.put(qnId, new FieldRule(qnId, rs.getString("impact_level"), rs.getString("category")));
++                }, formId, formVersion, bizId == null ? 0 : bizId);
++        return rules;
++    }
++
++    private ApprovedSnapshot loadLatestSnapshot(Integer appId) throws IOException {
++        List<Map<String, Object>> rows = db.queryForList(
++                "select snapshot_no, form_version, answers_json, attachments_json " +
++                        "from bdap_approved_snapshot where app_id=? order by snapshot_no desc limit 1", appId);
++        if (rows.isEmpty()) return null;
++        Map<String, Object> row = rows.get(0);
++        Map<String, String> ans = JSON.readValue(String.valueOf(row.get("answers_json")),
++                new TypeReference<TreeMap<String, String>>() {});
++        Map<String, List<AttachmentVersion>> att = JSON.readValue(String.valueOf(row.get("attachments_json")),
++                new TypeReference<TreeMap<String, List<AttachmentVersion>>>() {});
++        return new ApprovedSnapshot(
++                ((Number) row.get("snapshot_no")).intValue(),
++                ((Number) row.get("form_version")).intValue(),
++                ans, att);
++    }
++
++    private Map<String, String> loadCurrentAnswers(Integer appId, Map<Long, QuestionMeta> applicantQuestions) {
++        Map<String, String> out = new TreeMap<>();
++        db.query("select id, form_qn_id, ans_value from bdap_form_qn_ans where app_id=? order by id asc",
++                rs -> {
++                    long qnId = rs.getLong("form_qn_id");
++                    QuestionMeta meta = applicantQuestions.get(qnId);
++                    if (meta != null && !meta.isUpload()) {
++                        out.put(String.valueOf(qnId), ApprovalResubmitPolicy.normalizeValue(rs.getString("ans_value")));
++                    }
++                }, appId);
++        return out;
++    }
++
++    private Map<String, List<AttachmentVersion>> loadCurrentAttachments(Integer appId, Map<Long, QuestionMeta> applicantQuestions) {
++        Map<String, List<AttachmentVersion>> out = new TreeMap<>();
++        db.query("select att.id, ans.form_qn_id, att.file_name, att.file_path, att.file_size " +
++                        "from bdap_attachment att join bdap_form_qn_ans ans on ans.id = att.form_qn_ans_id " +
++                        "where att.app_id=? order by att.id asc",
++                rs -> {
++                    long qnId = rs.getLong("form_qn_id");
++                    if (!applicantQuestions.containsKey(qnId)) return;
++                    String fileName = rs.getString("file_name");
++                    String filePath = rs.getString("file_path");
++                    long size = parseSize(rs.getString("file_size"));
++                    out.computeIfAbsent(String.valueOf(qnId), k -> new ArrayList<>())
++                            .add(inspectAttachment(fileName, filePath, size));
++                }, appId);
++        return out;
++    }
++
++    /**
++     * Inspect an attachment file on disk without fabricating placeholder hashes.
++     * Distinguishes VERIFIED (real content SHA-256 + live byte length), MISSING, and READ_ERROR.
++     */
++    static AttachmentVersion inspectAttachment(String fileName, String filePath, long recordedSize) {
++        if (filePath == null || filePath.trim().isEmpty()) {
++            return AttachmentVersion.missing(fileName, recordedSize);
++        }
++        Path p = Paths.get(filePath);
++        if (Files.notExists(p)) {
++            return AttachmentVersion.missing(fileName, recordedSize);
++        }
++        if (!Files.isRegularFile(p)) {
++            return AttachmentVersion.readError(fileName, recordedSize);
++        }
++        try {
++            byte[] bytes = Files.readAllBytes(p);
++            return AttachmentVersion.verified(fileName, bytes.length, sha256Hex(bytes));
++        } catch (IOException | SecurityException ex) {
++            return AttachmentVersion.readError(fileName, recordedSize);
++        }
++    }
++
++    private static long parseSize(String raw) {
++        if (raw == null || raw.trim().isEmpty()) return 0L;
++        try {
++            return Long.parseLong(raw.trim());
++        } catch (NumberFormatException e) {
++            return 0L;
++        }
++    }
++
++    static String sha256Hex(byte[] bytes) {
++        try {
++            byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
++            StringBuilder sb = new StringBuilder(digest.length * 2);
++            for (byte b : digest) {
++                sb.append(String.format("%02x", b & 0xff));
++            }
++            return sb.toString();
++        } catch (NoSuchAlgorithmException e) {
++            throw new IllegalStateException("SHA-256 unavailable", e);
++        }
++    }
++}
+diff --git a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
+index b729c9e..2e9ba69 100644
+--- a/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
++++ b/bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java
+@@ -32,6 +32,7 @@ public class ApprovalTransactions {
+ 
+     private final RecoveryStore recovery;
+     private final ApprovalInbox inbox;
++    private final ApprovalSnapshotService snapshots;
+ 
+     /** Non-locking lookup of a committed operation result, used outside write transactions. */
+     @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+@@ -140,6 +141,8 @@ public class ApprovalTransactions {
+ 
+         BdapApp app;
+         AppActionType action;
++        String engineCheck;
++        ApprovalResubmitPolicy.ResubmitDecision resubmitDecision = null;
+         if (cmd.type == CREATE) {
+             BdapBusiness biz = businesses.selectBdapBusinessById(cmd.bizId);
+             require(biz != null && "ITD".equals(user.getDept().getDeptName()), "业务或申请部门不匹配");
+@@ -150,6 +153,7 @@ public class ApprovalTransactions {
+             app.setRefNo(references.getRefNo());
+             action = SUBMIT_INDEX;
+             forms.validate(cmd, app, biz.getFormId(), action);
++            engineCheck = ApprovalWorkflow.decision(app, action);
+         } else {
+             require(s.appId != null && s.version != null && s.taskId != null && !s.taskId.isEmpty(), STALE);
+             recovery.lockAvailable(s.appId);
+@@ -183,10 +187,26 @@ public class ApprovalTransactions {
+                 default:
+                     throw new BusinessException("未知操作");
+             }
++            BdapBusiness biz = cmd.type == CLOSE ? null : businesses.selectBdapBusinessById(app.getBizId());
+             if (cmd.type != CLOSE)
+-                forms.validate(cmd, app, businesses.selectBdapBusinessById(app.getBizId()).getFormId(), action);
++                forms.validate(cmd, app, biz.getFormId(), action);
++            if (cmd.type == RESUBMIT && state == ApprovalState.RETURNED) {
++                resubmitDecision = snapshots.evaluateReturnResubmit(app, biz, cmd);
++                engineCheck = resubmitDecision.engineCheck;
++            } else {
++                if (action == APPROVE_INDEX) {
++                    snapshots.verifyCriticalAttachmentsBeforeApprove(app, biz);
++                }
++                engineCheck = ApprovalWorkflow.decision(app, action);
++            }
++        }
++        ApprovalIntent intent = ApprovalIntent.capture(cmd, action, app, user, digest, engineCheck);
++        if (resubmitDecision != null) {
++            intent.resubmitRoute = resubmitDecision.routeDecision;
++            intent.baselineSnapshotNo = resubmitDecision.baselineSnapshotNo;
++            intent.resubmitReasons = resubmitDecision.reasons;
+         }
+-        recovery.enqueue(ApprovalIntent.capture(cmd, action, app, user, digest, ApprovalWorkflow.decision(app, action)));
++        recovery.enqueue(intent);
+         return PreparedOperation.accepted();
+     }
+ 
+@@ -235,12 +255,24 @@ public class ApprovalTransactions {
+             String event = cmd.type == CREATE ? AppConstants.MAKE : cmd.type == RESUBMIT ? AppConstants.RESUBMIT
+                     : intent.action == RETURN_INDEX ? AppConstants.OPERATE : AppConstants.CHECK;
+             boolean applicant = cmd.type == CREATE || cmd.type == RESUBMIT;
++            String remarks = applicant ? null : String.join("\n", cmd.answers.values());
++            if (cmd.type == RESUBMIT && ApprovalResubmitPolicy.ROUTE_RE_REVIEW.equals(intent.resubmitRoute)) {
++                remarks = "补充材料涉及关键变更，已自动转回复审：" +
++                        (intent.resubmitReasons == null ? "" : String.join(", ", intent.resubmitReasons));
++            }
+             comment(app, intent.actorId, applicant ? intent.actorName : app.getAssignee(), intent.request.getDepartment(),
+-                    event, intent.action, applicant ? null : String.join("\n", cmd.answers.values()));
++                    event, intent.action, remarks);
++            if (cmd.type == RESUBMIT && intent.resubmitRoute != null) {
++                snapshots.recordResubmitAudit(id, app.getId(), intent.baselineSnapshotNo,
++                        intent.resubmitRoute, intent.request.getCheck(), intent.resubmitReasons);
++            }
+         }
+         if (cmd.type != CREATE) {
+             workflow.project(app, intent.action, receipt);
+             require(apps.saveTask(app) == 1, STALE);
++            if (intent.action == APPROVE_INDEX && "opwttask".equals(receipt.getTask())) {
++                snapshots.captureApprovedSnapshot(app, intent.actorId, intent.sourceNode, receipt.getSourceTaskId(), id);
++            }
+         }
+         inbox.refresh(app);
+         require(apps.finishOperation(id, app.getId()) == 1, "操作结果保存失败");
+diff --git a/bocit-bdap/src/main/resources/mapper/bdap/BdapFormQnAnsMapper.xml b/bocit-bdap/src/main/resources/mapper/bdap/BdapFormQnAnsMapper.xml
+index a1f4970..bc42d72 100644
+--- a/bocit-bdap/src/main/resources/mapper/bdap/BdapFormQnAnsMapper.xml
++++ b/bocit-bdap/src/main/resources/mapper/bdap/BdapFormQnAnsMapper.xml
+@@ -91,7 +91,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+ 			<if test="formId != null  ">form_id,</if>
+ 			<if test="formQnId != null  ">form_qn_id,</if>
+ 			<if test="appId != null  ">app_id,</if>
+-			<if test="ansValue != null  and ansValue != ''  ">ans_value,</if>
++			<if test="ansValue != null  ">ans_value,</if>
+ 			<if test="createdBy != null  ">created_by,</if>
+ 			<if test="createdTime != null  ">created_time,</if>
+ 			<if test="updatedBy != null  ">updated_by,</if>
+@@ -103,7 +103,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+ 			<if test="formId != null  ">#{formId},</if>
+ 			<if test="formQnId != null  ">#{formQnId},</if>
+ 			<if test="appId != null  ">#{appId},</if>
+-			<if test="ansValue != null  and ansValue != ''  ">#{ansValue},</if>
++			<if test="ansValue != null  ">#{ansValue},</if>
+ 			<if test="createdBy != null  ">#{createdBy},</if>
+ 			<if test="createdTime != null  ">#{createdTime},</if>
+ 			<if test="updatedBy != null  ">#{updatedBy},</if>
+@@ -118,7 +118,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+             <if test="formId != null  ">form_id = #{formId},</if>
+             <if test="formQnId != null  ">form_qn_id = #{formQnId},</if>
+             <if test="appId != null  ">app_id = #{appId},</if>
+-            <if test="ansValue != null  and ansValue != ''  ">ans_value = #{ansValue},</if>
++            <if test="ansValue != null  ">ans_value = #{ansValue},</if>
+             <if test="createdBy != null  ">created_by = #{createdBy},</if>
+             <if test="createdTime != null  ">created_time = #{createdTime},</if>
+             <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>
+diff --git a/bocit-bdap/src/main/resources/templates/bdap/bdapApp/edit.html b/bocit-bdap/src/main/resources/templates/bdap/bdapApp/edit.html
+index f67e973..e05e5dd 100644
+--- a/bocit-bdap/src/main/resources/templates/bdap/bdapApp/edit.html
++++ b/bocit-bdap/src/main/resources/templates/bdap/bdapApp/edit.html
+@@ -21,6 +21,9 @@
+   <div class="wrapper wrapper-content animated fadeInRight ibox-content">
+     <div class="alert alert-warning alert-dismissible show" role="alert">
+       <strong>审核备注：</strong> <span th:text=${comment.remarks}>附件不完整，请重新提交。</span>
++      <div th:if="${appStatus == 'rt' and rereviewEnabled}" style="margin-top:6px;font-size:12px;">
++        <strong>复审提示：</strong>已启用补充材料复审策略：在存在有效审批快照、表单版本未升级且关键附件可核验时，仅修改普通说明字段可返回执行；若修改或清空关键字段、变更或缺失关键附件、或缺失快照/版本升级，系统将按服务端规则自动转回审批复审。
++      </div>
+       <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+         <span aria-hidden="true">&times;</span>
+       </button>
+diff --git a/bocit-bdap/src/test/java/com/bocit/bdap/service/ResubmitRereviewTest.java b/bocit-bdap/src/test/java/com/bocit/bdap/service/ResubmitRereviewTest.java
+new file mode 100644
+index 0000000..af98c35
+--- /dev/null
++++ b/bocit-bdap/src/test/java/com/bocit/bdap/service/ResubmitRereviewTest.java
+@@ -0,0 +1,330 @@
++package com.bocit.bdap.service;
++
++import com.bocit.bdap.service.ApprovalResubmitPolicy.*;
++import junit.framework.TestCase;
++
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.*;
++
++public class ResubmitRereviewTest extends TestCase {
++    private static final String HASH_V1 = ApprovalSnapshotService.sha256Hex("plan-v1-content".getBytes(StandardCharsets.UTF_8));
++    private static final String HASH_V2_SAME_SIZE = ApprovalSnapshotService.sha256Hex("plan-v2-content".getBytes(StandardCharsets.UTF_8));
++    private static final String HASH_V3 = ApprovalSnapshotService.sha256Hex("plan-v3-expanded-content".getBytes(StandardCharsets.UTF_8));
++    private static final String LEGACY_PLACEHOLDER = ApprovalSnapshotService.sha256Hex("missing:/tmp/plan.txt:15".getBytes(StandardCharsets.UTF_8));
++
++    private Map<Long, QuestionMeta> baseQuestions() {
++        Map<Long, QuestionMeta> map = new LinkedHashMap<>();
++        map.put(1L, new QuestionMeta(1L, "text", true));       // 申请事项 (SCOPE)
++        map.put(2L, new QuestionMeta(2L, "textarea", true));   // 申请原因 (EXPLANATION)
++        map.put(10L, new QuestionMeta(10L, "upload", false));  // 关键附件 (ATTACHMENT)
++        map.put(11L, new QuestionMeta(11L, "text", false));    // 权限范围 (PERMISSION)
++        map.put(12L, new QuestionMeta(12L, "text", false));    // 执行窗口 (EXEC_WINDOW)
++        map.put(13L, new QuestionMeta(13L, "textarea", false));// 补充说明 (EXPLANATION)
++        return map;
++    }
++
++    private Map<Long, FieldRule> baseRules() {
++        Map<Long, FieldRule> rules = new HashMap<>();
++        rules.put(1L, new FieldRule(1L, ApprovalResubmitPolicy.IMPACT_CRITICAL, "SCOPE"));
++        rules.put(2L, new FieldRule(2L, ApprovalResubmitPolicy.IMPACT_SUPPLEMENT, "EXPLANATION"));
++        rules.put(10L, new FieldRule(10L, ApprovalResubmitPolicy.IMPACT_CRITICAL, "ATTACHMENT"));
++        rules.put(11L, new FieldRule(11L, ApprovalResubmitPolicy.IMPACT_CRITICAL, "PERMISSION"));
++        rules.put(12L, new FieldRule(12L, ApprovalResubmitPolicy.IMPACT_CRITICAL, "EXEC_WINDOW"));
++        rules.put(13L, new FieldRule(13L, ApprovalResubmitPolicy.IMPACT_SUPPLEMENT, "EXPLANATION"));
++        return rules;
++    }
++
++    private ApprovedSnapshot baseSnapshot() {
++        Map<String, String> ans = new TreeMap<>();
++        ans.put("1", "重启测试环境应用");
++        ans.put("2", "常规发布说明");
++        ans.put("11", "只读权限");
++        ans.put("12", "2026-12-26 02:00 ~ 04:00");
++        ans.put("13", "初始备注");
++        Map<String, List<AttachmentVersion>> att = new TreeMap<>();
++        att.put("10", Collections.singletonList(AttachmentVersion.verified("plan.txt", 15L, HASH_V1)));
++        return new ApprovedSnapshot(1, 1, ans, att);
++    }
++
++    public void testSupplementOnlyRoutesDirectToExecution() {
++        Map<String, String> proposed = new TreeMap<>(baseSnapshot().answers);
++        // Cosmetic CRLF and surrounding whitespace on critical field #1 should normalize cleanly;
++        // clearing a SUPPLEMENT field (#13) must also remain DIRECT_EXECUTION.
++        proposed.put("1", "  重启测试环境应用 \r\n");
++        proposed.put("2", "补充说明：已确认回滚预案");
++        proposed.put("13", "");
++
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 1, baseQuestions(), baseRules(), proposed, baseSnapshot().attachments);
++
++        assertFalse(decision.requiresReReview());
++        assertEquals(ApprovalResubmitPolicy.ROUTE_DIRECT_EXECUTION, decision.routeDecision);
++        assertEquals("3", decision.engineCheck);
++        assertEquals(Integer.valueOf(1), decision.baselineSnapshotNo);
++        assertEquals(Collections.singletonList("SUPPLEMENT_ONLY"), decision.reasons);
++    }
++
++    public void testCriticalFieldChangeTriggersReReview() {
++        Map<String, String> proposed = new TreeMap<>(baseSnapshot().answers);
++        proposed.put("11", "生产管理员读写权限");
++
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 1, baseQuestions(), baseRules(), proposed, baseSnapshot().attachments);
++
++        assertTrue(decision.requiresReReview());
++        assertEquals(ApprovalResubmitPolicy.ROUTE_RE_REVIEW, decision.routeDecision);
++        assertEquals("2", decision.engineCheck);
++        assertEquals(Collections.singletonList("CRITICAL_FIELD_CHANGED:11"), decision.reasons);
++    }
++
++    public void testClearingCriticalFieldAndRestoringBothTriggerReReview() {
++        Map<String, String> cleared = new TreeMap<>(baseSnapshot().answers);
++        cleared.put("11", "   ");
++
++        ResubmitDecision clearDecision = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 1, baseQuestions(), baseRules(), cleared, baseSnapshot().attachments);
++        assertTrue(clearDecision.requiresReReview());
++        assertEquals("2", clearDecision.engineCheck);
++        assertEquals(Collections.singletonList("CRITICAL_FIELD_CLEARED:11"), clearDecision.reasons);
++
++        // Once approved with empty field #11 in Snapshot #2, restoring the old value must trigger RE_REVIEW.
++        Map<String, String> snap2Answers = new TreeMap<>(baseSnapshot().answers);
++        snap2Answers.put("11", "");
++        ApprovedSnapshot snap2 = new ApprovedSnapshot(2, 1, snap2Answers, baseSnapshot().attachments);
++
++        Map<String, String> restored = new TreeMap<>(snap2Answers);
++        restored.put("11", "只读权限");
++        ResubmitDecision restoreDecision = ApprovalResubmitPolicy.evaluate(
++                snap2, 1, baseQuestions(), baseRules(), restored, baseSnapshot().attachments);
++        assertTrue(restoreDecision.requiresReReview());
++        assertEquals(Integer.valueOf(2), restoreDecision.baselineSnapshotNo);
++        assertEquals(Collections.singletonList("CRITICAL_FIELD_CHANGED:11"), restoreDecision.reasons);
++    }
++
++    public void testUnclassifiedFieldChangeFailsClosedIntoReReview() {
++        Map<Long, QuestionMeta> questions = baseQuestions();
++        questions.put(99L, new QuestionMeta(99L, "text", false));
++        Map<String, String> proposed = new TreeMap<>(baseSnapshot().answers);
++        proposed.put("99", "未分类新字段值");
++
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 1, questions, baseRules(), proposed, baseSnapshot().attachments);
++
++        assertTrue(decision.requiresReReview());
++        assertEquals("2", decision.engineCheck);
++        assertEquals(Collections.singletonList("UNCLASSIFIED_FIELD_CHANGED:99"), decision.reasons);
++    }
++
++    public void testAttachmentReplacementSameFilenameSameSizeDifferentContentTriggersReReview() {
++        Map<String, List<AttachmentVersion>> sameSizeDiffContent = new TreeMap<>();
++        sameSizeDiffContent.put("10", Collections.singletonList(
++                AttachmentVersion.verified("plan.txt", 15L, HASH_V2_SAME_SIZE)));
++
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 1, baseQuestions(), baseRules(), baseSnapshot().answers, sameSizeDiffContent);
++
++        assertTrue(decision.requiresReReview());
++        assertEquals("2", decision.engineCheck);
++        assertEquals(Collections.singletonList("ATTACHMENT_CHANGED:10"), decision.reasons);
++
++        // If explicitly configured as SUPPLEMENT attachment, change stays direct.
++        Map<Long, FieldRule> supplementAttRules = baseRules();
++        supplementAttRules.put(10L, new FieldRule(10L, ApprovalResubmitPolicy.IMPACT_SUPPLEMENT, "SUPPLEMENT_DOC"));
++        ResubmitDecision direct = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 1, baseQuestions(), supplementAttRules, baseSnapshot().answers, sameSizeDiffContent);
++        assertFalse(direct.requiresReReview());
++        assertEquals("3", direct.engineCheck);
++    }
++
++    public void testMissingSnapshotOnLegacyInstanceFailsClosedIntoReReview() {
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                null, 1, baseQuestions(), baseRules(), baseSnapshot().answers, baseSnapshot().attachments);
++
++        assertTrue(decision.requiresReReview());
++        assertEquals("2", decision.engineCheck);
++        assertNull(decision.baselineSnapshotNo);
++        assertEquals(Collections.singletonList("MISSING_SNAPSHOT"), decision.reasons);
++    }
++
++    public void testFormVersionUpgradeTriggersReReviewEvenWithoutFieldChanges() {
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 2, baseQuestions(), baseRules(), baseSnapshot().answers, baseSnapshot().attachments);
++
++        assertTrue(decision.requiresReReview());
++        assertEquals("2", decision.engineCheck);
++        assertEquals(Collections.singletonList("FORM_VERSION_UPGRADED:1->2"), decision.reasons);
++    }
++
++    public void testMultipleChangesReportedDeterministically() {
++        Map<String, String> proposed = new TreeMap<>(baseSnapshot().answers);
++        proposed.put("1", "变更生产主库");
++        proposed.put("11", "");
++        Map<String, List<AttachmentVersion>> changedAtt = new TreeMap<>();
++        changedAtt.put("10", Collections.singletonList(AttachmentVersion.verified("plan_v2.txt", 24L, HASH_V3)));
++
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 2, baseQuestions(), baseRules(), proposed, changedAtt);
++
++        assertTrue(decision.requiresReReview());
++        assertEquals(Arrays.asList(
++                "FORM_VERSION_UPGRADED:1->2",
++                "CRITICAL_FIELD_CHANGED:1",
++                "CRITICAL_FIELD_CLEARED:11",
++                "ATTACHMENT_CHANGED:10"
++        ), decision.reasons);
++    }
++
++    public void testMissingCriticalAttachmentNeverTreatedAsUnchanged() {
++        Map<String, List<AttachmentVersion>> liveMissing = new TreeMap<>();
++        liveMissing.put("10", Collections.singletonList(AttachmentVersion.missing("plan.txt", 15L)));
++
++        ResubmitDecision d1 = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 1, baseQuestions(), baseRules(), baseSnapshot().answers, liveMissing);
++        assertTrue(d1.requiresReReview());
++        assertEquals(Collections.singletonList("ATTACHMENT_MISSING:10"), d1.reasons);
++
++        // Even if a corrupted/unverified snapshot also says MISSING, two MISSING entries must NEVER match!
++        ApprovedSnapshot badSnap = new ApprovedSnapshot(2, 1, baseSnapshot().answers, liveMissing);
++        ResubmitDecision d2 = ApprovalResubmitPolicy.evaluate(
++                badSnap, 1, baseQuestions(), baseRules(), baseSnapshot().answers, liveMissing);
++        assertTrue(d2.requiresReReview());
++        assertEquals(Arrays.asList("ATTACHMENT_MISSING:10", "SNAPSHOT_ATTACHMENT_UNVERIFIED:10"), d2.reasons);
++    }
++
++    public void testReadErrorCriticalAttachmentForcesReReview() {
++        Map<String, List<AttachmentVersion>> liveErr = new TreeMap<>();
++        liveErr.put("10", Collections.singletonList(AttachmentVersion.readError("plan.txt", 15L)));
++
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                baseSnapshot(), 1, baseQuestions(), baseRules(), baseSnapshot().answers, liveErr);
++        assertTrue(decision.requiresReReview());
++        assertEquals(Collections.singletonList("ATTACHMENT_READ_ERROR:10"), decision.reasons);
++    }
++
++    public void testUnverifiedSnapshotBaselineCannotAuthorizeDirectExecution() {
++        Map<String, List<AttachmentVersion>> unverifiedSnapAtt = new TreeMap<>();
++        unverifiedSnapAtt.put("10", Collections.singletonList(AttachmentVersion.readError("plan.txt", 15L)));
++        ApprovedSnapshot badSnap = new ApprovedSnapshot(1, 1, baseSnapshot().answers, unverifiedSnapAtt);
++
++        ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
++                badSnap, 1, baseQuestions(), baseRules(), baseSnapshot().answers, baseSnapshot().attachments);
++        assertTrue(decision.requiresReReview());
++        assertEquals(Collections.singletonList("SNAPSHOT_ATTACHMENT_UNVERIFIED:10"), decision.reasons);
++    }
++
++    public void testLegacyUntaggedSnapshotCompatibilityAndPlaceholderRejection() {
++        // Legacy snapshot (status == null) with real content hash + identical verified live file -> DIRECT_EXECUTION.
++        Map<String, List<AttachmentVersion>> legacyRealAtt = new TreeMap<>();
++        legacyRealAtt.put("10", Collections.singletonList(new AttachmentVersion("plan.txt", 15L, HASH_V1, null)));
++        ApprovedSnapshot legacyRealSnap = new ApprovedSnapshot(1, 1, baseSnapshot().answers, legacyRealAtt);
++        ResubmitDecision ok = ApprovalResubmitPolicy.evaluate(
++                legacyRealSnap, 1, baseQuestions(), baseRules(), baseSnapshot().answers, baseSnapshot().attachments);
++        assertFalse(ok.requiresReReview());
++        assertEquals(Collections.singletonList("SUPPLEMENT_ONLY"), ok.reasons);
++
++        // Legacy snapshot holding old "missing:..." placeholder hash:
++        Map<String, List<AttachmentVersion>> legacyPlaceholderAtt = new TreeMap<>();
++        legacyPlaceholderAtt.put("10", Collections.singletonList(new AttachmentVersion("plan.txt", 15L, LEGACY_PLACEHOLDER, null)));
++        ApprovedSnapshot legacyPlaceholderSnap = new ApprovedSnapshot(2, 1, baseSnapshot().answers, legacyPlaceholderAtt);
++
++        // (a) File still missing on disk -> live is MISSING -> ATTACHMENT_MISSING:10 (NEVER direct!).
++        Map<String, List<AttachmentVersion>> liveMissing = new TreeMap<>();
++        liveMissing.put("10", Collections.singletonList(AttachmentVersion.missing("plan.txt", 15L)));
++        ResubmitDecision stillMissing = ApprovalResubmitPolicy.evaluate(
++                legacyPlaceholderSnap, 1, baseQuestions(), baseRules(), baseSnapshot().answers, liveMissing);
++        assertTrue(stillMissing.requiresReReview());
++        assertEquals(Collections.singletonList("ATTACHMENT_MISSING:10"), stillMissing.reasons);
++
++        // (b) File restored on disk -> real SHA-256 differs from placeholder -> ATTACHMENT_CHANGED:10 -> re-review writes verified snap!
++        ResubmitDecision restored = ApprovalResubmitPolicy.evaluate(
++                legacyPlaceholderSnap, 1, baseQuestions(), baseRules(), baseSnapshot().answers, baseSnapshot().attachments);
++        assertTrue(restored.requiresReReview());
++        assertEquals(Collections.singletonList("ATTACHMENT_CHANGED:10"), restored.reasons);
++    }
++
++    public void testFindUnverifiableCriticalAttachmentsBlocksMissingAndReadError() {
++        assertTrue(ApprovalResubmitPolicy.findUnverifiableCriticalAttachments(
++                baseQuestions(), baseRules(), baseSnapshot().attachments).isEmpty());
++
++        Map<String, List<AttachmentVersion>> broken = new TreeMap<>();
++        broken.put("10", Arrays.asList(
++                AttachmentVersion.missing("plan.txt", 15L),
++                AttachmentVersion.readError("extra.txt", 20L)));
++        List<String> issues = ApprovalResubmitPolicy.findUnverifiableCriticalAttachments(
++                baseQuestions(), baseRules(), broken);
++        assertEquals(Arrays.asList("qn=10:MISSING:plan.txt", "qn=10:READ_ERROR:extra.txt"), issues);
++
++        // Explicitly SUPPLEMENT upload does not block approval.
++        Map<Long, FieldRule> suppRules = baseRules();
++        suppRules.put(10L, new FieldRule(10L, ApprovalResubmitPolicy.IMPACT_SUPPLEMENT, "SUPPLEMENT_DOC"));
++        assertTrue(ApprovalResubmitPolicy.findUnverifiableCriticalAttachments(
++                baseQuestions(), suppRules, broken).isEmpty());
++    }
++
++    public void testInspectAttachmentRealDiskStates() throws Exception {
++        Path tmpDir = Files.createTempDirectory("bocit-rereview-att-test-");
++        try {
++            Path file = tmpDir.resolve("plan.txt");
++            byte[] payload = "plan-v1-content".getBytes(StandardCharsets.UTF_8);
++            Files.write(file, payload);
++
++            AttachmentVersion verified = ApprovalSnapshotService.inspectAttachment("plan.txt", file.toString(), 999L);
++            assertTrue(verified.isVerified());
++            assertEquals(ApprovalResubmitPolicy.ATTACHMENT_VERIFIED, verified.status);
++            assertEquals(payload.length, verified.size);
++            assertEquals(HASH_V1, verified.sha256);
++
++            // Missing file -> MISSING with null sha256 (no placeholder digest!).
++            Files.delete(file);
++            AttachmentVersion missing = ApprovalSnapshotService.inspectAttachment("plan.txt", file.toString(), payload.length);
++            assertFalse(missing.isVerified());
++            assertEquals(ApprovalResubmitPolicy.ATTACHMENT_MISSING, missing.status);
++            assertNull(missing.sha256);
++
++            // Directory occupying file path -> READ_ERROR with null sha256.
++            Files.createDirectory(file);
++            AttachmentVersion readErr = ApprovalSnapshotService.inspectAttachment("plan.txt", file.toString(), payload.length);
++            assertFalse(readErr.isVerified());
++            assertEquals(ApprovalResubmitPolicy.ATTACHMENT_READ_ERROR, readErr.status);
++            assertNull(readErr.sha256);
++
++            // Empty file path -> MISSING.
++            AttachmentVersion blank = ApprovalSnapshotService.inspectAttachment("plan.txt", "", 0L);
++            assertFalse(blank.isVerified());
++            assertEquals(ApprovalResubmitPolicy.ATTACHMENT_MISSING, blank.status);
++            assertNull(blank.sha256);
++        } finally {
++            Files.deleteIfExists(tmpDir.resolve("plan.txt"));
++            Files.deleteIfExists(tmpDir);
++        }
++    }
++
++    public void testDefaultDisabledFeatureFlagBehavior() throws Exception {
++        javax.sql.DataSource throwingDs = (javax.sql.DataSource) java.lang.reflect.Proxy.newProxyInstance(
++                javax.sql.DataSource.class.getClassLoader(),
++                new Class<?>[]{javax.sql.DataSource.class},
++                (proxy, method, args) -> {
++                    throw new AssertionError("DataSource must not be accessed when rereview is disabled: " + method.getName());
++                });
++        ApprovalSnapshotService svc = new ApprovalSnapshotService(throwingDs);
++        assertFalse(svc.isEnabled());
++
++        Map<String, Object> view = svc.auditView(1);
++        assertEquals(Boolean.FALSE, view.get("enabled"));
++        assertNull(view.get("latestSnapshot"));
++        assertEquals(0, view.get("snapshotCount"));
++        assertTrue(((List<?>) view.get("resubmitHistory")).isEmpty());
++
++        ResubmitDecision dec = svc.evaluateReturnResubmit(null, null, null);
++        assertFalse(dec.requiresReReview());
++        assertEquals("3", dec.engineCheck);
++        assertEquals(Collections.singletonList("REREVIEW_DISABLED"), dec.reasons);
++
++        // Pre-approve verification and snapshot capture are safe no-ops when disabled.
++        svc.verifyCriticalAttachmentsBeforeApprove(null, null);
++        svc.captureApprovedSnapshot(null, 1L, "usertask2", "10", "req-1");
++        svc.recordResubmitAudit("req-1", 1, null, "DIRECT_EXECUTION", "3", Collections.singletonList("REREVIEW_DISABLED"));
++    }
++}
+diff --git a/local/rereview.sql b/local/rereview.sql
+new file mode 100644
+index 0000000..45ab004
+--- /dev/null
++++ b/local/rereview.sql
+@@ -0,0 +1,53 @@
++-- Batch D: Re-review guard for execution-returned resubmissions (MySQL 8, local profile).
++-- Idempotent migration: creates field review rules, approved snapshots, and resubmit audit trail.
++
++CREATE TABLE IF NOT EXISTS bdap_field_review_rule (
++    id BIGINT AUTO_INCREMENT PRIMARY KEY,
++    biz_id INT NOT NULL,
++    form_id BIGINT NOT NULL,
++    form_version INT NOT NULL DEFAULT 1,
++    form_qn_id BIGINT NOT NULL,
++    impact_level VARCHAR(16) NOT NULL,
++    category VARCHAR(32) NOT NULL,
++    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    UNIQUE KEY uk_field_review_rule (biz_id, form_id, form_version, form_qn_id)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++CREATE TABLE IF NOT EXISTS bdap_approved_snapshot (
++    id BIGINT AUTO_INCREMENT PRIMARY KEY,
++    app_id INT NOT NULL,
++    snapshot_no INT NOT NULL,
++    biz_id INT NOT NULL,
++    form_id BIGINT NOT NULL,
++    form_version INT NOT NULL,
++    approved_by BIGINT NOT NULL,
++    approved_task VARCHAR(64) NOT NULL,
++    approved_task_id VARCHAR(100) NOT NULL,
++    request_id VARCHAR(64) NOT NULL,
++    answers_json MEDIUMTEXT NOT NULL,
++    attachments_json MEDIUMTEXT NOT NULL,
++    snapshot_digest VARCHAR(64) NOT NULL,
++    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
++    UNIQUE KEY uk_app_snapshot_no (app_id, snapshot_no),
++    UNIQUE KEY uk_snapshot_request (request_id),
++    KEY ix_snapshot_app_latest (app_id, snapshot_no)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++CREATE TABLE IF NOT EXISTS bdap_resubmit_audit (
++    request_id VARCHAR(64) NOT NULL PRIMARY KEY,
++    app_id INT NOT NULL,
++    snapshot_no INT NULL,
++    route_decision VARCHAR(16) NOT NULL,
++    engine_check VARCHAR(8) NOT NULL,
++    reasons_json TEXT NOT NULL,
++    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
++    KEY ix_resubmit_audit_app (app_id, created_at)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
++
++-- Default form-level rules for form_id=1 (v1):
++--   qn 1 (申请事项): CRITICAL scope field -> any change triggers re-review (usertask2)
++--   qn 2 (申请原因): SUPPLEMENT explanatory field -> ordinary supplement allowed directly to opwttask
++INSERT IGNORE INTO bdap_field_review_rule(biz_id, form_id, form_version, form_qn_id, impact_level, category)
++VALUES
++    (0, 1, 1, 1, 'CRITICAL', 'SCOPE'),
++    (0, 1, 1, 2, 'SUPPLEMENT', 'EXPLANATION');
+diff --git a/local/run.py b/local/run.py
+index d093310..74ded66 100644
+--- a/local/run.py
++++ b/local/run.py
+@@ -192,6 +192,7 @@ def migrate_approvals():
+     sql(Path('local/approval.sql').read_text(encoding='utf8'), db)
+     sql(Path('local/recovery.sql').read_text(encoding='utf8'), db)
+     sql(Path('local/notifications.sql').read_text(encoding='utf8'), db)
++    sql(Path('local/rereview.sql').read_text(encoding='utf8'), db)
+     # Only bind legacy rows to a matching live engine task and unambiguous owner.
+     sql("""UPDATE bdap_app a JOIN bocit_workflow.ACT_RU_TASK t
+            ON t.PROC_INST_ID_=a.execution_id AND t.TASK_DEF_KEY_=a.task AND t.ASSIGNEE_=a.assignee
+@@ -270,6 +271,9 @@ def start():
+     deferred_opt = parse_option('--deferred-join=')
+     if deferred_opt in ('true', 'false'):
+         args.append('-Dbocit.query.deferred-join=' + deferred_opt)
++    rereview_opt = parse_option('--rereview-enabled=') or (os.environ.get('BOCIT_REREVIEW_ENABLED') or '').strip().lower() or None
++    if rereview_opt in ('true', 'false'):
++        args.append('-Dbocit.approval.rereview.enabled=' + rereview_opt)
+     if '--recovery-test' in sys.argv:
+         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=1800'])
+     elif '--short-tx-test' in sys.argv:
+diff --git a/local/verify_rereview.py b/local/verify_rereview.py
+new file mode 100644
+index 0000000..2f785c0
+--- /dev/null
++++ b/local/verify_rereview.py
+@@ -0,0 +1,816 @@
++"""Batch D end-to-end verification for execution-returned resubmission re-review policy.
++
++Runs against an isolated local instance (BOCIT_DATA_DIR) with fictional data only.
++Modes:
++  --mode enabled  (default, server started with --rereview-enabled=true):
++    D-1:  Ordinary supplement only -> DIRECT_EXECUTION (opwttask), same process instance, snapshot unchanged, accurate UI notice.
++    D-2:  Critical permission/window change -> RE_REVIEW (usertask2), reject preserves snap #1, re-approve writes snap #2.
++    D-3a: Explicit clear of critical field #11 -> persisted empty in DB & detail view BEFORE re-approval, snap #1 preserved,
++          snap #2 stores empty "", subsequent restore back to old value MUST trigger RE_REVIEW (CRITICAL_FIELD_CHANGED:11).
++    D-3b: Explicit clear semantics: omitted field preserved, SUPPLEMENT field clear persisted & direct, required field clear rejected.
++    D-4:  Attachment replacement with SAME filename & EXACT SAME byte size (different SHA-256) -> RE_REVIEW; unchanged -> DIRECT_EXECUTION.
++    D-5:  Multi-level it-OPERATION-PLUS (partial lead approval does NOT snapshot; final approval snapshots; repeated returns).
++    D-6:  Form version upgrade (bdap_form.version 1 -> 2) -> fail-closed RE_REVIEW (FORM_VERSION_UPGRADED).
++    D-7:  Legacy in-flight instance missing snapshot -> fail-closed RE_REVIEW (MISSING_SNAPSHOT) & recovery.
++    D-8:  Concurrent resubmit race (2 competing requestIds -> 1 win / 1 reject), idempotent replay, unauthorized GET audit denied.
++    D-9:  Real disk attachment unavailability suite:
++          - D-9a: Missing BEFORE initial approval -> blocked BEFORE engine advancement (0 recovery/snapshot), passes after restore.
++          - D-9b: Missing AFTER approval -> RE_REVIEW (ATTACHMENT_MISSING:10), approve while still missing blocked BEFORE engine,
++                  passes after restore -> verified snap #2 -> subsequent ordinary supplement goes DIRECT_EXECUTION.
++          - D-9c: READ_ERROR (file path replaced by directory) -> ATTACHMENT_READ_ERROR:10, approve blocked, passes after restore.
++          - D-9d: Legacy pre-rework placeholder snapshot (status=null) -> still missing fails closed; restored triggers re-review.
++    D-10: Business-specific rule override (bizId=2 overrides form default) & unclassified field change (UNCLASSIFIED_FIELD_CHANGED).
++  --mode disabled (server started with default bocit.approval.rereview.enabled=false):
++    D-11: Disabled default preserves pre-D direct routing, writes 0 snapshots/audits, edit page hides re-review notice.
++  --mode recovery (server started with --recovery-test --rereview-enabled=true):
++    D-12a: Double lost reply (timeout on critical RESUBMIT + timeout on RE_REVIEW approve) -> HISTORY_REPAIRED, single write each.
++    D-12b: Critical attachment vanishes AFTER prepare/engine delivery and BEFORE commit -> RETRY_LOCAL_COMMIT (no fake snapshot),
++           restoring file completes DONE (HISTORY_REPAIRED) with verified snapshot and single engine execution.
++"""
++import argparse
++from concurrent.futures import ThreadPoolExecutor
++import hashlib
++import json
++from pathlib import Path
++import sys
++import time
++import requests
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / 'local'))
++import run as local_env
++from verify_workflow import APP, BASE, current, history, operation, request, sessions, snapshot
++
++
++def db(q):
++    return local_env.sql(q, 'bocit_local')
++
++
++def new_session(user):
++    s = requests.Session()
++    s.trust_env = False
++    r = s.post(BASE + 'login', data={'username': user, 'password': 'BocitDemo8!', 'rememberMe': 'false'}, timeout=10)
++    assert r.json()['code'] == 0, user
++    return s
++
++
++def post_raw(user, path, data=None, files=None):
++    s = sessions[user]
++    r = s.post(BASE + APP + path, data=data or {}, files=files,
++               headers={'X-Requested-With': 'XMLHttpRequest'}, timeout=20)
++    return r.status_code, r.json() if 'json' in r.headers.get('Content-Type', '') else {'raw': r.text[:200]}
++
++
++def claim_any(i, user):
++    pending = current(i, user, 'listPending')
++    detail_html = request(user, APP + f'detail/{i}')
++    assert detail_html and len(detail_html) > 100
++    request(user, APP + f'claim/{i}', data=snapshot(pending))
++    return current(i, user, 'listProcessing')
++
++
++def review(i, user, action):
++    row = claim_any(i, user)
++    form = request(user, f'bdap/bdapForm/render-check-form/1/{i}')
++    section, = form['bdapformSec']
++    question, = [q for q in form['bdapformQn'] if q['formSecId'] == section['id']]
++    data = snapshot(row)
++    data[str(question['id'])] = '测试意见 ' + user
++    request(user, APP + f'submit-check-form/{i}/1/{action}', data=data)
++
++
++def try_approve_claimed(i, user, row):
++    form = request(user, f'bdap/bdapForm/render-check-form/1/{i}')
++    section, = form['bdapformSec']
++    question, = [q for q in form['bdapformQn'] if q['formSecId'] == section['id']]
++    data = snapshot(row)
++    data[str(question['id'])] = '尝试审批 ' + user
++    status, body = post_raw(user, f'submit-check-form/{i}/1/2', data=data)
++    return data['requestId'], status, body
++
++
++def setup_test_fields():
++    """Add fictional optional Batch D test questions (upload, permission, window, notes) in this isolated DB."""
++    db(
++        "INSERT IGNORE INTO bdap_form_qn(id,form_id,form_sec_id,title,type,sequence,length,is_required,status,is_amendable) VALUES "
++        "(10,1,11,'变更方案附件','upload',10,200,'N','0','Y'),"
++        "(11,1,11,'权限范围','text',11,200,'N','0','Y'),"
++        "(12,1,11,'执行窗口','text',12,200,'N','0','Y'),"
++        "(13,1,11,'补充备注','textarea',13,500,'N','0','Y');"
++        "INSERT IGNORE INTO bdap_field_review_rule(biz_id,form_id,form_version,form_qn_id,impact_level,category) VALUES "
++        "(0,1,1,10,'CRITICAL','ATTACHMENT'),"
++        "(0,1,1,11,'CRITICAL','PERMISSION'),"
++        "(0,1,1,12,'CRITICAL','EXEC_WINDOW'),"
++        "(0,1,1,13,'SUPPLEMENT','EXPLANATION');"
++    )
++
++
++def submit_rich(biz_id, scope='重启测试服务', reason='初始申请', perm='受控只读', window='02:00~04:00',
++                notes='无', attachment=None):
++    files = {
++        '1': (None, scope),
++        '2': (None, reason),
++        '11': (None, perm),
++        '12': (None, window),
++        '13': (None, notes),
++    }
++    if attachment is not None:
++        fname, content = attachment
++        files['10'] = (fname, content, 'text/plain')
++    return request('admin', APP + 'add', data=dict(bizId=biz_id, formId=1, requestId=operation()), files=files)['data']
++
++
++def resubmit_rich(app_id, action_code, scope='重启测试服务', reason='补充说明', perm='受控只读',
++                  window='02:00~04:00', notes='补充备注', attachment=None, req_id=None, omit_fields=()):
++    row = current(app_id)
++    data = dict(snapshot(row), formId=1)
++    if req_id:
++        data['requestId'] = req_id
++    raw_fields = {
++        '1': scope,
++        '2': reason,
++        '11': perm,
++        '12': window,
++        '13': notes,
++    }
++    files = {k: (None, v) for k, v in raw_fields.items() if k not in omit_fields}
++    if attachment is not None:
++        fname, content = attachment
++        files['10'] = (fname, content, 'text/plain')
++    resp = request('admin', APP + f'edit/{action_code}', data=data, files=files)
++    assert resp['data'] == app_id, resp
++    return data['requestId']
++
++
++def audit_view(app_id, user='admin'):
++    return request(user, APP + f'rereview-audit/{app_id}')['data']
++
++
++def latest_snapshot_json(app_id):
++    raw = db(
++        f"SELECT snapshot_no, answers_json, attachments_json FROM bdap_approved_snapshot "
++        f"WHERE app_id={app_id} ORDER BY snapshot_no DESC LIMIT 1"
++    )
++    assert raw, f"No snapshot found for app {app_id}"
++    no_str, ans_raw, att_raw = raw.split('\t', 2)
++    return int(no_str), json.loads(ans_raw), json.loads(att_raw)
++
++
++def stored_ans(app_id, qn_id):
++    return db(f"SELECT CONCAT('[', COALESCE(ans_value, ''), ']') FROM bdap_form_qn_ans WHERE app_id={app_id} AND form_qn_id={qn_id}")
++
++
++def case_d1_supplement_only():
++    i = submit_rich(2, attachment=('plan.txt', b'plan-v1'))
++    exec_id = current(i)['executionId']
++    review(i, 'reviewer', 2)
++    assert current(i)['task'] == 'opwttask'
++    a1 = audit_view(i)
++    assert a1['enabled'] is True and a1['snapshotCount'] == 1 and a1['latestSnapshot']['snapshot_no'] == 1, a1
++
++    review(i, 'operator', 6)
++    assert current(i)['status'] == 'rt'
++    edit_html = request('admin', APP + f'edit/{i}')
++    assert '复审提示' in edit_html and '审批快照' in edit_html and '关键附件' in edit_html, edit_html[:400]
++
++    # Modify ONLY SUPPLEMENT fields (2, 13) + cosmetic whitespace on CRITICAL field (1), keep attachment unchanged.
++    resubmit_rich(i, 3, scope='  重启测试服务 \r\n', reason='仅补充说明内容', notes='额外备注信息', attachment=None)
++    after = current(i)
++    assert after['status'] == 'p' and after['task'] == 'opwttask' and after['assignee'] == 'opwt_maker', after
++    assert after['executionId'] == exec_id, 'Ordinary supplement must NOT start a new workflow instance'
++    a2 = audit_view(i)
++    assert a2['snapshotCount'] == 1, 'Ordinary supplement must NOT overwrite approved snapshot'
++    assert a2['resubmitHistory'][-1]['route_decision'] == 'DIRECT_EXECUTION'
++    assert json.loads(a2['resubmitHistory'][-1]['reasons_json']) == ['SUPPLEMENT_ONLY']
++
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    history(i, '02635')
++    print(f'PASS D-1 #{i}: ordinary supplement routed directly to opwttask (same instance, snapshot unchanged)', flush=True)
++    return {'app_id': i, 'audit': audit_view(i)}
++
++
++def case_d2_critical_change_and_reject_preserves_snapshot():
++    i = submit_rich(2, perm='只读权限', window='02:00~04:00')
++    review(i, 'reviewer', 2)
++    assert audit_view(i)['snapshotCount'] == 1
++    review(i, 'operator', 6)
++    assert current(i)['status'] == 'rt'
++
++    resubmit_rich(i, 3, perm='生产管理员读写权限', window='10:00~12:00')
++    after = current(i)
++    assert after['status'] == 'p' and after['task'] == 'usertask2' and after['assignee'] == 'checker', after
++    a_rereview = audit_view(i)
++    reasons = json.loads(a_rereview['resubmitHistory'][-1]['reasons_json'])
++    assert a_rereview['resubmitHistory'][-1]['route_decision'] == 'RE_REVIEW'
++    assert reasons == ['CRITICAL_FIELD_CHANGED:11', 'CRITICAL_FIELD_CHANGED:12'], reasons
++
++    review(i, 'reviewer', 1)
++    assert current(i)['status'] == 'r'
++    assert audit_view(i)['snapshotCount'] == 1, 'Rejected re-review must NOT update approved snapshot'
++
++    resubmit_rich(i, 2, perm='受控读写权限', window='02:00~05:00')
++    review(i, 'reviewer', 2)
++    assert current(i)['task'] == 'opwttask'
++    a_s2 = audit_view(i)
++    assert a_s2['snapshotCount'] == 2 and a_s2['latestSnapshot']['snapshot_no'] == 2, a_s2
++
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    print(f'PASS D-2 #{i}: critical permission/window change forced RE_REVIEW; reject preserved snap #1; re-approve wrote snap #2', flush=True)
++    return {'app_id': i, 'audit': audit_view(i)}
++
++
++def case_d3_clear_critical_field_and_restore():
++    """Value-level verification: explicit empty string persists in DB & detail view, updates snap #2 to "",
++    preserves snap #1 unchanged, and restoring old value on next return MUST trigger RE_REVIEW."""
++    i = submit_rich(2, perm='只读权限')
++    review(i, 'reviewer', 2)
++    assert stored_ans(i, 11) == '[只读权限]'
++    s1_no, s1_ans, _ = latest_snapshot_json(i)
++    assert s1_no == 1 and s1_ans['11'] == '只读权限', (s1_no, s1_ans)
++
++    review(i, 'operator', 6)
++    resubmit_rich(i, 3, perm='')
++    after = current(i)
++    assert after['status'] == 'p' and after['task'] == 'usertask2' and after['assignee'] == 'checker', after
++    reasons = json.loads(audit_view(i)['resubmitHistory'][-1]['reasons_json'])
++    assert reasons == ['CRITICAL_FIELD_CLEARED:11'], reasons
++
++    # Value-level checks BEFORE re-approval: DB answer & reviewer detail view must already be empty!
++    assert stored_ans(i, 11) == '[]', f"Cleared field 11 was NOT persisted empty: {stored_ans(i, 11)}"
++    detail_html = request('reviewer', APP + f'detail/{i}')
++    assert '只读权限' not in detail_html, 'Reviewer detail view still shows old cleared permission value'
++
++    # Re-approve -> Snapshot #2 must record empty "" while Snapshot #1 retains '只读权限'.
++    review(i, 'reviewer', 2)
++    assert audit_view(i)['snapshotCount'] == 2
++    s2_no, s2_ans, _ = latest_snapshot_json(i)
++    assert s2_no == 2 and s2_ans.get('11') == '', (s2_no, s2_ans)
++    snap1_val = db(f"SELECT JSON_UNQUOTE(JSON_EXTRACT(answers_json, '$.\"11\"')) FROM bdap_approved_snapshot WHERE app_id={i} AND snapshot_no=1")
++    assert snap1_val == '只读权限', snap1_val
++
++    # Second return: restoring '只读权限' from empty Snapshot #2 MUST trigger RE_REVIEW!
++    review(i, 'operator', 6)
++    resubmit_rich(i, 3, perm='只读权限')
++    after_restore = current(i)
++    assert after_restore['task'] == 'usertask2' and after_restore['assignee'] == 'checker', after_restore
++    restore_reasons = json.loads(audit_view(i)['resubmitHistory'][-1]['reasons_json'])
++    assert restore_reasons == ['CRITICAL_FIELD_CHANGED:11'], restore_reasons
++    assert stored_ans(i, 11) == '[只读权限]'
++
++    review(i, 'reviewer', 2)
++    s3_no, s3_ans, _ = latest_snapshot_json(i)
++    assert s3_no == 3 and s3_ans.get('11') == '只读权限', (s3_no, s3_ans)
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    print(f'PASS D-3a #{i}: explicit clear persisted [] before review, snap #1 preserved, snap #2="", restore triggered RE_REVIEW -> snap #3', flush=True)
++    return {'app_id': i, 'audit': audit_view(i), 'snap2_11': s2_ans.get('11'), 'snap3_11': s3_ans.get('11')}
++
++
++def case_d3b_clear_edge_semantics():
++    """Verify omitted field preserved, SUPPLEMENT field explicit clear persisted & direct, and required field clear rejected."""
++    i = submit_rich(2, scope='核心变更项', perm='保留权限', notes='原补充备注')
++    review(i, 'reviewer', 2)
++    review(i, 'operator', 6)
++
++    # 1. Required field #1 sent as empty or whitespace -> MUST be rejected with zero side effects.
++    row = current(i)
++    bad_data = dict(snapshot(row), formId=1)
++    bad_files = {'1': (None, '   '), '2': (None, '补充说明'), '11': (None, '保留权限')}
++    _, bad_body = post_raw('admin', 'edit/3', data=bad_data, files=bad_files)
++    assert bad_body.get('code', 0) != 0 and '必填' in bad_body.get('msg', ''), bad_body
++    assert current(i)['status'] == 'rt' and stored_ans(i, 1) == '[核心变更项]'
++
++    # 2. Omit field #11 (must NOT clear DB), explicitly clear SUPPLEMENT field #13='' (MUST persist empty),
++    #    and normalize whitespace on #1 -> DIRECT_EXECUTION!
++    resubmit_rich(i, 3, scope='  核心变更项 \r\n', reason='仅清空备注', notes='', omit_fields=('11',))
++    after = current(i)
++    assert after['task'] == 'opwttask' and after['assignee'] == 'opwt_maker', after
++    assert stored_ans(i, 11) == '[保留权限]', f"Omitted field 11 was accidentally cleared: {stored_ans(i, 11)}"
++    assert stored_ans(i, 13) == '[]', f"Explicitly cleared supplement field 13 not persisted empty: {stored_ans(i, 13)}"
++    assert json.loads(audit_view(i)['resubmitHistory'][-1]['reasons_json']) == ['SUPPLEMENT_ONLY']
++
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    print(f'PASS D-3b #{i}: omitted field preserved, supplement clear persisted empty & direct, required clear rejected', flush=True)
++    return {'app_id': i, 'perm_11': stored_ans(i, 11), 'notes_13': stored_ans(i, 13)}
++
++
++def case_d4_attachment_same_size_replace_vs_unchanged():
++    p1 = b'plan-ver-1-AAAA'  # 15 bytes
++    p2 = b'plan-ver-2-BBBB'  # exact same 15 bytes, different SHA-256!
++    assert len(p1) == len(p2)
++    h1 = hashlib.sha256(p1).hexdigest()
++    h2 = hashlib.sha256(p2).hexdigest()
++
++    i = submit_rich(2, attachment=('plan.txt', p1))
++    review(i, 'reviewer', 2)
++    s1_no, _, s1_att = latest_snapshot_json(i)
++    assert s1_no == 1 and s1_att['10'] == [{'name': 'plan.txt', 'size': 15, 'sha256': h1, 'status': 'VERIFIED'}], s1_att
++
++    review(i, 'operator', 6)
++    # Replace with SAME filename AND EXACT SAME byte size, different content -> MUST trigger RE_REVIEW!
++    resubmit_rich(i, 3, attachment=('plan.txt', p2))
++    after = current(i)
++    assert after['status'] == 'p' and after['task'] == 'usertask2' and after['assignee'] == 'checker', after
++    reasons = json.loads(audit_view(i)['resubmitHistory'][-1]['reasons_json'])
++    assert reasons == ['ATTACHMENT_CHANGED:10'], reasons
++
++    review(i, 'reviewer', 2)
++    s2_no, _, s2_att = latest_snapshot_json(i)
++    assert s2_no == 2 and len(s2_att['10']) == 2, s2_att
++    assert s2_att['10'][0]['sha256'] == h1 and s2_att['10'][1]['sha256'] == h2
++    assert all(x['status'] == 'VERIFIED' for x in s2_att['10']), s2_att
++
++    # Second return -> ordinary supplement WITHOUT uploading new attachment -> DIRECT_EXECUTION!
++    review(i, 'operator', 6)
++    resubmit_rich(i, 3, reason='二次普通补充，不改附件', attachment=None)
++    after2 = current(i)
++    assert after2['status'] == 'p' and after2['task'] == 'opwttask' and after2['assignee'] == 'opwt_maker', after2
++    assert audit_view(i)['resubmitHistory'][-1]['route_decision'] == 'DIRECT_EXECUTION'
++
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    print(f'PASS D-4 #{i}: same-name same-size different-content attachment triggered RE_REVIEW with real SHA-256; unchanged went DIRECT_EXECUTION', flush=True)
++    return {'app_id': i, 'audit': audit_view(i), 'sha256_v1': h1, 'sha256_v2': h2}
++
++
++def case_d5_multilevel_repeated_returns():
++    i = submit_rich(3, scope='多级测试变更V1')
++    review(i, 'lead', 2)
++    assert current(i)['task'] == 'usertask3'
++    assert audit_view(i)['snapshotCount'] == 0, 'Partial lead approval must NOT capture final approval snapshot'
++
++    review(i, 'reviewer', 2)
++    assert current(i)['task'] == 'opwttask'
++    assert audit_view(i)['snapshotCount'] == 1
++
++    review(i, 'operator', 6)
++    resubmit_rich(i, 3, scope='多级测试变更V1', reason='多级普通补充1')
++    assert current(i)['task'] == 'opwttask' and audit_view(i)['snapshotCount'] == 1
++
++    review(i, 'operator', 6)
++    resubmit_rich(i, 3, scope='多级测试变更V2-扩大范围', reason='扩大变更对象')
++    assert current(i)['task'] == 'usertask2' and current(i)['assignee'] == 'lead'
++    review(i, 'lead', 2)
++    assert current(i)['task'] == 'usertask3' and audit_view(i)['snapshotCount'] == 1
++    review(i, 'reviewer', 2)
++    assert current(i)['task'] == 'opwttask' and audit_view(i)['snapshotCount'] == 2
++
++    review(i, 'operator', 6)
++    resubmit_rich(i, 3, scope='多级测试变更V2-扩大范围', reason='基于快照2的普通补充')
++    assert current(i)['task'] == 'opwttask'
++    assert audit_view(i)['resubmitHistory'][-1]['route_decision'] == 'DIRECT_EXECUTION'
++    assert audit_view(i)['resubmitHistory'][-1]['snapshot_no'] == 2
++
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    print(f'PASS D-5 #{i}: multi-level it-OPERATION-PLUS repeated returns & snapshot #1 -> #2 progression verified', flush=True)
++    return {'app_id': i, 'audit': audit_view(i)}
++
++
++def case_d6_form_version_upgrade():
++    i = submit_rich(2)
++    review(i, 'reviewer', 2)
++    review(i, 'operator', 6)
++    assert audit_view(i)['latestSnapshot']['form_version'] == 1
++
++    try:
++        db(
++            "UPDATE bdap_form SET version=2 WHERE id=1;"
++            "INSERT IGNORE INTO bdap_field_review_rule(biz_id,form_id,form_version,form_qn_id,impact_level,category) "
++            "SELECT biz_id, form_id, 2, form_qn_id, impact_level, category FROM bdap_field_review_rule WHERE form_id=1 AND form_version=1;"
++        )
++        resubmit_rich(i, 3, reason='表单升级后的普通补充')
++        after = current(i)
++        assert after['status'] == 'p' and after['task'] == 'usertask2' and after['assignee'] == 'checker', after
++        reasons = json.loads(audit_view(i)['resubmitHistory'][-1]['reasons_json'])
++        assert reasons == ['FORM_VERSION_UPGRADED:1->2'], reasons
++
++        review(i, 'reviewer', 2)
++        assert audit_view(i)['latestSnapshot']['form_version'] == 2
++        review(i, 'operator', 5)
++        assert current(i)['status'] == 'c'
++    finally:
++        db("UPDATE bdap_form SET version=1 WHERE id=1")
++    print(f'PASS D-6 #{i}: form version upgrade 1->2 failed closed into RE_REVIEW and captured v2 snapshot', flush=True)
++    return {'app_id': i, 'audit': audit_view(i)}
++
++
++def case_d7_missing_snapshot_legacy_compat():
++    i = submit_rich(2)
++    review(i, 'reviewer', 2)
++    review(i, 'operator', 6)
++    db(f"DELETE FROM bdap_approved_snapshot WHERE app_id={i}")
++    assert audit_view(i)['latestSnapshot'] is None
++
++    resubmit_rich(i, 3, reason='旧在途单普通补充')
++    after = current(i)
++    assert after['status'] == 'p' and after['task'] == 'usertask2' and after['assignee'] == 'checker', after
++    reasons = json.loads(audit_view(i)['resubmitHistory'][-1]['reasons_json'])
++    assert reasons == ['MISSING_SNAPSHOT'], reasons
++
++    review(i, 'reviewer', 2)
++    assert audit_view(i)['snapshotCount'] == 1
++    review(i, 'operator', 6)
++    resubmit_rich(i, 3, reason='补齐快照后的普通补充')
++    assert current(i)['task'] == 'opwttask'
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    print(f'PASS D-7 #{i}: missing legacy snapshot failed closed (MISSING_SNAPSHOT) and recovered after re-approval', flush=True)
++    return {'app_id': i, 'audit': audit_view(i)}
++
++
++def case_d8_concurrent_edit_and_security():
++    i = submit_rich(2, scope='并发基准')
++    review(i, 'reviewer', 2)
++    review(i, 'operator', 6)
++
++    denied_resp = sessions['outside'].get(
++        BASE + APP + f'rereview-audit/{i}',
++        headers={'X-Requested-With': 'XMLHttpRequest'},
++        timeout=20,
++    )
++    if 'json' in denied_resp.headers.get('Content-Type', ''):
++        denied_body = denied_resp.json()
++        assert denied_body.get('code', 0) != 0, denied_body
++    else:
++        assert denied_resp.status_code != 200 or 'latestSnapshot' not in denied_resp.text, denied_resp.text[:200]
++
++    base_row = current(i)
++    snap_a = dict(snapshot(base_row), formId=1)
++    snap_b = dict(snapshot(base_row), formId=1)
++    sess_a, sess_b = new_session('admin'), new_session('admin')
++
++    def fire(sess, data, scope):
++        files = {'1': (None, scope), '2': (None, '并发重提'), '11': (None, '受控只读'), '12': (None, '02:00~04:00'), '13': (None, '无')}
++        r = sess.post(BASE + APP + 'edit/3', data=data, files=files, timeout=20)
++        return r.json()
++
++    with ThreadPoolExecutor(max_workers=2) as pool:
++        fa = pool.submit(fire, sess_a, snap_a, '并发基准')
++        fb = pool.submit(fire, sess_b, snap_b, '并发修改关键范围')
++        ra, rb = fa.result(), fb.result()
++
++    wins = [(r, d, sc) for r, d, sc in [(ra, snap_a, '并发基准'), (rb, snap_b, '并发修改关键范围')] if r.get('code') == 0]
++    losses = [r for r in (ra, rb) if r.get('code') != 0]
++    assert len(wins) == 1 and len(losses) == 1, (ra, rb)
++
++    _, win_data, win_scope = wins[0]
++    replay = fire(sess_a, win_data, win_scope)
++    assert replay.get('code') == 0 and replay.get('data') == i, replay
++
++    aud = audit_view(i)
++    assert len(aud['resubmitHistory']) == 1, aud
++    route = aud['resubmitHistory'][0]['route_decision']
++    live = current(i)
++    if route == 'RE_REVIEW':
++        assert live['task'] == 'usertask2' and live['assignee'] == 'checker', live
++        review(i, 'reviewer', 2)
++    else:
++        assert live['task'] == 'opwttask' and live['assignee'] == 'opwt_maker', live
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    print(f'PASS D-8 #{i}: concurrent resubmit 1-win/1-reject (winner={route}), idempotent replay safe, unauthorized audit denied', flush=True)
++    return {'app_id': i, 'winner_route': route, 'audit': audit_view(i)}
++
++
++def case_d9_unavailable_and_unreadable_attachments():
++    """Real disk tests: missing before approve, missing after approve + persistent missing + restore,
++    READ_ERROR (directory at path), and legacy placeholder snapshot rejection."""
++    out = {}
++
++    # --- D-9a: Missing BEFORE initial approval -> blocked BEFORE engine call, zero side effects ---
++    payload_a = b'pre-approve-missing-test-payload'
++    hash_a = hashlib.sha256(payload_a).hexdigest()
++    ia = submit_rich(2, attachment=('pre-plan.txt', payload_a))
++    path_a = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={ia}")).resolve()
++    tmp_a = path_a.with_suffix('.missing_pre')
++    row_a = claim_any(ia, 'reviewer')
++    path_a.rename(tmp_a)
++    try:
++        req_id_a, _, body_a = try_approve_claimed(ia, 'reviewer', row_a)
++        assert body_a.get('code', 0) != 0 and '关键附件不可核验' in body_a.get('msg', '') and 'MISSING' in body_a.get('msg', ''), body_a
++        assert current(ia)['task'] == 'usertask2', current(ia)
++        assert db(f"SELECT COUNT(*) FROM bdap_recovery WHERE request_id='{req_id_a}'") == '0'
++        assert db(f"SELECT COUNT(*) FROM bdap_operation WHERE request_id='{req_id_a}'") == '0'
++        assert audit_view(ia)['snapshotCount'] == 0
++    finally:
++        tmp_a.rename(path_a)
++    # After file restored, reviewer approves cleanly using the still-owned task!
++    _, _, ok_a = try_approve_claimed(ia, 'reviewer', current(ia, 'reviewer', 'listProcessing'))
++    assert ok_a.get('code') == 0 and current(ia)['task'] == 'opwttask', ok_a
++    s_no, _, s_att = latest_snapshot_json(ia)
++    assert s_no == 1 and s_att['10'] == [{'name': 'pre-plan.txt', 'size': len(payload_a), 'sha256': hash_a, 'status': 'VERIFIED'}], s_att
++    review(ia, 'operator', 5)
++    assert current(ia)['status'] == 'c'
++    print(f'PASS D-9a #{ia}: missing critical attachment blocked initial approval BEFORE engine (0 side effects); succeeded after restore', flush=True)
++    out['D9a_pre_approve_missing'] = {'app_id': ia, 'blocked_msg': body_a.get('msg'), 'sha256': hash_a}
++
++    # --- D-9b: Approved -> returned -> missing -> RE_REVIEW -> approve blocked while still missing -> restore -> verified snap #2 -> direct ---
++    payload_b = b'isolated approved test file'
++    hash_b = hashlib.sha256(payload_b).hexdigest()
++    ib = submit_rich(2, attachment=('test-plan.txt', payload_b))
++    path_b = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={ib}")).resolve()
++    tmp_b = path_b.with_suffix('.unavailable')
++    review(ib, 'reviewer', 2)
++    review(ib, 'operator', 6)
++
++    path_b.rename(tmp_b)
++    try:
++        resubmit_rich(ib, 3)
++        assert current(ib)['task'] == 'usertask2'
++        reasons_b = json.loads(audit_view(ib)['resubmitHistory'][-1]['reasons_json'])
++        assert reasons_b == ['ATTACHMENT_MISSING:10'], reasons_b
++
++        # While STILL missing, reviewer attempts to approve -> MUST be rejected BEFORE engine advancement!
++        row_b = claim_any(ib, 'reviewer')
++        req_id_b, _, body_b = try_approve_claimed(ib, 'reviewer', row_b)
++        assert body_b.get('code', 0) != 0 and '关键附件不可核验' in body_b.get('msg', '') and 'MISSING' in body_b.get('msg', ''), body_b
++        assert current(ib)['task'] == 'usertask2'
++        assert audit_view(ib)['snapshotCount'] == 1, 'Must NOT create unverified Snapshot #2 while file is missing'
++        assert db(f"SELECT COUNT(*) FROM bdap_recovery WHERE request_id='{req_id_b}'") == '0'
++    finally:
++        tmp_b.rename(path_b)
++
++    # File restored -> approve succeeds -> verified Snapshot #2 -> second return ordinary supplement goes DIRECT_EXECUTION!
++    _, _, ok_b = try_approve_claimed(ib, 'reviewer', current(ib, 'reviewer', 'listProcessing'))
++    assert ok_b.get('code') == 0 and current(ib)['task'] == 'opwttask', ok_b
++    s2_no, _, s2_att = latest_snapshot_json(ib)
++    assert s2_no == 2 and s2_att['10'][0] == {'name': 'test-plan.txt', 'size': len(payload_b), 'sha256': hash_b, 'status': 'VERIFIED'}, s2_att
++
++    review(ib, 'operator', 6)
++    resubmit_rich(ib, 3, reason='附件恢复后的普通补充')
++    assert current(ib)['task'] == 'opwttask'
++    assert json.loads(audit_view(ib)['resubmitHistory'][-1]['reasons_json']) == ['SUPPLEMENT_ONLY']
++    review(ib, 'operator', 5)
++    assert current(ib)['status'] == 'c'
++    print(f'PASS D-9b #{ib}: post-approval missing triggered ATTACHMENT_MISSING:10, blocked re-approve while missing, recovered cleanly after restore', flush=True)
++    out['D9b_post_approve_missing'] = {'app_id': ib, 'blocked_msg': body_b.get('msg'), 'audit': audit_view(ib)}
++
++    # --- D-9c: Real READ_ERROR (file path replaced by a directory) ---
++    payload_c = b'read-error-dir-fixture'
++    ic = submit_rich(2, attachment=('dir-plan.txt', payload_c))
++    path_c = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={ic}")).resolve()
++    tmp_c = path_c.with_suffix('.read_err_bak')
++    review(ic, 'reviewer', 2)
++    review(ic, 'operator', 6)
++
++    path_c.rename(tmp_c)
++    path_c.mkdir()
++    try:
++        resubmit_rich(ic, 3)
++        assert current(ic)['task'] == 'usertask2'
++        reasons_c = json.loads(audit_view(ic)['resubmitHistory'][-1]['reasons_json'])
++        assert reasons_c == ['ATTACHMENT_READ_ERROR:10'], reasons_c
++
++        row_c = claim_any(ic, 'reviewer')
++        _, _, body_c = try_approve_claimed(ic, 'reviewer', row_c)
++        assert body_c.get('code', 0) != 0 and 'READ_ERROR' in body_c.get('msg', ''), body_c
++        assert current(ic)['task'] == 'usertask2' and audit_view(ic)['snapshotCount'] == 1
++    finally:
++        path_c.rmdir()
++        tmp_c.rename(path_c)
++
++    _, _, ok_c = try_approve_claimed(ic, 'reviewer', current(ic, 'reviewer', 'listProcessing'))
++    assert ok_c.get('code') == 0 and current(ic)['task'] == 'opwttask', ok_c
++    review(ic, 'operator', 5)
++    assert current(ic)['status'] == 'c'
++    print(f'PASS D-9c #{ic}: READ_ERROR (directory at file_path) triggered ATTACHMENT_READ_ERROR:10 and blocked approve until restored', flush=True)
++    out['D9c_read_error'] = {'app_id': ic, 'blocked_msg': body_c.get('msg')}
++
++    # --- D-9d: Legacy placeholder snapshot (pre-rework status=null with old "missing:..." hash) ---
++    payload_d = b'legacy-placeholder-compat'
++    id_app = submit_rich(2, attachment=('legacy.txt', payload_d))
++    path_d = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={id_app}")).resolve()
++    tmp_d = path_d.with_suffix('.legacy_bak')
++    review(id_app, 'reviewer', 2)
++    review(id_app, 'operator', 6)
++    legacy_placeholder = hashlib.sha256(f"missing:{path_d}:{len(payload_d)}".encode('utf-8')).hexdigest()
++    legacy_json = json.dumps({'10': [{'name': 'legacy.txt', 'size': len(payload_d), 'sha256': legacy_placeholder}]})
++    db(f"UPDATE bdap_approved_snapshot SET attachments_json='{legacy_json}' WHERE app_id={id_app} AND snapshot_no=1")
++
++    # Even with file restored on disk, real SHA-256 != legacy placeholder -> MUST trigger RE_REVIEW (ATTACHMENT_CHANGED:10)!
++    resubmit_rich(id_app, 3, reason='旧占位快照反例')
++    assert current(id_app)['task'] == 'usertask2'
++    reasons_d = json.loads(audit_view(id_app)['resubmitHistory'][-1]['reasons_json'])
++    assert reasons_d == ['ATTACHMENT_CHANGED:10'], reasons_d
++    review(id_app, 'reviewer', 2)
++    s2_d, _, s2_d_att = latest_snapshot_json(id_app)
++    assert s2_d == 2 and s2_d_att['10'][0]['status'] == 'VERIFIED' and s2_d_att['10'][0]['sha256'] == hashlib.sha256(payload_d).hexdigest()
++    review(id_app, 'operator', 5)
++    assert current(id_app)['status'] == 'c'
++    print(f'PASS D-9d #{id_app}: legacy placeholder snapshot rejected (ATTACHMENT_CHANGED:10) and upgraded to VERIFIED snap #2', flush=True)
++    out['D9d_legacy_placeholder'] = {'app_id': id_app, 'reasons': reasons_d}
++    return out
++
++
++def case_d10_business_override_and_unclassified():
++    where = "form_id=1 AND form_version=1 AND form_qn_id=13"
++    assert db("SELECT COUNT(*) FROM bdap_field_review_rule WHERE " + where) == '1'
++    apps = {}
++    try:
++        # Business-specific rule (bizId=2) overrides form default (bizId=0) from SUPPLEMENT -> CRITICAL.
++        db("INSERT INTO bdap_field_review_rule(biz_id,form_id,form_version,form_qn_id,impact_level,category) "
++           "VALUES (2,1,1,13,'CRITICAL','SCOPE')")
++        i1 = submit_rich(2)
++        review(i1, 'reviewer', 2)
++        review(i1, 'operator', 6)
++        resubmit_rich(i1, 3, notes='业务专属覆盖变更', reason='初始申请')
++        assert current(i1)['task'] == 'usertask2'
++        r1 = json.loads(audit_view(i1)['resubmitHistory'][-1]['reasons_json'])
++        assert r1 == ['CRITICAL_FIELD_CHANGED:13'], r1
++        review(i1, 'reviewer', 2)
++        review(i1, 'operator', 5)
++        assert current(i1)['status'] == 'c'
++        apps['biz_override'] = {'app_id': i1, 'reasons': r1}
++
++        # Unclassified field (delete rule for qn 13) -> fail-closed UNCLASSIFIED_FIELD_CHANGED:13.
++        db("DELETE FROM bdap_field_review_rule WHERE " + where)
++        i2 = submit_rich(2)
++        review(i2, 'reviewer', 2)
++        review(i2, 'operator', 6)
++        resubmit_rich(i2, 3, notes='未分类字段变更', reason='初始申请')
++        assert current(i2)['task'] == 'usertask2'
++        r2 = json.loads(audit_view(i2)['resubmitHistory'][-1]['reasons_json'])
++        assert r2 == ['UNCLASSIFIED_FIELD_CHANGED:13'], r2
++        review(i2, 'reviewer', 2)
++        review(i2, 'operator', 5)
++        assert current(i2)['status'] == 'c'
++        apps['unclassified'] = {'app_id': i2, 'reasons': r2}
++    finally:
++        db("DELETE FROM bdap_field_review_rule WHERE " + where + " AND biz_id=2;"
++           "INSERT IGNORE INTO bdap_field_review_rule(biz_id,form_id,form_version,form_qn_id,impact_level,category) "
++           "VALUES (0,1,1,13,'SUPPLEMENT','EXPLANATION');")
++    print(f"PASS D-10 #{apps['biz_override']['app_id']}/#{apps['unclassified']['app_id']}: business override & unclassified field fail-closed verified", flush=True)
++    return apps
++
++
++def case_d11_disabled_mode():
++    """Verify default disabled mode preserves pre-D routing, writes 0 snapshots/audits, and hides re-review UI notice."""
++    setup_test_fields()
++    i = submit_rich(2, perm='原权限', attachment=('disabled-plan.txt', b'disabled-payload'))
++    path_f = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={i}")).resolve()
++    tmp_f = path_f.with_suffix('.disabled_bak')
++    # Even if file is missing while disabled, pre-D approval proceeds normally without blocking.
++    path_f.rename(tmp_f)
++    try:
++        review(i, 'reviewer', 2)
++    finally:
++        tmp_f.rename(path_f)
++    review(i, 'operator', 6)
++
++    edit_html = request('admin', APP + f'edit/{i}')
++    a = audit_view(i)
++    assert a['enabled'] is False and a['snapshotCount'] == 0 and a['resubmitHistory'] == [], a
++    assert '复审提示' not in edit_html and '系统将自动转回审批复审' not in edit_html, 'Disabled edit page must NOT show re-review notice'
++
++    resubmit_rich(i, 3, perm='关闭开关后改动权限')
++    assert current(i)['task'] == 'opwttask', current(i)
++    review(i, 'operator', 5)
++    assert current(i)['status'] == 'c'
++    assert db(f"SELECT COUNT(*) FROM bdap_approved_snapshot WHERE app_id={i}") == '0'
++    assert db(f"SELECT COUNT(*) FROM bdap_resubmit_audit WHERE app_id={i}") == '0'
++    print(f'PASS D-11 #{i}: disabled default hides UI notice, preserves pre-D direct routing, writes 0 snapshots/audits', flush=True)
++    return {'app_id': i, 'audit': a, 'notice_hidden': True}
++
++
++def case_d12_recovery_mode():
++    """Run under --recovery-test --rereview-enabled=true:
++    D-12a: Lost reply on critical RESUBMIT + lost reply on RE_REVIEW approval -> HISTORY_REPAIRED, single write.
++    D-12b: File disappears AFTER engine advancement & BEFORE commit -> RETRY_LOCAL_COMMIT (no fake snapshot),
++           restoring file completes DONE (HISTORY_REPAIRED) with verified snapshot and single engine call.
++    """
++    from verify_recovery import assert_pending, call, check_done, counts, events, faults, relay, wait
++    setup_test_fields()
++    res = {}
++
++    with relay():
++        # --- D-12a: Double lost replies ---
++        i = submit_rich(2)
++        review(i, 'reviewer', 2)
++        review(i, 'operator', 6)
++
++        req = dict(snapshot(current(i)), formId=1)
++        files = {'1': (None, '恢复场景新范围'), '2': (None, '说明'), '11': (None, '受控只读'), '12': (None, '02:00~04:00'), '13': (None, '无')}
++        k1 = req['requestId']
++        faults[k1, 'completeTask'] = 'timeout'
++        assert_pending(call('admin', 'edit/3', req, files=files), k1)
++        check_done(i, k1, 'HISTORY_REPAIRED')
++        assert call('admin', 'edit/3', req, files=files)['code'] == 0
++        a1 = audit_view(i)
++        assert counts[k1, 'completeTask'] == 1 and current(i)['task'] == 'usertask2' and len(a1['resubmitHistory']) == 1 and a1['snapshotCount'] == 1, a1
++
++        req2 = dict(snapshot(claim_any(i, 'reviewer')))
++        req2['3'] = '复审同意'
++        k2 = req2['requestId']
++        faults[k2, 'completeTask'] = 'timeout'
++        path2 = f'submit-check-form/{i}/1/2'
++        assert_pending(call('reviewer', path2, req2), k2)
++        check_done(i, k2, 'HISTORY_REPAIRED')
++        assert call('reviewer', path2, req2)['code'] == 0
++        a2 = audit_view(i)
++        assert counts[k2, 'completeTask'] == 1 and current(i)['task'] == 'opwttask' and a2['snapshotCount'] == 2 and len(a2['resubmitHistory']) == 1, a2
++        review(i, 'operator', 5)
++        assert current(i)['status'] == 'c'
++        print(f'PASS D-12a #{i}: double lost reply repaired (HISTORY_REPAIRED), 1 completeTask each, 1 audit, 2 verified snapshots', flush=True)
++        res['D12a_double_lost_reply'] = {'app_id': i, 'audit': a2}
++
++        # --- D-12b: File disappears AFTER engine advancement & BEFORE commit -> RETRY_LOCAL_COMMIT -> restore -> DONE ---
++        payload = b'mid-recovery-vanish-test-file'
++        digest = hashlib.sha256(payload).hexdigest()
++        i2 = submit_rich(2, attachment=('mid-rec.txt', payload))
++        path_f = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={i2}")).resolve()
++        tmp_f = path_f.with_suffix('.mid_rec_missing')
++
++        row2 = claim_any(i2, 'reviewer')
++        req3 = dict(snapshot(row2))
++        req3['3'] = '同意进入执行'
++        k3 = req3['requestId']
++        # Timeout engine reply -> prepare() saw valid file, engine ALREADY completed usertask2, local commit hasn't run!
++        faults[k3, 'completeTask'] = 'timeout'
++        assert_pending(call('reviewer', f'submit-check-form/{i2}/1/2', req3), k3)
++        assert counts[k3, 'completeTask'] == 1
++
++        # Remove file BEFORE recovery retries commit!
++        path_f.rename(tmp_f)
++        try:
++            db(f"UPDATE bdap_recovery SET due_at=NOW(3) WHERE request_id='{k3}' AND state='RETRY'")
++            deadline = time.time() + 15
++            saw_local_commit_retry = False
++            while time.time() < deadline:
++                ev = events(k3)
++                if 'RETRY_LOCAL_COMMIT' in ev:
++                    saw_local_commit_retry = True
++                    break
++                time.sleep(0.25)
++            assert saw_local_commit_retry, f"Expected RETRY_LOCAL_COMMIT while file missing, got events: {events(k3)}"
++            # Confirm NO fake snapshot written, app NOT advanced to opwttask, engine NOT called a 2nd time!
++            assert audit_view(i2)['snapshotCount'] == 0, audit_view(i2)
++            assert current(i2)['task'] == 'usertask2', current(i2)
++            assert counts[k3, 'completeTask'] == 1, counts[k3, 'completeTask']
++            ev_while_missing = events(k3)
++        finally:
++            tmp_f.rename(path_f)
++
++        # Now file is restored -> speed up next retry -> commits cleanly via HISTORY_REPAIRED with VERIFIED snapshot!
++        db(f"UPDATE bdap_recovery SET due_at=NOW(3) WHERE request_id='{k3}' AND state='RETRY'")
++        done_row = wait(k3)
++        assert done_row['attempts'] >= 3 and done_row['resolution'] == 'HISTORY_REPAIRED' and done_row['app_id'] == i2, done_row
++        assert db(f"SELECT COUNT(*) FROM bocit_workflow.wf_operation WHERE request_id='{k3}' AND phase='COMPLETE' "
++                  f"AND instance_id='{done_row['execution_id']}' AND task_id='{done_row['task_id']}'") == '1'
++        assert db(f"SELECT COUNT(*) FROM bdap_recovery WHERE request_id='{k3}' AND payload IS NULL AND blocked_app IS NULL") == '1'
++        assert counts[k3, 'completeTask'] == 1, 'Restored recovery must NOT re-call engine completeTask'
++        assert current(i2)['task'] == 'opwttask', current(i2)
++        s_no, _, s_att = latest_snapshot_json(i2)
++        assert s_no == 1 and s_att['10'] == [{'name': 'mid-rec.txt', 'size': len(payload), 'sha256': digest, 'status': 'VERIFIED'}], s_att
++        review(i2, 'operator', 5)
++        assert current(i2)['status'] == 'c'
++        print(f'PASS D-12b #{i2}: mid-recovery missing file deferred commit (RETRY_LOCAL_COMMIT, 0 fake snap), restored -> HISTORY_REPAIRED verified snap #1', flush=True)
++        res['D12b_mid_recovery_missing_file'] = {
++            'app_id': i2,
++            'events_while_missing': ev_while_missing,
++            'final_events': events(k3),
++            'sha256': digest,
++        }
++    return res
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--mode', choices=('enabled', 'disabled', 'recovery'), default='enabled')
++    parser.add_argument('--out', default=str(ROOT / 'docs/approval/round2/d-rework/rereview-results.json'))
++    args = parser.parse_args()
++
++    for u in ('admin', 'reviewer', 'lead', 'operator', 'outside'):
++        request(u, APP + 'listPending', data={'pageNum': 1, 'pageSize': 1})
++
++    if args.mode == 'disabled':
++        report = {'D11_disabled_default': case_d11_disabled_mode()}
++    elif args.mode == 'recovery':
++        report = {'D12_recovery': case_d12_recovery_mode()}
++    else:
++        setup_test_fields()
++        report = {
++            'D1_supplement_only': case_d1_supplement_only(),
++            'D2_critical_change_and_reject': case_d2_critical_change_and_reject_preserves_snapshot(),
++            'D3a_clear_critical_field_and_restore': case_d3_clear_critical_field_and_restore(),
++            'D3b_clear_edge_semantics': case_d3b_clear_edge_semantics(),
++            'D4_attachment_same_size_replace_vs_unchanged': case_d4_attachment_same_size_replace_vs_unchanged(),
++            'D5_multilevel_repeated_returns': case_d5_multilevel_repeated_returns(),
++            'D6_form_version_upgrade': case_d6_form_version_upgrade(),
++            'D7_missing_snapshot_legacy': case_d7_missing_snapshot_legacy_compat(),
++            'D8_concurrent_edit_and_security': case_d8_concurrent_edit_and_security(),
++            'D9_unavailable_and_unreadable_attachments': case_d9_unavailable_and_unreadable_attachments(),
++            'D10_business_override_and_unclassified': case_d10_business_override_and_unclassified(),
++        }
++
++    out_path = Path(args.out)
++    out_path.parent.mkdir(parents=True, exist_ok=True)
++    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
++    print(f'PASS verify_rereview --mode {args.mode} ->', out_path, flush=True)
++
++
++if __name__ == '__main__':
++    main()

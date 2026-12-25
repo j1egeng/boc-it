@@ -3,6 +3,7 @@ package com.bocit.bdap.service;
 import com.bocit.bdap.domain.BdapApp;
 import com.bocit.bdap.domain.BdapBusiness;
 import com.bocit.bdap.service.ApprovalResubmitPolicy.*;
+import com.bocit.common.exception.BusinessException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -23,8 +24,11 @@ import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 /**
- * Persists structured snapshots of the most recent effective approval (answers + attachment versions),
- * resolves per-business/per-form-version field sensitivity rules, and records resubmit routing audits.
+ * Persists structured snapshots of the most recent effective approval (answers + verified attachment versions),
+ * resolves per-business/per-form-version field sensitivity rules, enforces pre-approval critical attachment
+ * verifiability, and records resubmit routing audits.
+ *
+ * Disabled by default (bocit.approval.rereview.enabled=false) to preserve pre-D routing until explicitly enabled.
  */
 @Service
 public class ApprovalSnapshotService {
@@ -35,13 +39,38 @@ public class ApprovalSnapshotService {
 
     @Autowired
     public ApprovalSnapshotService(DataSource source,
-            @Value("${bocit.approval.rereview.enabled:true}") boolean enabled) {
+            @Value("${bocit.approval.rereview.enabled:false}") boolean enabled) {
         this.db = new JdbcTemplate(source);
         this.enabled = enabled;
     }
 
     ApprovalSnapshotService(DataSource source) {
-        this(source, true);
+        this(source, false);
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    /**
+     * Pre-engine verification for APPROVE_INDEX: fails closed BEFORE enqueueing or advancing the workflow engine
+     * if any critical (or unclassified) attachment on this application is missing or unreadable on disk.
+     * Reviewers can still reject (action=1) or applicants can close, and once the file is restored approval succeeds.
+     */
+    public void verifyCriticalAttachmentsBeforeApprove(BdapApp app, BdapBusiness biz) {
+        if (!enabled || app == null || biz == null) return;
+        Long formId = biz.getFormId();
+        int currentFormVersion = loadFormVersion(formId);
+        Map<Long, QuestionMeta> questions = loadApplicantQuestions(formId);
+        Map<Long, FieldRule> rules = loadEffectiveRules(biz.getId(), formId, currentFormVersion);
+        Map<String, List<AttachmentVersion>> attachments = loadCurrentAttachments(app.getId(), questions);
+        List<String> unverifiable = ApprovalResubmitPolicy.findUnverifiableCriticalAttachments(questions, rules, attachments);
+        if (!unverifiable.isEmpty()) {
+            LOG.warn("Blocked approval before engine advancement due to unverifiable critical attachments app={} issues={}",
+                    app.getId(), unverifiable);
+            throw new BusinessException("关键附件不可核验，禁止审批通过（请恢复附件或驳回重提）："
+                    + String.join(", ", unverifiable));
+        }
     }
 
     /**
@@ -75,7 +104,7 @@ public class ApprovalSnapshotService {
             if (qnId == null || !questions.containsKey(qnId)) continue;
             ApprovalCommand.Upload up = entry.getValue();
             String safeName = Paths.get(up.name).getFileName().toString();
-            AttachmentVersion ver = new AttachmentVersion(safeName, up.bytes.length, sha256Hex(up.bytes));
+            AttachmentVersion ver = AttachmentVersion.verified(safeName, up.bytes.length, sha256Hex(up.bytes));
             proposedAttachments.computeIfAbsent(key, k -> new ArrayList<>()).add(ver);
         }
 
@@ -89,6 +118,9 @@ public class ApprovalSnapshotService {
     /**
      * Atomically capture the most recent effective approval snapshot when approval advances into execution (opwttask).
      * Idempotent by request_id (uk_snapshot_request).
+     * If a critical attachment vanished or became unreadable between prepare() and commit() (e.g., during recovery),
+     * throws a retryable IOException so recovery retries / escalates to MANUAL without writing an unverified baseline
+     * or duplicating engine advancement (workflow operationHistory replays HISTORY_APPLIED).
      */
     public void captureApprovedSnapshot(BdapApp app, Long approvedBy, String approvedTask,
                                         String approvedTaskId, String requestId) throws IOException {
@@ -100,8 +132,17 @@ public class ApprovalSnapshotService {
         Long formId = db.queryForObject("select form_id from bdap_business where id=?", Long.class, app.getBizId());
         int formVersion = loadFormVersion(formId);
         Map<Long, QuestionMeta> questions = loadApplicantQuestions(formId);
+        Map<Long, FieldRule> rules = loadEffectiveRules(app.getBizId(), formId, formVersion);
         Map<String, String> answers = loadCurrentAnswers(app.getId(), questions);
         Map<String, List<AttachmentVersion>> attachments = loadCurrentAttachments(app.getId(), questions);
+
+        List<String> unverifiable = ApprovalResubmitPolicy.findUnverifiableCriticalAttachments(questions, rules, attachments);
+        if (!unverifiable.isEmpty()) {
+            LOG.warn("Deferring snapshot commit due to unverifiable critical attachments app={} request={} issues={}",
+                    app.getId(), requestId, unverifiable);
+            throw new IOException("关键附件不可核验，暂无法生成审批快照（请恢复附件后重试/重新入队）："
+                    + String.join(", ", unverifiable));
+        }
 
         String answersJson = JSON.writeValueAsString(answers);
         String attachmentsJson = JSON.writeValueAsString(attachments);
@@ -226,11 +267,33 @@ public class ApprovalSnapshotService {
                     String fileName = rs.getString("file_name");
                     String filePath = rs.getString("file_path");
                     long size = parseSize(rs.getString("file_size"));
-                    String digest = fileDigest(filePath, size);
                     out.computeIfAbsent(String.valueOf(qnId), k -> new ArrayList<>())
-                            .add(new AttachmentVersion(fileName, size, digest));
+                            .add(inspectAttachment(fileName, filePath, size));
                 }, appId);
         return out;
+    }
+
+    /**
+     * Inspect an attachment file on disk without fabricating placeholder hashes.
+     * Distinguishes VERIFIED (real content SHA-256 + live byte length), MISSING, and READ_ERROR.
+     */
+    static AttachmentVersion inspectAttachment(String fileName, String filePath, long recordedSize) {
+        if (filePath == null || filePath.trim().isEmpty()) {
+            return AttachmentVersion.missing(fileName, recordedSize);
+        }
+        Path p = Paths.get(filePath);
+        if (Files.notExists(p)) {
+            return AttachmentVersion.missing(fileName, recordedSize);
+        }
+        if (!Files.isRegularFile(p)) {
+            return AttachmentVersion.readError(fileName, recordedSize);
+        }
+        try {
+            byte[] bytes = Files.readAllBytes(p);
+            return AttachmentVersion.verified(fileName, bytes.length, sha256Hex(bytes));
+        } catch (IOException | SecurityException ex) {
+            return AttachmentVersion.readError(fileName, recordedSize);
+        }
     }
 
     private static long parseSize(String raw) {
@@ -240,20 +303,6 @@ public class ApprovalSnapshotService {
         } catch (NumberFormatException e) {
             return 0L;
         }
-    }
-
-    private static String fileDigest(String filePath, long size) {
-        if (filePath != null && !filePath.trim().isEmpty()) {
-            Path p = Paths.get(filePath);
-            if (Files.isRegularFile(p)) {
-                try {
-                    return sha256Hex(Files.readAllBytes(p));
-                } catch (IOException ignored) {
-                    // Fallback to path/size fingerprint if disk file is unavailable in a unit fixture.
-                }
-            }
-        }
-        return sha256Hex(("missing:" + filePath + ":" + size).getBytes(StandardCharsets.UTF_8));
     }
 
     static String sha256Hex(byte[] bytes) {

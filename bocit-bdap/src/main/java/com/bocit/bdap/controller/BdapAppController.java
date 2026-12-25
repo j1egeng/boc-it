@@ -399,6 +399,7 @@ public class BdapAppController extends BaseController {
         mmap.put("appId", id);
         mmap.put("bizId", bdapApp.getBizId());
         mmap.put("appStatus", bdapApp.getStatus());
+        mmap.put("rereviewEnabled", snapshots.isEnabled());
         mmap.put("formId", biz.getFormId());
         mmap.put("username", user.getUserName());
         mmap.put("userDept", user.getDept().getDeptName());

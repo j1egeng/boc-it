@@ -194,6 +194,9 @@ public class ApprovalTransactions {
                 resubmitDecision = snapshots.evaluateReturnResubmit(app, biz, cmd);
                 engineCheck = resubmitDecision.engineCheck;
             } else {
+                if (action == APPROVE_INDEX) {
+                    snapshots.verifyCriticalAttachmentsBeforeApprove(app, biz);
+                }
                 engineCheck = ApprovalWorkflow.decision(app, action);
             }
         }

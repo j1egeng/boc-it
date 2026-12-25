@@ -1,5 +1,8 @@
 package com.bocit.bdap.service;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.util.*;
 
 /**
@@ -11,6 +14,10 @@ public final class ApprovalResubmitPolicy {
     public static final String ROUTE_RE_REVIEW = "RE_REVIEW";
     public static final String IMPACT_CRITICAL = "CRITICAL";
     public static final String IMPACT_SUPPLEMENT = "SUPPLEMENT";
+
+    public static final String ATTACHMENT_VERIFIED = "VERIFIED";
+    public static final String ATTACHMENT_MISSING = "MISSING";
+    public static final String ATTACHMENT_READ_ERROR = "READ_ERROR";
 
     private ApprovalResubmitPolicy() {}
 
@@ -42,17 +49,66 @@ public final class ApprovalResubmitPolicy {
         }
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static final class AttachmentVersion {
         public String name;
         public long size;
         public String sha256;
+        public String status;
 
         public AttachmentVersion() {}
 
         public AttachmentVersion(String name, long size, String sha256) {
+            this(name, size, sha256, ATTACHMENT_VERIFIED);
+        }
+
+        public AttachmentVersion(String name, long size, String sha256, String status) {
             this.name = name == null ? "" : name;
             this.size = size;
-            this.sha256 = sha256 == null ? "" : sha256;
+            this.sha256 = sha256;
+            this.status = status;
+        }
+
+        public static AttachmentVersion verified(String name, long size, String sha256) {
+            return new AttachmentVersion(name, size, sha256, ATTACHMENT_VERIFIED);
+        }
+
+        public static AttachmentVersion missing(String name, long size) {
+            return new AttachmentVersion(name, size, null, ATTACHMENT_MISSING);
+        }
+
+        public static AttachmentVersion readError(String name, long size) {
+            return new AttachmentVersion(name, size, null, ATTACHMENT_READ_ERROR);
+        }
+
+        /**
+         * Returns true ONLY when the entry carries a real 64-hex SHA-256 content digest and is not marked
+         * MISSING or READ_ERROR. Legacy snapshots written before explicit status tagging (status == null)
+         * are accepted here only if they carry a 64-hex digest; if a legacy snapshot held an old placeholder
+         * hash, a still-missing live file fails closed via live status=MISSING and a restored live file fails
+         * closed via digest mismatch (ATTACHMENT_CHANGED).
+         */
+        @JsonIgnore
+        public boolean isVerified() {
+            boolean hasDigest = sha256 != null && sha256.matches("[0-9a-f]{64}");
+            if (status == null || status.isEmpty()) {
+                return hasDigest;
+            }
+            return ATTACHMENT_VERIFIED.equals(status) && hasDigest;
+        }
+
+        @JsonIgnore
+        public String effectiveStatus() {
+            if (status != null && !status.isEmpty()) return status;
+            return isVerified() ? ATTACHMENT_VERIFIED : ATTACHMENT_READ_ERROR;
+        }
+
+        public boolean contentEquals(AttachmentVersion other) {
+            if (other == null) return false;
+            return isVerified() && other.isVerified()
+                    && size == other.size
+                    && Objects.equals(name, other.name)
+                    && Objects.equals(sha256, other.sha256);
         }
 
         @Override
@@ -62,12 +118,13 @@ public final class ApprovalResubmitPolicy {
             AttachmentVersion that = (AttachmentVersion) o;
             return size == that.size
                     && Objects.equals(name, that.name)
-                    && Objects.equals(sha256, that.sha256);
+                    && Objects.equals(sha256, that.sha256)
+                    && Objects.equals(effectiveStatus(), that.effectiveStatus());
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(name, size, sha256);
+            return Objects.hash(name, size, sha256, effectiveStatus());
         }
     }
 
@@ -117,6 +174,43 @@ public final class ApprovalResubmitPolicy {
     public static String normalizeValue(String raw) {
         if (raw == null) return "";
         return raw.replace("\r\n", "\n").replace('\r', '\n').trim();
+    }
+
+    public static boolean isCriticalUpload(FieldRule rule) {
+        return rule == null || !IMPACT_SUPPLEMENT.equalsIgnoreCase(rule.impactLevel);
+    }
+
+    /**
+     * Collect all unverifiable attachments belonging to critical (or unclassified) upload fields.
+     * Used before engine advancement on APPROVE and before capturing an approved snapshot.
+     */
+    public static List<String> findUnverifiableCriticalAttachments(
+            Map<Long, QuestionMeta> applicantQuestions,
+            Map<Long, FieldRule> rulesByQuestionId,
+            Map<String, List<AttachmentVersion>> attachments) {
+        List<String> failures = new ArrayList<>();
+        if (attachments == null || attachments.isEmpty()) return failures;
+        Map<Long, QuestionMeta> qMap = applicantQuestions == null ? Collections.emptyMap() : applicantQuestions;
+        Map<Long, FieldRule> rMap = rulesByQuestionId == null ? Collections.emptyMap() : rulesByQuestionId;
+        TreeSet<Long> uploadIds = new TreeSet<>();
+        for (String k : attachments.keySet()) {
+            Long id = parseId(k);
+            if (id != null) uploadIds.add(id);
+        }
+        for (Long qnId : uploadIds) {
+            QuestionMeta q = qMap.get(qnId);
+            if (q != null && !q.isUpload()) continue;
+            if (!isCriticalUpload(rMap.get(qnId))) continue;
+            List<AttachmentVersion> list = attachments.getOrDefault(String.valueOf(qnId), Collections.emptyList());
+            for (AttachmentVersion ver : list) {
+                if (ver == null || !ver.isVerified()) {
+                    String st = ver == null ? ATTACHMENT_READ_ERROR : ver.effectiveStatus();
+                    String nm = ver == null ? "" : ver.name;
+                    failures.add("qn=" + qnId + ":" + st + (nm.isEmpty() ? "" : ":" + nm));
+                }
+            }
+        }
+        return failures;
     }
 
     public static ResubmitDecision evaluate(
@@ -174,6 +268,7 @@ public final class ApprovalResubmitPolicy {
         }
 
         // 2. Compare attachment versions by form_qn_id (upload fields fail closed as CRITICAL unless explicitly SUPPLEMENT).
+        // Unverifiable attachments (MISSING / READ_ERROR / unverified snapshot baseline) ALWAYS force RE_REVIEW.
         TreeSet<Long> uploadIds = new TreeSet<>();
         for (String k : latestSnapshot.attachments.keySet()) {
             Long id = parseId(k);
@@ -188,13 +283,41 @@ public final class ApprovalResubmitPolicy {
         }
 
         for (Long qnId : uploadIds) {
+            FieldRule rule = rMap.get(qnId);
+            if (!isCriticalUpload(rule)) continue;
+
             String key = String.valueOf(qnId);
             List<AttachmentVersion> before = latestSnapshot.attachments.getOrDefault(key, Collections.emptyList());
             List<AttachmentVersion> after = propAtt.getOrDefault(key, Collections.emptyList());
-            if (before.equals(after)) continue;
 
-            FieldRule rule = rMap.get(qnId);
-            if (rule == null || !IMPACT_SUPPLEMENT.equalsIgnoreCase(rule.impactLevel)) {
+            boolean liveMissing = false;
+            boolean liveReadError = false;
+            for (AttachmentVersion ver : after) {
+                if (ver == null || !ver.isVerified()) {
+                    String st = ver == null ? ATTACHMENT_READ_ERROR : ver.effectiveStatus();
+                    if (ATTACHMENT_MISSING.equals(st)) liveMissing = true;
+                    else liveReadError = true;
+                }
+            }
+            if (liveMissing) {
+                reasons.add("ATTACHMENT_MISSING:" + qnId);
+            }
+            if (liveReadError) {
+                reasons.add("ATTACHMENT_READ_ERROR:" + qnId);
+            }
+
+            boolean snapUnverified = false;
+            for (AttachmentVersion ver : before) {
+                if (ver == null || !ver.isVerified()) {
+                    snapUnverified = true;
+                    break;
+                }
+            }
+            if (snapUnverified) {
+                reasons.add("SNAPSHOT_ATTACHMENT_UNVERIFIED:" + qnId);
+            }
+
+            if (!liveMissing && !liveReadError && !snapUnverified && !attachmentsContentEqual(before, after)) {
                 reasons.add("ATTACHMENT_CHANGED:" + qnId);
             }
         }
@@ -203,6 +326,14 @@ public final class ApprovalResubmitPolicy {
             return ResubmitDecision.reReview(latestSnapshot.snapshotNo, reasons);
         }
         return ResubmitDecision.directExecution(latestSnapshot.snapshotNo, Collections.singletonList("SUPPLEMENT_ONLY"));
+    }
+
+    private static boolean attachmentsContentEqual(List<AttachmentVersion> a, List<AttachmentVersion> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            if (!a.get(i).contentEquals(b.get(i))) return false;
+        }
+        return true;
     }
 
     private static boolean isUploadQuestion(Map<Long, QuestionMeta> qMap, long id) {

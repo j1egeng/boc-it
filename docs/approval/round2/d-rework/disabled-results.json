@@ -1,0 +1,12 @@
+{
+  "D11_disabled_default": {
+    "app_id": 1,
+    "audit": {
+      "enabled": false,
+      "latestSnapshot": null,
+      "snapshotCount": 0,
+      "resubmitHistory": []
+    },
+    "notice_hidden": true
+  }
+}

@@ -91,7 +91,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="formId != null  ">form_id,</if>
 			<if test="formQnId != null  ">form_qn_id,</if>
 			<if test="appId != null  ">app_id,</if>
-			<if test="ansValue != null  and ansValue != ''  ">ans_value,</if>
+			<if test="ansValue != null  ">ans_value,</if>
 			<if test="createdBy != null  ">created_by,</if>
 			<if test="createdTime != null  ">created_time,</if>
 			<if test="updatedBy != null  ">updated_by,</if>
@@ -103,7 +103,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			<if test="formId != null  ">#{formId},</if>
 			<if test="formQnId != null  ">#{formQnId},</if>
 			<if test="appId != null  ">#{appId},</if>
-			<if test="ansValue != null  and ansValue != ''  ">#{ansValue},</if>
+			<if test="ansValue != null  ">#{ansValue},</if>
 			<if test="createdBy != null  ">#{createdBy},</if>
 			<if test="createdTime != null  ">#{createdTime},</if>
 			<if test="updatedBy != null  ">#{updatedBy},</if>
@@ -118,7 +118,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="formId != null  ">form_id = #{formId},</if>
             <if test="formQnId != null  ">form_qn_id = #{formQnId},</if>
             <if test="appId != null  ">app_id = #{appId},</if>
-            <if test="ansValue != null  and ansValue != ''  ">ans_value = #{ansValue},</if>
+            <if test="ansValue != null  ">ans_value = #{ansValue},</if>
             <if test="createdBy != null  ">created_by = #{createdBy},</if>
             <if test="createdTime != null  ">created_time = #{createdTime},</if>
             <if test="updatedBy != null  ">updated_by = #{updatedBy},</if>

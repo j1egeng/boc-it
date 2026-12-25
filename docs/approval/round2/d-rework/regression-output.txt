@@ -1,0 +1,130 @@
+Batch D Rework Full Regression Verification (BOCIT_DATA_DIR=E:\bocit_drw_1798169585)
+
+=== [Reg-verify-state] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_state.py ===
+Action history: ['0', '4', '2']
+PASS #3 transfer once, task ID unchanged, old owner blocked, new owner approved
+Action history: ['0', '2']
+Action history: ['0', '2']
+PASS #4, #5 mixed batch isolated failures, replay safe, same outcome as single approval
+PASS #6 execution rejects approval, return needs reason, applicant may close
+PASS
+--- [Reg-verify-state] exit=0 elapsed=8.93s ---
+
+=== [Reg-verify-workflow] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_workflow.py ===
+Application 7 status r role developer
+Application 7 status c role None
+Action history: ['0', '1', '3', '2']
+Application 8 status x role None
+Application 9 status p role opwt_maker
+Application 9 status rt role developer
+Application 9 status p role opwt_maker
+Application 9 status c role None
+Action history: ['0', '2', '6', '3', '5']
+Application 10 status r role developer
+Application 10 status p role checker
+Application 10 status p role lead
+Application 10 status c role None
+Action history: ['0', '1', '3', '2', '1', '2', '2', '5']
+PASS
+--- [Reg-verify-workflow] exit=0 elapsed=5.79s ---
+
+=== [Reg-verify-approval] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_approval.py ===
+PASS role/department/applicant, release and reclaim, close and resubmit permissions
+#12 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#13 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#14 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#15 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#16 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#17 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#18 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#19 winner=reviewer2 claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#20 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+#21 winner=reviewer claims=1/2 duplicate replies=4/4 (done=1,pending=3) approvals=1
+Action history: ['0', '2', '1', '2', '2', '5']
+PASS repeated lead node, different keys racing to approve, engine and comments
+PASS batch ownership and duplicate approval
+PASS
+--- [Reg-verify-approval] exit=0 elapsed=27.54s ---
+
+=== [Reg-verify-notifications] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_notifications.py ===
+Checking assignment 25
+PASS #25 3 candidates, cross-user read denied, release and transfer, 1 reminder after repeated scans
+PASS #26 applicant excluded, 0 reminders after completion
+PASS #27 return and resubmit, only the new execution task alerted
+PASS #28 rejected then closed, 0 reminders after close
+PASS #29 4 injected failures, 1/2/4 minute backoff, manual queue, admin-only retry
+PASS #30 pending reconciliation hidden, 0 stale reminders, 1 completion after history repair
+PASS notification scenarios
+--- [Reg-verify-notifications] exit=0 elapsed=24.96s ---
+
+=== [Reg-verify-recovery] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_recovery.py ===
+#52 2 attempts: ACCEPTED RUNNING HISTORY_NOT_STARTED RETRY_ENGINE RUNNING HISTORY_STARTED DELIVERED
+#52 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '2']
+#53 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS mixed batch PENDING/DONE, isolated 503, replay safe
+#55 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_LOCAL_COMMIT RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+Action history: ['0', '2', '2', '5']
+#56 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS retry limit, manual queue, owner visibility, admin requeue
+PASS recovery scenarios
+--- [Reg-verify-recovery] exit=0 elapsed=44.38s ---
+
+=== [Reg-verify-recovery-ui] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_recovery.py --ui ===
+PASS browser completion callback, POSTs 1 status reads 3
+#57 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+--- [Reg-verify-recovery-ui] exit=0 elapsed=10.0s ---
+
+=== [Reg-b1-start] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --b1-test ===
+Local MySQL port: 38821
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [Reg-b1-start] exit=0 elapsed=29.25s ---
+
+=== [Reg-verify-b1-rework] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_b1_rework.py --out C:\Users\26514\.gemini\antigravity\brain\7435a15e-11b8-4305-8226-fbbde3dcfe2f\scratch\drw_b1.json ===
+PASS query_seq_bounds (500/1000/1500 completed -> sequences=0, in-flight preserved during overlap)
+PASS auto-done table refresh round 1 #58: DONE	2, comments=1, inList=False, listReads=1->2
+PASS auto-done table refresh round 2 #59: DONE	2, comments=1, inList=False, listReads=1->2
+Real 21-item batch appIds: 60..80 (21 apps)
+PASS real 21-item PENDING batch reload & DONE cleanup: {"postCount": 1, "actorId": 2, "submitted": 21, "pendingReturned": 21, "trackedBeforeReload": 21, "trackedAfterReload": 21, "panelRowsAfterReload": 21, "missingBeforeReload": 0, "missingAfterReload": 0, "exactSetMatch": true}
+PASS B1-R3 real late-get round 1 #81: DONE	2, comments=1, afterReload=[]
+PASS B1-R3 real late-get round 2 #82: DONE	2, comments=1, afterReload=[]
+PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure, B1-R4 quota lifecycle, B1-R3 out-of-order guards, coalesced refresh)
+Trace round 1 #83: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+Trace round 2 #84: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+Trace round 3 #85: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+PASS verify_b1_rework -> C:\Users\26514\.gemini\antigravity\brain\7435a15e-11b8-4305-8226-fbbde3dcfe2f\scratch\drw_b1.json
+--- [Reg-verify-b1-rework] exit=0 elapsed=61.17s ---
+
+=== [Reg-b1-stop] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Reg-b1-stop] exit=0 elapsed=7.72s ---
+
+=== [Reg-b2-start] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --b2-test ===
+Local MySQL port: 38821
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [Reg-b2-start] exit=0 elapsed=28.86s ---
+
+=== [Reg-verify-b2-1] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_b2.py --b2-1 --out C:\Users\26514\.gemini\antigravity\brain\7435a15e-11b8-4305-8226-fbbde3dcfe2f\scratch\drw_b2.json ===
+PASS B2-1 (b2_bounded_pool): normal_done_before_slow_release=19/19, normal_p50=1506.59ms, normal_p95=1900.22ms, total_batch=6475.93ms
+Saved raw B2 evidence to C:\Users\26514\.gemini\antigravity\brain\7435a15e-11b8-4305-8226-fbbde3dcfe2f\scratch\drw_b2.json
+PASS verify_b2
+--- [Reg-verify-b2-1] exit=0 elapsed=19.13s ---
+
+=== [Reg-final-audit-all] E:\Apps\Anaconda3\python.exe -X utf8 local/audit_notifications.py 1 105 ===
+Applications / completed / closed / invalid terminal fields 105 101 4 0
+Operations / matching receipts and finished tasks / pending or uncleared 337 337 0
+Historical tasks / distinct completed task receipts / active tasks 337 337 0
+Start receipts / distinct instances 105 105
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 587 587 3 0 0
+Completed / closed / completion cards / mismatches 101 4 101 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+--- [Reg-final-audit-all] exit=0 elapsed=2.32s ---
+
+=== [Reg-b2-stop] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Reg-b2-stop] exit=0 elapsed=7.67s ---

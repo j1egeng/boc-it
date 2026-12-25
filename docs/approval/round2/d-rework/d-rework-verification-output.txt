@@ -1,0 +1,123 @@
+Batch D Rework Isolated Verification (BOCIT_DATA_DIR=E:\bocit_drw_1798169585)
+
+=== [Start-default-disabled] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py ===
+Local MySQL port: 38821
+Installing the local demo database...
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [Start-default-disabled] exit=0 elapsed=54.87s ---
+
+=== [D11-disabled-default] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_rereview.py --mode disabled --out e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework\disabled-results.json ===
+PASS D-11 #1: disabled default hides UI notice, preserves pre-D direct routing, writes 0 snapshots/audits
+PASS verify_rereview --mode disabled -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework\disabled-results.json
+--- [D11-disabled-default] exit=0 elapsed=6.11s ---
+
+=== [Auditor-disabled] E:\Apps\Anaconda3\python.exe -X utf8 e:\study flies\秋招复习\项目\boc-it-D批次独立验收-20ef522\scripts\disabled.py ===
+id 2 audit {'enabled': False, 'latestSnapshot': None, 'snapshotCount': 0, 'resubmitHistory': []}
+page still promises automatic review for a critical change: False
+task after changing critical permission when disabled opwttask
+bdap_resubmit_audit 0
+bdap_approved_snapshot 0
+PASS disabled backend preserves pre-D routing and skips audit and snapshot writes
+--- [Auditor-disabled] exit=0 elapsed=2.83s ---
+
+=== [Stop-default-disabled] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Stop-default-disabled] exit=0 elapsed=7.71s ---
+
+=== [Start-rereview-enabled] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --rereview-enabled=true ===
+Local MySQL port: 38821
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [Start-rereview-enabled] exit=0 elapsed=28.81s ---
+
+=== [D1-to-D10-enabled] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_rereview.py --mode enabled --out e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework\rereview-results.json ===
+Action history: ['0', '2', '6', '3', '5']
+PASS D-1 #31: ordinary supplement routed directly to opwttask (same instance, snapshot unchanged)
+PASS D-2 #32: critical permission/window change forced RE_REVIEW; reject preserved snap #1; re-approve wrote snap #2
+PASS D-3a #33: explicit clear persisted [] before review, snap #1 preserved, snap #2="", restore triggered RE_REVIEW -> snap #3
+PASS D-3b #34: omitted field preserved, supplement clear persisted empty & direct, required clear rejected
+PASS D-4 #35: same-name same-size different-content attachment triggered RE_REVIEW with real SHA-256; unchanged went DIRECT_EXECUTION
+PASS D-5 #36: multi-level it-OPERATION-PLUS repeated returns & snapshot #1 -> #2 progression verified
+PASS D-6 #37: form version upgrade 1->2 failed closed into RE_REVIEW and captured v2 snapshot
+PASS D-7 #38: missing legacy snapshot failed closed (MISSING_SNAPSHOT) and recovered after re-approval
+PASS D-8 #39: concurrent resubmit 1-win/1-reject (winner=RE_REVIEW), idempotent replay safe, unauthorized audit denied
+PASS D-9a #40: missing critical attachment blocked initial approval BEFORE engine (0 side effects); succeeded after restore
+PASS D-9b #41: post-approval missing triggered ATTACHMENT_MISSING:10, blocked re-approve while missing, recovered cleanly after restore
+PASS D-9c #42: READ_ERROR (directory at file_path) triggered ATTACHMENT_READ_ERROR:10 and blocked approve until restored
+PASS D-9d #43: legacy placeholder snapshot rejected (ATTACHMENT_CHANGED:10) and upgraded to VERIFIED snap #2
+PASS D-10 #44/#45: business override & unclassified field fail-closed verified
+PASS verify_rereview --mode enabled -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework\rereview-results.json
+--- [D1-to-D10-enabled] exit=0 elapsed=29.89s ---
+
+=== [Auditor-repeat-clear] E:\Apps\Anaconda3\python.exe -X utf8 e:\study flies\秋招复习\项目\boc-it-D批次独立验收-20ef522\scripts\repeat-clear.py ===
+id 46 original answer [只读权限] original snapshot "只读权限"
+after explicit empty field 11, before re-approval usertask2 stored [] audit ["CRITICAL_FIELD_CLEARED:11"]
+after approval opwttask stored [] snapshot 2 ""
+after restoring old value RE_REVIEW ["CRITICAL_FIELD_CHANGED:11"] target usertask2
+--- [Auditor-repeat-clear] exit=0 elapsed=3.57s ---
+
+=== [Auditor-rules] E:\Apps\Anaconda3\python.exe -X utf8 e:\study flies\秋招复习\项目\boc-it-D批次独立验收-20ef522\scripts\rules.py ===
+application 47 RE_REVIEW ["CRITICAL_FIELD_CHANGED:13"] usertask2
+application 48 RE_REVIEW ["UNCLASSIFIED_FIELD_CHANGED:13"] usertask2
+PASS business override and unclassified change, local fixture rules restored
+--- [Auditor-rules] exit=0 elapsed=3.54s ---
+
+=== [Stop-rereview-enabled] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Stop-rereview-enabled] exit=0 elapsed=7.69s ---
+
+=== [Start-recovery-rereview] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --recovery-test --rereview-enabled=true ===
+Local MySQL port: 38821
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [Start-recovery-rereview] exit=0 elapsed=28.89s ---
+
+=== [D12-recovery-and-mid-vanish] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_rereview.py --mode recovery --out e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework\recovery-d-results.json ===
+#49 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+#49 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+PASS D-12a #49: double lost reply repaired (HISTORY_REPAIRED), 1 completeTask each, 1 audit, 2 verified snapshots
+PASS D-12b #50: mid-recovery missing file deferred commit (RETRY_LOCAL_COMMIT, 0 fake snap), restored -> HISTORY_REPAIRED verified snap #1
+PASS verify_rereview --mode recovery -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework\recovery-d-results.json
+--- [D12-recovery-and-mid-vanish] exit=0 elapsed=22.37s ---
+
+=== [Auditor-recover-d] E:\Apps\Anaconda3\python.exe -X utf8 e:\study flies\秋招复习\项目\boc-it-D批次独立验收-20ef522\scripts\recover-d.py ===
+#51 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+after resubmit recovery 51 usertask2 1 RE_REVIEW
+#51 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+after re-approval recovery 51 opwttask snapshots 2 audits 1
+PASS two lost replies; no duplicate snapshot, receipt or audit
+--- [Auditor-recover-d] exit=0 elapsed=12.07s ---
+
+=== [Independent-DB-and-DDL-Audit] ===
+
+=== [Audit-notifications-all] E:\Apps\Anaconda3\python.exe -X utf8 local/audit_notifications.py 1 57 ===
+Applications / completed / closed / invalid terminal fields 57 53 4 0
+Operations / matching receipts and finished tasks / pending or uncleared 241 241 0
+Historical tasks / distinct completed task receipts / active tasks 241 241 0
+Start receipts / distinct instances 57 57
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 395 395 3 0 0
+Completed / closed / completion cards / mismatches 53 4 53 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+--- [Audit-notifications-all] exit=0 elapsed=2.28s ---
+check non_terminal_apps = 0
+check orphan_instances = 0
+check duplicate_receipts = 0
+check uncleared_recovery = 0
+check live_tasks = 0
+check remaining_triggers = 0
+check extra_final_events = 0
+Verified all 40 bdap_approved_snapshot rows (excluding D-9d synthetic legacy snap #1) carry only VERIFIED attachments with 64-hex SHA-256
+PASS disposable-schema DDL rollback (x2) & reinstall (x2): core_preserved=[57, 239, 9], prior_D=[40, 26, 12], post_reinstall_D=[0, 0, 2] (structure + 2 default seeds only; history requires backup)
+FINAL COUNTS (apps, wf_ops, inbox_cards, snapshots, audits): 57	298	395	40	26
+
+=== [Stop-recovery-rereview] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Stop-recovery-rereview] exit=0 elapsed=7.84s ---
+
+=== [Final-stop] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Final-stop] exit=0 elapsed=2.98s ---
