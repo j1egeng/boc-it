@@ -6,6 +6,8 @@ bocit:
   addressEnabled: false
   approval:
     reminder-minutes: 1440
+    rereview:
+      enabled: false
   query:
     deferred-join: true
 logging:

@@ -1,0 +1,8 @@
+=== EXPLAIN (500+ rows cloned schema) ===
+-- loadCurrentAnswers:
+1	SIMPLE	bdap_form_qn_ans	NULL	ref	ix_qn_ans_app_id	ix_qn_ans_app_id	5	const	1	100.00	NULL
+
+-- loadCurrentAttachments:
+1	SIMPLE	att	NULL	ref	ix_attachment_app_id	ix_attachment_app_id	5	const	1	100.00	Using where
+
+1	SIMPLE	ans	NULL	eq_ref	PRIMARY	PRIMARY	8	d_rework_r2_ddl_dryrun.att.form_qn_ans_id	1	100.00	NULL

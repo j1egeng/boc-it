@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import javax.sql.DataSource;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,9 +25,15 @@ import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 /**
- * Persists structured snapshots of the most recent effective approval (answers + verified attachment versions),
+ * Persists structured snapshots of the most recent effective approval (answers + active verified attachment versions),
  * resolves per-business/per-form-version field sensitivity rules, enforces pre-approval critical attachment
- * verifiability, and records resubmit routing audits.
+ * verifiability for workflows with execution-return semantics (it-OPERATION, it-OPERATION-PLUS), and records
+ * resubmit routing audits.
+ *
+ * Active attachment semantics: for each upload question (form_qn_id), the newest bdap_attachment row (highest id)
+ * is the current effective attachment while older rows remain in bdap_attachment for audit history. Re-uploading
+ * after rejection supersedes a missing old attachment on that field while still triggering ATTACHMENT_CHANGED on
+ * return-resubmit comparisons.
  *
  * Disabled by default (bocit.approval.rereview.enabled=false) to preserve pre-D routing until explicitly enabled.
  */
@@ -34,6 +41,10 @@ import java.util.*;
 public class ApprovalSnapshotService {
     private static final Logger LOG = LoggerFactory.getLogger(ApprovalSnapshotService.class);
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int STREAM_BUFFER_SIZE = 8192;
+    private static final Set<String> SUPPORTED_WORKFLOWS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("it-OPERATION", "it-OPERATION-PLUS")));
+
     private final JdbcTemplate db;
     private final boolean enabled;
 
@@ -52,13 +63,19 @@ public class ApprovalSnapshotService {
         return enabled;
     }
 
+    /** Only workflows with an execution node (opwttask) and return-resubmit cycle participate in Batch D. */
+    public static boolean isApplicableWorkflow(String workflowId) {
+        return workflowId != null && SUPPORTED_WORKFLOWS.contains(workflowId);
+    }
+
     /**
      * Pre-engine verification for APPROVE_INDEX: fails closed BEFORE enqueueing or advancing the workflow engine
-     * if any critical (or unclassified) attachment on this application is missing or unreadable on disk.
-     * Reviewers can still reject (action=1) or applicants can close, and once the file is restored approval succeeds.
+     * if any active critical (or unclassified) attachment on an applicable workflow (it-OPERATION / it-OPERATION-PLUS)
+     * is missing or unreadable on disk. Workflows without execution-return semantics (e.g. it-COMMON) are unaffected.
+     * Reviewers can reject (action=1) so the applicant can re-upload a valid replacement, or ops can restore the file.
      */
     public void verifyCriticalAttachmentsBeforeApprove(BdapApp app, BdapBusiness biz) {
-        if (!enabled || app == null || biz == null) return;
+        if (!enabled || app == null || biz == null || !isApplicableWorkflow(app.getWorkflowId())) return;
         Long formId = biz.getFormId();
         int currentFormVersion = loadFormVersion(formId);
         Map<Long, QuestionMeta> questions = loadApplicantQuestions(formId);
@@ -66,8 +83,8 @@ public class ApprovalSnapshotService {
         Map<String, List<AttachmentVersion>> attachments = loadCurrentAttachments(app.getId(), questions);
         List<String> unverifiable = ApprovalResubmitPolicy.findUnverifiableCriticalAttachments(questions, rules, attachments);
         if (!unverifiable.isEmpty()) {
-            LOG.warn("Blocked approval before engine advancement due to unverifiable critical attachments app={} issues={}",
-                    app.getId(), unverifiable);
+            LOG.warn("Blocked approval before engine advancement due to unverifiable critical attachments app={} workflow={} issues={}",
+                    app.getId(), app.getWorkflowId(), unverifiable);
             throw new BusinessException("关键附件不可核验，禁止审批通过（请恢复附件或驳回重提）："
                     + String.join(", ", unverifiable));
         }
@@ -78,7 +95,7 @@ public class ApprovalSnapshotService {
      * Runs inside ApprovalTransactions.prepare() while the application row lock is held.
      */
     public ResubmitDecision evaluateReturnResubmit(BdapApp app, BdapBusiness biz, ApprovalCommand cmd) throws IOException {
-        if (!enabled) {
+        if (!enabled || app == null || biz == null || !isApplicableWorkflow(app.getWorkflowId())) {
             return ResubmitDecision.directExecution(null, Collections.singletonList("REREVIEW_DISABLED"));
         }
         Long formId = biz.getFormId();
@@ -87,7 +104,7 @@ public class ApprovalSnapshotService {
         Map<Long, FieldRule> rules = loadEffectiveRules(biz.getId(), formId, currentFormVersion);
         ApprovedSnapshot latest = loadLatestSnapshot(app.getId());
 
-        // Project exact post-resubmit state: current DB values overlaid by incoming command answers & uploads.
+        // Project exact post-resubmit state: current DB values overlaid by incoming command answers & active uploads.
         Map<String, String> proposedAnswers = loadCurrentAnswers(app.getId(), questions);
         for (Map.Entry<String, String> entry : cmd.answers.entrySet()) {
             String key = entry.getKey();
@@ -105,11 +122,12 @@ public class ApprovalSnapshotService {
             ApprovalCommand.Upload up = entry.getValue();
             String safeName = Paths.get(up.name).getFileName().toString();
             AttachmentVersion ver = AttachmentVersion.verified(safeName, up.bytes.length, sha256Hex(up.bytes));
-            proposedAttachments.computeIfAbsent(key, k -> new ArrayList<>()).add(ver);
+            // A new upload for form_qn_id becomes the new active effective attachment for that field.
+            proposedAttachments.put(key, Collections.singletonList(ver));
         }
 
         ResubmitDecision decision = ApprovalResubmitPolicy.evaluate(
-                latest, currentFormVersion, questions, rules, proposedAnswers, proposedAttachments);
+                latest, formId, currentFormVersion, questions, rules, proposedAnswers, proposedAttachments);
         LOG.info("Return resubmit evaluated app={} snapshotNo={} route={} check={} reasons={}",
                 app.getId(), decision.baselineSnapshotNo, decision.routeDecision, decision.engineCheck, decision.reasons);
         return decision;
@@ -118,13 +136,13 @@ public class ApprovalSnapshotService {
     /**
      * Atomically capture the most recent effective approval snapshot when approval advances into execution (opwttask).
      * Idempotent by request_id (uk_snapshot_request).
-     * If a critical attachment vanished or became unreadable between prepare() and commit() (e.g., during recovery),
+     * If an active critical attachment vanished or became unreadable between prepare() and commit(),
      * throws a retryable IOException so recovery retries / escalates to MANUAL without writing an unverified baseline
      * or duplicating engine advancement (workflow operationHistory replays HISTORY_APPLIED).
      */
     public void captureApprovedSnapshot(BdapApp app, Long approvedBy, String approvedTask,
                                         String approvedTaskId, String requestId) throws IOException {
-        if (!enabled) return;
+        if (!enabled || app == null || !isApplicableWorkflow(app.getWorkflowId())) return;
         Integer exists = db.queryForObject(
                 "select count(*) from bdap_approved_snapshot where request_id=?", Integer.class, requestId);
         if (exists != null && exists > 0) return;
@@ -160,8 +178,8 @@ public class ApprovalSnapshotService {
                         "values(?,?,?,?,?,?,?,?,?,?,?,?)",
                 app.getId(), nextNo, app.getBizId(), formId, formVersion, approvedBy, approvedTask,
                 approvedTaskId, requestId, answersJson, attachmentsJson, digest);
-        LOG.info("Captured approved snapshot app={} snapshotNo={} formVersion={} task={} request={}",
-                app.getId(), nextNo, formVersion, approvedTask, requestId);
+        LOG.info("Captured approved snapshot app={} snapshotNo={} formId={} formVersion={} task={} request={}",
+                app.getId(), nextNo, formId, formVersion, approvedTask, requestId);
     }
 
     /** Record structured resubmit routing audit atomically during commit (idempotent by request_id). */
@@ -229,7 +247,7 @@ public class ApprovalSnapshotService {
 
     private ApprovedSnapshot loadLatestSnapshot(Integer appId) throws IOException {
         List<Map<String, Object>> rows = db.queryForList(
-                "select snapshot_no, form_version, answers_json, attachments_json " +
+                "select snapshot_no, form_id, form_version, answers_json, attachments_json " +
                         "from bdap_approved_snapshot where app_id=? order by snapshot_no desc limit 1", appId);
         if (rows.isEmpty()) return null;
         Map<String, Object> row = rows.get(0);
@@ -239,6 +257,7 @@ public class ApprovalSnapshotService {
                 new TypeReference<TreeMap<String, List<AttachmentVersion>>>() {});
         return new ApprovedSnapshot(
                 ((Number) row.get("snapshot_no")).intValue(),
+                ((Number) row.get("form_id")).longValue(),
                 ((Number) row.get("form_version")).intValue(),
                 ans, att);
     }
@@ -256,26 +275,47 @@ public class ApprovalSnapshotService {
         return out;
     }
 
+    private static final class AttachmentRow {
+        final String fileName;
+        final String filePath;
+        final long recordedSize;
+
+        AttachmentRow(String fileName, String filePath, long recordedSize) {
+            this.fileName = fileName;
+            this.filePath = filePath;
+            this.recordedSize = recordedSize;
+        }
+    }
+
+    /**
+     * Load the current effective (latest by att.id) attachment for each applicant upload question,
+     * keeping superseded historical rows intact in bdap_attachment for audit history without reading them from disk.
+     */
     private Map<String, List<AttachmentVersion>> loadCurrentAttachments(Integer appId, Map<Long, QuestionMeta> applicantQuestions) {
-        Map<String, List<AttachmentVersion>> out = new TreeMap<>();
+        Map<Long, AttachmentRow> latestByQn = new LinkedHashMap<>();
         db.query("select att.id, ans.form_qn_id, att.file_name, att.file_path, att.file_size " +
                         "from bdap_attachment att join bdap_form_qn_ans ans on ans.id = att.form_qn_ans_id " +
                         "where att.app_id=? order by att.id asc",
                 rs -> {
                     long qnId = rs.getLong("form_qn_id");
                     if (!applicantQuestions.containsKey(qnId)) return;
-                    String fileName = rs.getString("file_name");
-                    String filePath = rs.getString("file_path");
-                    long size = parseSize(rs.getString("file_size"));
-                    out.computeIfAbsent(String.valueOf(qnId), k -> new ArrayList<>())
-                            .add(inspectAttachment(fileName, filePath, size));
+                    latestByQn.put(qnId, new AttachmentRow(
+                            rs.getString("file_name"),
+                            rs.getString("file_path"),
+                            parseSize(rs.getString("file_size"))));
                 }, appId);
+        Map<String, List<AttachmentVersion>> out = new TreeMap<>();
+        for (Map.Entry<Long, AttachmentRow> e : latestByQn.entrySet()) {
+            AttachmentRow row = e.getValue();
+            out.put(String.valueOf(e.getKey()),
+                    Collections.singletonList(inspectAttachment(row.fileName, row.filePath, row.recordedSize)));
+        }
         return out;
     }
 
     /**
-     * Inspect an attachment file on disk without fabricating placeholder hashes.
-     * Distinguishes VERIFIED (real content SHA-256 + live byte length), MISSING, and READ_ERROR.
+     * Inspect an attachment file on disk using fixed 8KB streaming I/O (O(1) heap memory) without fabricating
+     * placeholder hashes. Distinguishes VERIFIED (real content SHA-256 + live byte length), MISSING, and READ_ERROR.
      */
     static AttachmentVersion inspectAttachment(String fileName, String filePath, long recordedSize) {
         if (filePath == null || filePath.trim().isEmpty()) {
@@ -288,9 +328,18 @@ public class ApprovalSnapshotService {
         if (!Files.isRegularFile(p)) {
             return AttachmentVersion.readError(fileName, recordedSize);
         }
-        try {
-            byte[] bytes = Files.readAllBytes(p);
-            return AttachmentVersion.verified(fileName, bytes.length, sha256Hex(bytes));
+        try (InputStream in = Files.newInputStream(p)) {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[STREAM_BUFFER_SIZE];
+            long total = 0L;
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                md.update(buf, 0, n);
+                total += n;
+            }
+            return AttachmentVersion.verified(fileName, total, toHex(md.digest()));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
         } catch (IOException | SecurityException ex) {
             return AttachmentVersion.readError(fileName, recordedSize);
         }
@@ -307,14 +356,17 @@ public class ApprovalSnapshotService {
 
     static String sha256Hex(byte[] bytes) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
-            StringBuilder sb = new StringBuilder(digest.length * 2);
-            for (byte b : digest) {
-                sb.append(String.format("%02x", b & 0xff));
-            }
-            return sb.toString();
+            return toHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
+    }
+
+    private static String toHex(byte[] digest) {
+        StringBuilder sb = new StringBuilder(digest.length * 2);
+        for (byte b : digest) {
+            sb.append(String.format("%02x", b & 0xff));
+        }
+        return sb.toString();
     }
 }

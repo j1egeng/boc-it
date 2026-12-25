@@ -1,0 +1,389 @@
+{
+  "D1_supplement_only": {
+    "app_id": 31,
+    "audit": {
+      "enabled": true,
+      "latestSnapshot": {
+        "snapshot_no": 1,
+        "biz_id": 2,
+        "form_id": 1,
+        "form_version": 1,
+        "approved_by": 2,
+        "approved_task": "usertask2",
+        "approved_task_id": "2515",
+        "request_id": "a9ee997a-2c53-4cb5-b7ec-b8a5157ed311",
+        "snapshot_digest": "dbcb4bd85e7b184d7afb55040c6b81c18016f46c78d7851cad58b3096a9f3a81",
+        "created_at": "2026-12-25 13:11:15"
+      },
+      "snapshotCount": 1,
+      "resubmitHistory": [
+        {
+          "request_id": "88c8d7bc-1639-4ec2-a45b-92e3c0214a4d",
+          "app_id": 31,
+          "snapshot_no": 1,
+          "route_decision": "DIRECT_EXECUTION",
+          "engine_check": "3",
+          "reasons_json": "[\"SUPPLEMENT_ONLY\"]",
+          "created_at": "2026-12-25 13:11:15"
+        }
+      ]
+    }
+  },
+  "D2_critical_change_and_reject": {
+    "app_id": 32,
+    "audit": {
+      "enabled": true,
+      "latestSnapshot": {
+        "snapshot_no": 2,
+        "biz_id": 2,
+        "form_id": 1,
+        "form_version": 1,
+        "approved_by": 2,
+        "approved_task": "usertask2",
+        "approved_task_id": "2569",
+        "request_id": "04bfb62d-be56-48ab-8c69-080039e4d9cb",
+        "snapshot_digest": "00ec510fd3dd763aa364dcd34788b80dc70e89a2dce64ba9c0e40f056f8af529",
+        "created_at": "2026-12-25 13:11:17"
+      },
+      "snapshotCount": 2,
+      "resubmitHistory": [
+        {
+          "request_id": "9bee81be-9aac-4c8e-99b5-7883b66ce563",
+          "app_id": 32,
+          "snapshot_no": 1,
+          "route_decision": "RE_REVIEW",
+          "engine_check": "2",
+          "reasons_json": "[\"CRITICAL_FIELD_CHANGED:11\",\"CRITICAL_FIELD_CHANGED:12\"]",
+          "created_at": "2026-12-25 13:11:16"
+        }
+      ]
+    }
+  },
+  "D3a_clear_critical_field_and_restore": {
+    "app_id": 33,
+    "audit": {
+      "enabled": true,
+      "latestSnapshot": {
+        "snapshot_no": 3,
+        "biz_id": 2,
+        "form_id": 1,
+        "form_version": 1,
+        "approved_by": 2,
+        "approved_task": "usertask2",
+        "approved_task_id": "2617",
+        "request_id": "4b73cfb8-95ea-412b-ba66-5c34ebe93a76",
+        "snapshot_digest": "942fec018d7d95075e58cd9a2381322c504d88794aa58027880ab22b85839493",
+        "created_at": "2026-12-25 13:11:20"
+      },
+      "snapshotCount": 3,
+      "resubmitHistory": [
+        {
+          "request_id": "066ea36c-53c9-422d-8fe0-f3d1df196168",
+          "app_id": 33,
+          "snapshot_no": 1,
+          "route_decision": "RE_REVIEW",
+          "engine_check": "2",
+          "reasons_json": "[\"CRITICAL_FIELD_CLEARED:11\"]",
+          "created_at": "2026-12-25 13:11:18"
+        },
+        {
+          "request_id": "78745269-a196-446b-9b10-7352a425b6c8",
+          "app_id": 33,
+          "snapshot_no": 2,
+          "route_decision": "RE_REVIEW",
+          "engine_check": "2",
+          "reasons_json": "[\"CRITICAL_FIELD_CHANGED:11\"]",
+          "created_at": "2026-12-25 13:11:20"
+        }
+      ]
+    },
+    "snap2_11": "",
+    "snap3_11": "只读权限"
+  },
+  "D3b_clear_edge_semantics": {
+    "app_id": 34,
+    "perm_11": "[保留权限]",
+    "notes_13": "[]"
+  },
+  "D4_attachment_same_size_replace_vs_unchanged": {
+    "app_id": 35,
+    "audit": {
+      "enabled": true,
+      "latestSnapshot": {
+        "snapshot_no": 2,
+        "biz_id": 2,
+        "form_id": 1,
+        "form_version": 1,
+        "approved_by": 2,
+        "approved_task": "usertask2",
+        "approved_task_id": "2685",
+        "request_id": "d217a7af-e143-44b3-940a-8209ccbabef0",
+        "snapshot_digest": "dd3afcc548edf4d15d228afb7b80de24e7bb972328bd37181e4bb5513c4d3b3a",
+        "created_at": "2026-12-25 13:11:24"
+      },
+      "snapshotCount": 2,
+      "resubmitHistory": [
+        {
+          "request_id": "d2239346-dfe1-4810-9ae6-3e1d8e925990",
+          "app_id": 35,
+          "snapshot_no": 1,
+          "route_decision": "RE_REVIEW",
+          "engine_check": "2",
+          "reasons_json": "[\"ATTACHMENT_CHANGED:10\"]",
+          "created_at": "2026-12-25 13:11:24"
+        },
+        {
+          "request_id": "be895a38-ccc1-4564-898f-7699b5855c83",
+          "app_id": 35,
+          "snapshot_no": 2,
+          "route_decision": "DIRECT_EXECUTION",
+          "engine_check": "3",
+          "reasons_json": "[\"SUPPLEMENT_ONLY\"]",
+          "created_at": "2026-12-25 13:11:25"
+        }
+      ]
+    },
+    "sha256_v1": "735624b2ad596109e7a4f74fd9a46f0d102ac12c38e15394816b52f6837ab64b",
+    "sha256_v2": "01fa03f96a6e2b678e598ef90c6ab739e274e3503145097469fab0305e6bd25d"
+  },
+  "D5_multilevel_repeated_returns": {
+    "app_id": 36,
+    "audit": {
+      "enabled": true,
+      "latestSnapshot": {
+        "snapshot_no": 2,
+        "biz_id": 3,
+        "form_id": 1,
+        "form_version": 1,
+        "approved_by": 2,
+        "approved_task": "usertask3",
+        "approved_task_id": "2746",
+        "request_id": "968d7aa5-b993-4963-8298-b30610a15f8f",
+        "snapshot_digest": "6428a8895f3b6168a751d277c29768d58f1de210d7153db7aaa301ef5a97442f",
+        "created_at": "2026-12-25 13:11:27"
+      },
+      "snapshotCount": 2,
+      "resubmitHistory": [
+        {
+          "request_id": "90f8c8bb-9bc1-47d0-971e-65ec33ea090f",
+          "app_id": 36,
+          "snapshot_no": 1,
+          "route_decision": "DIRECT_EXECUTION",
+          "engine_check": "3",
+          "reasons_json": "[\"SUPPLEMENT_ONLY\"]",
+          "created_at": "2026-12-25 13:11:26"
+        },
+        {
+          "request_id": "36d71c62-fbaa-49cd-b080-8b2b3732641a",
+          "app_id": 36,
+          "snapshot_no": 1,
+          "route_decision": "RE_REVIEW",
+          "engine_check": "2",
+          "reasons_json": "[\"CRITICAL_FIELD_CHANGED:1\"]",
+          "created_at": "2026-12-25 13:11:26"
+        },
+        {
+          "request_id": "07686c9c-2d18-405d-9b95-15f140d114c0",
+          "app_id": 36,
+          "snapshot_no": 2,
+          "route_decision": "DIRECT_EXECUTION",
+          "engine_check": "3",
+          "reasons_json": "[\"SUPPLEMENT_ONLY\"]",
+          "created_at": "2026-12-25 13:11:27"
+        }
+      ]
+    }
+  },
+  "D6_form_version_upgrade": {
+    "app_id": 37,
+    "audit": {
+      "enabled": true,
+      "latestSnapshot": {
+        "snapshot_no": 2,
+        "biz_id": 2,
+        "form_id": 1,
+        "form_version": 2,
+        "approved_by": 2,
+        "approved_task": "usertask2",
+        "approved_task_id": "2790",
+        "request_id": "c098a450-9677-4641-a422-c3d09166f3c6",
+        "snapshot_digest": "aad255870c2bb11433c56cf52f2284589166a0447a5b705e453071a41a91dcbc",
+        "created_at": "2026-12-25 13:11:28"
+      },
+      "snapshotCount": 2,
+      "resubmitHistory": [
+        {
+          "request_id": "1074fd30-5f97-49f7-8f91-3e8eb5320c33",
+          "app_id": 37,
+          "snapshot_no": 1,
+          "route_decision": "RE_REVIEW",
+          "engine_check": "2",
+          "reasons_json": "[\"FORM_VERSION_UPGRADED:1->2\"]",
+          "created_at": "2026-12-25 13:11:28"
+        }
+      ]
+    }
+  },
+  "D7_missing_snapshot_legacy": {
+    "app_id": 38,
+    "audit": {
+      "enabled": true,
+      "latestSnapshot": {
+        "snapshot_no": 1,
+        "biz_id": 2,
+        "form_id": 1,
+        "form_version": 1,
+        "approved_by": 2,
+        "approved_task": "usertask2",
+        "approved_task_id": "2826",
+        "request_id": "3c3b1be5-7f35-4c47-b7e1-6b931a49b60a",
+        "snapshot_digest": "cc16eb832afd4ae8adb44ed9ec342a88eb2d1a6040ab5115ed6d27d0dda3ebc3",
+        "created_at": "2026-12-25 13:11:30"
+      },
+      "snapshotCount": 1,
+      "resubmitHistory": [
+        {
+          "request_id": "148b9151-e1ef-47f3-8713-0eb998179f98",
+          "app_id": 38,
+          "snapshot_no": null,
+          "route_decision": "RE_REVIEW",
+          "engine_check": "2",
+          "reasons_json": "[\"MISSING_SNAPSHOT\"]",
+          "created_at": "2026-12-25 13:11:30"
+        },
+        {
+          "request_id": "e7721ba3-972c-4c19-95fe-6080a66ed85e",
+          "app_id": 38,
+          "snapshot_no": 1,
+          "route_decision": "DIRECT_EXECUTION",
+          "engine_check": "3",
+          "reasons_json": "[\"SUPPLEMENT_ONLY\"]",
+          "created_at": "2026-12-25 13:11:30"
+        }
+      ]
+    }
+  },
+  "D8_concurrent_edit_and_security": {
+    "app_id": 39,
+    "winner_route": "DIRECT_EXECUTION",
+    "audit": {
+      "enabled": true,
+      "latestSnapshot": {
+        "snapshot_no": 1,
+        "biz_id": 2,
+        "form_id": 1,
+        "form_version": 1,
+        "approved_by": 2,
+        "approved_task": "usertask2",
+        "approved_task_id": "2856",
+        "request_id": "d997b69c-855c-4738-9ce5-d7a34a70ff0d",
+        "snapshot_digest": "6a004a7d7c938b8eed24abf9483ea8772e918ed0ae68f082222e429dc14dc7a2",
+        "created_at": "2026-12-25 13:11:31"
+      },
+      "snapshotCount": 1,
+      "resubmitHistory": [
+        {
+          "request_id": "a89850a7-ec9f-46f1-8466-1aec320bfc57",
+          "app_id": 39,
+          "snapshot_no": 1,
+          "route_decision": "DIRECT_EXECUTION",
+          "engine_check": "3",
+          "reasons_json": "[\"SUPPLEMENT_ONLY\"]",
+          "created_at": "2026-12-25 13:11:31"
+        }
+      ]
+    }
+  },
+  "D9_unavailable_and_unreadable_attachments": {
+    "D9a_pre_approve_missing": {
+      "app_id": 40,
+      "blocked_msg": "关键附件不可核验，禁止审批通过（请恢复附件或驳回重提）：qn=10:MISSING:pre-plan.txt",
+      "sha256": "0586a5e0e1960309a09c92c1a003a9369e77a24a681a3da67734110b9e8943f0"
+    },
+    "D9b_post_approve_missing": {
+      "app_id": 41,
+      "blocked_msg": "关键附件不可核验，禁止审批通过（请恢复附件或驳回重提）：qn=10:MISSING:test-plan.txt",
+      "audit": {
+        "enabled": true,
+        "latestSnapshot": {
+          "snapshot_no": 2,
+          "biz_id": 2,
+          "form_id": 1,
+          "form_version": 1,
+          "approved_by": 2,
+          "approved_task": "usertask2",
+          "approved_task_id": "2926",
+          "request_id": "6baf8ee5-5b59-4099-8bc4-7a8a5e99e03c",
+          "snapshot_digest": "033df9e9253f5ddefa06b23614798f5a2ac19c95a3814df7e8bfa7b5b5d9a651",
+          "created_at": "2026-12-25 13:11:34"
+        },
+        "snapshotCount": 2,
+        "resubmitHistory": [
+          {
+            "request_id": "37686cce-1c6b-4131-ba7b-ede53b0ae635",
+            "app_id": 41,
+            "snapshot_no": 1,
+            "route_decision": "RE_REVIEW",
+            "engine_check": "2",
+            "reasons_json": "[\"ATTACHMENT_MISSING:10\"]",
+            "created_at": "2026-12-25 13:11:34"
+          },
+          {
+            "request_id": "003f2721-5f21-4a56-8294-809fa5313d5e",
+            "app_id": 41,
+            "snapshot_no": 2,
+            "route_decision": "DIRECT_EXECUTION",
+            "engine_check": "3",
+            "reasons_json": "[\"SUPPLEMENT_ONLY\"]",
+            "created_at": "2026-12-25 13:11:35"
+          }
+        ]
+      }
+    },
+    "D9c_read_error": {
+      "app_id": 42,
+      "blocked_msg": "关键附件不可核验，禁止审批通过（请恢复附件或驳回重提）：qn=10:READ_ERROR:dir-plan.txt"
+    },
+    "D9d_legacy_placeholder": {
+      "app_id": 43,
+      "reasons": [
+        "ATTACHMENT_CHANGED:10"
+      ]
+    }
+  },
+  "D10_business_override_and_unclassified": {
+    "biz_override": {
+      "app_id": 44,
+      "reasons": [
+        "CRITICAL_FIELD_CHANGED:13"
+      ]
+    },
+    "unclassified": {
+      "app_id": 45,
+      "reasons": [
+        "UNCLASSIFIED_FIELD_CHANGED:13"
+      ]
+    }
+  },
+  "D13_upload_text_injection_blocked": {
+    "D13a_add_blocked": true,
+    "D13b_zero_att": 46,
+    "D13c_one_att": 47,
+    "D13d_two_att": 48
+  },
+  "D14_missing_attachment_reject_reupload": {
+    "D14a_reject_reupload": {
+      "app_id": 49,
+      "new_sha256": "f339220ecede8f37874d59fefc88b5e9f77e2cfee9f376ecbd2d8fc343828d19"
+    },
+    "D14b_reject_without_upload_still_blocked": {
+      "app_id": 50,
+      "blocked_msg": "关键附件不可核验，禁止审批通过（请恢复附件或驳回重提）：qn=10:MISSING:no-reupload.txt"
+    }
+  },
+  "D15_common_scope_and_schema_explain": {
+    "common_app_id": 51,
+    "explain_answers": "1\tSIMPLE\tbdap_form_qn_ans\tNULL\tref\tix_qn_ans_app_id\tix_qn_ans_app_id\t5\tconst\t7\t100.00\tNULL",
+    "explain_attachments": "1\tSIMPLE\tatt\tNULL\tref\tix_attachment_app_id\tix_attachment_app_id\t5\tconst\t1\t100.00\tUsing where\r\n1\tSIMPLE\tans\tNULL\teq_ref\tPRIMARY\tPRIMARY\t8\tbocit_local.att.form_qn_ans_id\t1\t100.00\tNULL"
+  }
+}

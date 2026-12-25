@@ -1,0 +1,36 @@
+=== Patch verification: code-changes-since-d3ddf7b.diff (base=d3ddf7b038cfb92bf99ad9189d1fdc49f3965e60) ===
+bytes=151799 sha256=90bf687b31ff32240d63da500b5fface32371fb295fd6063b4c4f8767f6a3e70 files=15
+git apply --check rc=0
+git apply rc=0
+  bocit-admin/src/main/resources/application-local.yml: identical=True sha256=d2dd0d713e0ba2b8
+  bocit-bdap/src/main/java/com/bocit/bdap/controller/BdapAppController.java: identical=True sha256=f7ecc98addfafc38
+  bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalForms.java: identical=True sha256=fadb912390b989e0
+  bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalIntent.java: identical=True sha256=7199fbaf2aaf8a1a
+  bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalResubmitPolicy.java: identical=True sha256=93f9baa7dc8b5e6f
+  bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalSnapshotService.java: identical=True sha256=b562d13be699d157
+  bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalTransactions.java: identical=True sha256=2241d3b5fd268a41
+  bocit-bdap/src/main/resources/mapper/bdap/BdapFormQnAnsMapper.xml: identical=True sha256=404b17bf598b02dc
+  bocit-bdap/src/main/resources/static/js/commentRenderer.js: identical=True sha256=bcd5ce850ca6fe0d
+  bocit-bdap/src/main/resources/templates/bdap/bdapApp/edit.html: identical=True sha256=3fbf16c8ba2d4bef
+  bocit-bdap/src/test/java/com/bocit/bdap/service/ResubmitRereviewTest.java: identical=True sha256=9ad4ae2d716694fc
+  local/rereview.sql: identical=True sha256=d1277cdee040c13c
+  local/run.py: identical=True sha256=337d51581e55be47
+  local/verify_rereview.py: identical=True sha256=26add7fdb0f66f16
+  local/verify_rereview_ui.js: identical=True sha256=e17453e96a753a9c
+PASS all 15 files byte-for-byte identical to staged Git index blobs (0 whitespace warnings)
+
+=== Patch verification: rework-r2-changes-since-2b54bfd.diff (base=2b54bfde22db5b09f6d5644d0b66deb71fff01eb) ===
+bytes=78545 sha256=6a56a46034db7e55ae28898f6b2f16268c415478d17a2cdbe8c7dbd9763c124f files=10
+git apply --check rc=0
+git apply rc=0
+  bocit-admin/src/main/resources/application-local.yml: identical=True sha256=d2dd0d713e0ba2b8
+  bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalForms.java: identical=True sha256=fadb912390b989e0
+  bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalResubmitPolicy.java: identical=True sha256=93f9baa7dc8b5e6f
+  bocit-bdap/src/main/java/com/bocit/bdap/service/ApprovalSnapshotService.java: identical=True sha256=b562d13be699d157
+  bocit-bdap/src/main/resources/static/js/commentRenderer.js: identical=True sha256=bcd5ce850ca6fe0d
+  bocit-bdap/src/test/java/com/bocit/bdap/service/ResubmitRereviewTest.java: identical=True sha256=9ad4ae2d716694fc
+  local/rereview.sql: identical=True sha256=d1277cdee040c13c
+  local/run.py: identical=True sha256=337d51581e55be47
+  local/verify_rereview.py: identical=True sha256=26add7fdb0f66f16
+  local/verify_rereview_ui.js: identical=True sha256=e17453e96a753a9c
+PASS all 10 files byte-for-byte identical to staged Git index blobs (0 whitespace warnings)

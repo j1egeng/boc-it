@@ -319,9 +319,8 @@ def case_d4_attachment_same_size_replace_vs_unchanged():
 
     review(i, 'reviewer', 2)
     s2_no, _, s2_att = latest_snapshot_json(i)
-    assert s2_no == 2 and len(s2_att['10']) == 2, s2_att
-    assert s2_att['10'][0]['sha256'] == h1 and s2_att['10'][1]['sha256'] == h2
-    assert all(x['status'] == 'VERIFIED' for x in s2_att['10']), s2_att
+    assert s2_no == 2 and s2_att['10'] == [{'name': 'plan.txt', 'size': 15, 'sha256': h2, 'status': 'VERIFIED'}], s2_att
+    assert db(f"SELECT COUNT(*) FROM bdap_attachment WHERE app_id={i}") == '2', 'Both attachment rows must remain for audit history'
 
     # Second return -> ordinary supplement WITHOUT uploading new attachment -> DIRECT_EXECUTION!
     review(i, 'operator', 6)
@@ -647,6 +646,214 @@ def case_d10_business_override_and_unclassified():
     return apps
 
 
+def case_d13_upload_text_injection_blocked():
+    """Verify upload question (#10) rejects text parameters (both non-empty and empty "") across
+    /add, /edit/3, and /edit/2 in 0-, 1-, and 2-attachment states with zero engine/DB side effects."""
+    out = {}
+
+    # D-13a: POST /add with text param for upload field #10 (non-empty and empty) -> blocked before engine.
+    for val in ('伪造文本', ''):
+        req_id = operation()
+        before_apps = int(db("SELECT COUNT(*) FROM bdap_app"))
+        _, body = post_raw('admin', 'add',
+                           data=dict(bizId=2, formId=1, requestId=req_id),
+                           files={'1': (None, '正常事项'), '2': (None, '正常说明'), '10': (None, val)})
+        assert body.get('code', 0) != 0 and '附件字段不能以文本形式提交' in body.get('msg', ''), body
+        assert int(db("SELECT COUNT(*) FROM bdap_app")) == before_apps
+        assert db(f"SELECT COUNT(*) FROM bdap_operation WHERE request_id='{req_id}'") == '0'
+        assert db(f"SELECT COUNT(*) FROM bdap_recovery WHERE request_id='{req_id}'") == '0'
+    out['D13a_add_blocked'] = True
+
+    def assert_resubmit_upload_text_blocked(app_id, action_code, expected_att_ans_rows, expected_vals):
+        for val in ('伪造文本篡改', ''):
+            row = current(app_id)
+            data = dict(snapshot(row), formId=1)
+            req_id = data['requestId']
+            files = {'1': (None, '上传注入测试'), '2': (None, '补充说明'), '10': (None, val),
+                     '11': (None, '受控只读'), '12': (None, '02:00~04:00'), '13': (None, '无')}
+            _, body = post_raw('admin', f'edit/{action_code}', data=data, files=files)
+            assert body.get('code', 0) != 0 and '附件字段不能以文本形式提交' in body.get('msg', ''), body
+            assert db(f"SELECT COUNT(*) FROM bdap_operation WHERE request_id='{req_id}'") == '0'
+            assert db(f"SELECT COUNT(*) FROM bdap_recovery WHERE request_id='{req_id}'") == '0'
+            assert current(app_id)['taskId'] == row['taskId']
+            actual_rows = db(f"SELECT ans_value FROM bdap_form_qn_ans WHERE app_id={app_id} AND form_qn_id=10 ORDER BY id").splitlines()
+            actual_rows = [r for r in actual_rows if r != '']
+            assert len(actual_rows) == expected_att_ans_rows and actual_rows == expected_vals, (actual_rows, expected_vals)
+
+    # D-13b: 0-attachment app on RETURNED (/edit/3)
+    i0 = submit_rich(2, scope='上传注入测试', attachment=None)
+    review(i0, 'reviewer', 2)
+    review(i0, 'operator', 6)
+    assert_resubmit_upload_text_blocked(i0, 3, 0, [])
+    resubmit_rich(i0, 3, scope='上传注入测试', reason='合法普通补充')
+    assert current(i0)['task'] == 'opwttask'
+    review(i0, 'operator', 5)
+    assert current(i0)['status'] == 'c'
+    out['D13b_zero_att'] = i0
+
+    # D-13c: 1-attachment app on RETURNED (/edit/3)
+    i1 = submit_rich(2, scope='上传注入测试', attachment=('orig.txt', b'orig-bytes'))
+    review(i1, 'reviewer', 2)
+    review(i1, 'operator', 6)
+    assert_resubmit_upload_text_blocked(i1, 3, 1, ['orig.txt'])
+    resubmit_rich(i1, 3, scope='上传注入测试', reason='合法普通补充')
+    assert current(i1)['task'] == 'opwttask'
+    review(i1, 'operator', 5)
+    assert current(i1)['status'] == 'c'
+    out['D13c_one_att'] = i1
+
+    # D-13d: 2-attachment app on BOTH RETURNED (/edit/3) and REJECTED (/edit/2)
+    i2 = submit_rich(2, scope='上传注入测试', attachment=('att1.txt', b'bytes-one'))
+    review(i2, 'reviewer', 2)
+    review(i2, 'operator', 6)
+    resubmit_rich(i2, 3, scope='上传注入测试', attachment=('att2.txt', b'bytes-two'))
+    assert current(i2)['task'] == 'usertask2'
+    review(i2, 'reviewer', 1)  # REJECT -> test /edit/2 with 2 attachments!
+    assert_resubmit_upload_text_blocked(i2, 2, 2, ['att1.txt', 'att2.txt'])
+    resubmit_rich(i2, 2, scope='上传注入测试', reason='合法驳回重提')
+    review(i2, 'reviewer', 2)
+    review(i2, 'operator', 6)  # RETURN -> test /edit/3 with 2 attachments!
+    assert_resubmit_upload_text_blocked(i2, 3, 2, ['att1.txt', 'att2.txt'])
+    resubmit_rich(i2, 3, scope='上传注入测试', reason='合法二次普通补充')
+    assert current(i2)['task'] == 'opwttask'
+    review(i2, 'operator', 5)
+    assert current(i2)['status'] == 'c'
+    out['D13d_two_att'] = i2
+    print(f'PASS D-13 #{i0}/#{i1}/#{i2}: upload field text params blocked across /add, /edit/2, /edit/3 (0/1/2 attachments, 0 side effects)', flush=True)
+    return out
+
+
+def case_d14_missing_attachment_reject_and_reupload():
+    """Verify reject->reupload recovery path when a critical attachment is physically lost:
+    D-14a: lost -> blocked -> reject -> re-upload valid new file -> approve succeeds & writes VERIFIED snap -> next ordinary supplement direct.
+    D-14b: lost -> blocked -> reject -> resubmit WITHOUT uploading new file -> approve STILL blocked before engine."""
+    out = {}
+
+    # --- D-14a: Reject + re-upload new valid file -> unblocked cleanly! ---
+    p_old = b'lost-original-file-payload'
+    p_new = b'valid-replacement-file-payload'
+    h_new = hashlib.sha256(p_new).hexdigest()
+    ia = submit_rich(2, attachment=('lost-old.txt', p_old))
+    path_old = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={ia}")).resolve()
+    tmp_old = path_old.with_suffix('.perm_lost')
+    review(ia, 'reviewer', 2)
+    review(ia, 'operator', 6)
+
+    path_old.rename(tmp_old)
+    try:
+        resubmit_rich(ia, 3)
+        assert current(ia)['task'] == 'usertask2'
+        assert json.loads(audit_view(ia)['resubmitHistory'][-1]['reasons_json']) == ['ATTACHMENT_MISSING:10']
+
+        # Approve blocked while missing
+        row_a = claim_any(ia, 'reviewer')
+        _, _, blk = try_approve_claimed(ia, 'reviewer', row_a)
+        assert blk.get('code', 0) != 0 and '关键附件不可核验' in blk.get('msg', ''), blk
+
+        # Reviewer follows error prompt and REJECTS (action=1) using the already-claimed task
+        form = request('reviewer', f'bdap/bdapForm/render-check-form/1/{ia}')
+        sec, = form['bdapformSec']
+        qn, = [q for q in form['bdapformQn'] if q['formSecId'] == sec['id']]
+        rej_data = snapshot(current(ia, 'reviewer', 'listProcessing'))
+        rej_data[str(qn['id'])] = '旧附件丢失，请重新上传'
+        request('reviewer', APP + f'submit-check-form/{ia}/1/1', data=rej_data)
+        assert current(ia)['status'] == 'r'
+
+        # Applicant re-uploads valid replacement file via edit/2 (while old file REMAINS physically missing!)
+        resubmit_rich(ia, 2, reason='重新上传合法新附件', attachment=('valid-new.txt', p_new))
+        assert current(ia)['task'] == 'usertask2'
+
+        # Reviewer approves -> MUST succeed using new active VERIFIED attachment!
+        review(ia, 'reviewer', 2)
+        assert current(ia)['task'] == 'opwttask'
+        s2_no, _, s2_att = latest_snapshot_json(ia)
+        assert s2_no == 2 and s2_att['10'] == [{'name': 'valid-new.txt', 'size': len(p_new), 'sha256': h_new, 'status': 'VERIFIED'}], s2_att
+        assert db(f"SELECT COUNT(*) FROM bdap_attachment WHERE app_id={ia}") == '2'
+
+        # Next return -> ordinary supplement (old file STILL physically missing!) -> DIRECT_EXECUTION!
+        review(ia, 'operator', 6)
+        resubmit_rich(ia, 3, reason='基于新附件的普通补充')
+        assert current(ia)['task'] == 'opwttask'
+        assert json.loads(audit_view(ia)['resubmitHistory'][-1]['reasons_json']) == ['SUPPLEMENT_ONLY']
+        review(ia, 'operator', 5)
+        assert current(ia)['status'] == 'c'
+    finally:
+        if tmp_old.exists():
+            tmp_old.rename(path_old)
+    print(f'PASS D-14a #{ia}: missing attachment -> reject -> re-upload new file -> VERIFIED snap #2 -> subsequent supplement direct', flush=True)
+    out['D14a_reject_reupload'] = {'app_id': ia, 'new_sha256': h_new}
+
+    # --- D-14b: Reject + resubmit WITHOUT new file -> approve STILL blocked! ---
+    p_b = b'still-missing-no-reupload'
+    ib = submit_rich(2, attachment=('no-reupload.txt', p_b))
+    path_b = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={ib}")).resolve()
+    tmp_b = path_b.with_suffix('.still_lost')
+    review(ib, 'reviewer', 2)
+    review(ib, 'operator', 6)
+
+    path_b.rename(tmp_b)
+    try:
+        resubmit_rich(ib, 3)
+        assert current(ib)['task'] == 'usertask2'
+        review(ib, 'reviewer', 1)  # REJECT
+        assert current(ib)['status'] == 'r'
+        # Applicant resubmits WITHOUT uploading any replacement file
+        resubmit_rich(ib, 2, reason='未重传附件直接重提', attachment=None)
+        assert current(ib)['task'] == 'usertask2'
+
+        row_b = claim_any(ib, 'reviewer')
+        req_b, _, blk_b = try_approve_claimed(ib, 'reviewer', row_b)
+        assert blk_b.get('code', 0) != 0 and '关键附件不可核验' in blk_b.get('msg', '') and 'MISSING' in blk_b.get('msg', ''), blk_b
+        assert current(ib)['task'] == 'usertask2'
+        assert db(f"SELECT COUNT(*) FROM bdap_recovery WHERE request_id='{req_b}'") == '0'
+        assert audit_view(ib)['snapshotCount'] == 1
+    finally:
+        tmp_b.rename(path_b)
+    _, _, ok_b = try_approve_claimed(ib, 'reviewer', current(ib, 'reviewer', 'listProcessing'))
+    assert ok_b.get('code') == 0 and current(ib)['task'] == 'opwttask', ok_b
+    review(ib, 'operator', 5)
+    assert current(ib)['status'] == 'c'
+    print(f'PASS D-14b #{ib}: missing attachment -> reject -> resubmit without upload STILL blocked approval until restored', flush=True)
+    out['D14b_reject_without_upload_still_blocked'] = {'app_id': ib, 'blocked_msg': blk_b.get('msg')}
+    return out
+
+
+def case_d15_common_scope_and_schema_explain():
+    """Verify it-COMMON (bizId=1, no opwttask) is NOT blocked by Batch D when enabled=true,
+    and verify schema alignment + EXPLAIN index usage (type=ref) on bdap_form_qn_ans & bdap_attachment."""
+    # D-15a: it-COMMON (bizId=1) with missing attachment approves normally under --rereview-enabled=true
+    ic = submit_rich(1, attachment=('common-att.txt', b'common-flow-file'))
+    path_c = Path(db(f"SELECT file_path FROM bdap_attachment WHERE app_id={ic}")).resolve()
+    tmp_c = path_c.with_suffix('.common_missing')
+    path_c.rename(tmp_c)
+    try:
+        review(ic, 'reviewer', 2)
+        assert current(ic)['status'] == 'c', current(ic)
+        assert db(f"SELECT COUNT(*) FROM bdap_approved_snapshot WHERE app_id={ic}") == '0'
+        assert db(f"SELECT COUNT(*) FROM bdap_resubmit_audit WHERE app_id={ic}") == '0'
+    finally:
+        tmp_c.rename(path_c)
+
+    # D-15b: Schema checks (no redundant ix_snapshot_app_latest; CHAR(36) ascii_bin request_id; supporting indexes present)
+    dup_idx = int(db("SELECT COUNT(*) FROM information_schema.statistics "
+                     "WHERE table_schema='bocit_local' AND table_name='bdap_approved_snapshot' AND index_name='ix_snapshot_app_latest'"))
+    assert dup_idx == 0, f"Redundant index ix_snapshot_app_latest still exists: {dup_idx}"
+
+    for tbl in ('bdap_approved_snapshot', 'bdap_resubmit_audit'):
+        col_info = db(f"SELECT COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.columns "
+                      f"WHERE table_schema='bocit_local' AND table_name='{tbl}' AND column_name='request_id'")
+        assert col_info == 'char(36)\tascii\tascii_bin', (tbl, col_info)
+
+    exp_ans = db(f"EXPLAIN SELECT id, form_qn_id, ans_value FROM bdap_form_qn_ans WHERE app_id={ic} ORDER BY id ASC")
+    exp_att = db(f"EXPLAIN SELECT att.id, ans.form_qn_id, att.file_name, att.file_path, att.file_size "
+                 f"FROM bdap_attachment att JOIN bdap_form_qn_ans ans ON ans.id = att.form_qn_ans_id "
+                 f"WHERE att.app_id={ic} ORDER BY att.id ASC")
+    assert 'ix_qn_ans_app_id' in exp_ans and '\tref\t' in exp_ans, exp_ans
+    assert 'ix_attachment_app_id' in exp_att and '\tref\t' in exp_att, exp_att
+    print(f'PASS D-15 #{ic}: it-COMMON excluded from Batch D gate; schema aligned (char(36) ascii_bin, 0 redundant idx); EXPLAIN uses ref on ix_qn_ans_app_id & ix_attachment_app_id', flush=True)
+    return {'common_app_id': ic, 'explain_answers': exp_ans, 'explain_attachments': exp_att}
+
+
 def case_d11_disabled_mode():
     """Verify default disabled mode preserves pre-D routing, writes 0 snapshots/audits, and hides re-review UI notice."""
     setup_test_fields()
@@ -804,6 +1011,9 @@ def main():
             'D8_concurrent_edit_and_security': case_d8_concurrent_edit_and_security(),
             'D9_unavailable_and_unreadable_attachments': case_d9_unavailable_and_unreadable_attachments(),
             'D10_business_override_and_unclassified': case_d10_business_override_and_unclassified(),
+            'D13_upload_text_injection_blocked': case_d13_upload_text_injection_blocked(),
+            'D14_missing_attachment_reject_reupload': case_d14_missing_attachment_reject_and_reupload(),
+            'D15_common_scope_and_schema_explain': case_d15_common_scope_and_schema_explain(),
         }
 
     out_path = Path(args.out)

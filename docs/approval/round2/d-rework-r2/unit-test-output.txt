@@ -1,0 +1,26 @@
+before valid 664 / 1326 P50 361.05 P95 468.38 RPS 43.8 errors 0
+after valid 3310 / 3310 P50 162.38 P95 230.28 RPS 109.96 errors 0
+PASS 8156 samples, 30 summary rows including both mixed totals
+PASS archive links, restart case, concurrency and audit records
+[INFO] Running com.bocit.bdap.service.ApprovalStateTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.455 s -- in com.bocit.bdap.service.ApprovalStateTest
+[INFO] Running com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.582 s -- in com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Running com.bocit.bdap.service.impl.DeferredJoinQueryTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.058 s -- in com.bocit.bdap.service.impl.DeferredJoinQueryTest
+[INFO] Running com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.073 s -- in com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Running com.bocit.bdap.service.RecoveryWorkerBoundedTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.062 s -- in com.bocit.bdap.service.RecoveryWorkerBoundedTest
+[INFO] Running com.bocit.bdap.service.ResubmitRereviewTest
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.bocit.bdap.service.ResubmitRereviewTest
+[INFO] Results:
+[INFO] Tests run: 47, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  12.247 s
+[INFO] Running local.workflow.WorkflowTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.762 s - in local.workflow.WorkflowTest
+[INFO] Results:
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  7.521 s

@@ -34,14 +34,20 @@ var commentRenderer = function(){
       if(comment.actionEvent == commentType.submit || comment.actionEvent == commentType.resubmit){
         commentContainer.find(".role-label").addClass("maker");
         commentBox.append($('<div class="comment-type-submit">提交申请</div>'));
-        commentBox.append($('<div class="comment-content"><div class="comment-li">提交人：<span class="">' 
-          + comment.createdBy 
-          + '</span></div><div class="comment-li">提交类型：<span class="comment-value"> action </span></div></div>'));
+        var submitContent = $('<div class="comment-content"><div class="comment-li">提交人：<span class="">'
+          + comment.createdBy
+          + '</span></div><div class="comment-li">提交类型：<span class="comment-value"> action </span></div></div>');
+        commentBox.append(submitContent);
   
           if(comment.actionType == actionType.submit){
             commentBox.find(".comment-value").text("新建申请").css("background-color", "#23C6C8");
           }else if (comment.actionType == actionType.resubmit){
             commentBox.find(".comment-value").text("修改申请").css("background-color", "#F8AC59");
+            if (comment.actionEvent == commentType.resubmit && comment.remarks) {
+              var remarkRow = $('<div class="comment-li remarks">系统说明：<span class="comment-remark"></span></div>');
+              remarkRow.find(".comment-remark").text(comment.remarks);
+              submitContent.append(remarkRow);
+            }
           }
       }else if(comment.actionEvent == commentType.reassign){
         commentContainer.find(".role-label").addClass("checker");

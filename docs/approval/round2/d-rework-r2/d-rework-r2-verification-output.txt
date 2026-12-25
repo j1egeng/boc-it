@@ -1,0 +1,153 @@
+Batch D Rework Round 2 Isolated Verification (BOCIT_DATA_DIR=E:\bocit_drw2_1798175311)
+
+=== [CLI-invalid-rereview-flag-check] ===
+PASS --rereview-enabled='yes' rejected with ValueError (exit=1)
+PASS --rereview-enabled='tru' rejected with ValueError (exit=1)
+PASS --rereview-enabled='' rejected with ValueError (exit=1)
+
+=== [Start-default-disabled] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py ===
+Local MySQL port: 25395
+Installing the local demo database...
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [Start-default-disabled] exit=0 elapsed=44.3s ---
+
+=== [D11-disabled-default] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_rereview.py --mode disabled --out e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework-r2\disabled-results.json ===
+PASS D-11 #1: disabled default hides UI notice, preserves pre-D direct routing, writes 0 snapshots/audits
+PASS verify_rereview --mode disabled -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework-r2\disabled-results.json
+--- [D11-disabled-default] exit=0 elapsed=4.91s ---
+
+=== [UI-prep-disabled] E:\Apps\Anaconda3\python.exe -X utf8 -c import sys
+sys.path.insert(0, 'local')
+import verify_rereview as vr
+for u in ('admin','reviewer','operator'):
+    vr.request(u, vr.APP+'listPending', data={'pageNum':1,'pageSize':1})
+vr.setup_test_fields()
+i = vr.submit_rich(2, perm='原权限', attachment=('ui-plan.txt', b'ui-test-payload'))
+vr.review(i, 'reviewer', 2)
+vr.review(i, 'operator', 6)
+print(i)
+ ===
+2
+--- [UI-prep-disabled] exit=0 elapsed=1.53s ---
+
+=== [UI-playwright-disabled] node local/verify_rereview_ui.js disabled 2 e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework-r2\ui-disabled.json ===
+PASS verify_rereview_ui: {"mode":"disabled","appId":2,"editHasRereviewBanner":false,"editHasSnapshotClause":false,"editHasUploadInput":true}
+--- [UI-playwright-disabled] exit=0 elapsed=4.38s ---
+
+=== [UI-finalize-disabled] E:\Apps\Anaconda3\python.exe -X utf8 -c import sys; sys.path.insert(0, 'local'); import verify_rereview as vr; vr.resubmit_rich(2, 3, reason='UI关闭态收尾'); vr.review(2, 'operator', 5); assert vr.current(2)['status']=='c'; print('FINALIZED', 2) ===
+FINALIZED 2
+--- [UI-finalize-disabled] exit=0 elapsed=1.03s ---
+
+=== [Stop-default-disabled] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Stop-default-disabled] exit=0 elapsed=7.71s ---
+
+=== [Start-rereview-enabled] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --rereview-enabled=true ===
+Local MySQL port: 25395
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [Start-rereview-enabled] exit=0 elapsed=28.99s ---
+
+=== [D1-to-D15-enabled] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_rereview.py --mode enabled --out e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework-r2\rereview-results.json ===
+Action history: ['0', '2', '6', '3', '5']
+PASS D-1 #31: ordinary supplement routed directly to opwttask (same instance, snapshot unchanged)
+PASS D-2 #32: critical permission/window change forced RE_REVIEW; reject preserved snap #1; re-approve wrote snap #2
+PASS D-3a #33: explicit clear persisted [] before review, snap #1 preserved, snap #2="", restore triggered RE_REVIEW -> snap #3
+PASS D-3b #34: omitted field preserved, supplement clear persisted empty & direct, required clear rejected
+PASS D-4 #35: same-name same-size different-content attachment triggered RE_REVIEW with real SHA-256; unchanged went DIRECT_EXECUTION
+PASS D-5 #36: multi-level it-OPERATION-PLUS repeated returns & snapshot #1 -> #2 progression verified
+PASS D-6 #37: form version upgrade 1->2 failed closed into RE_REVIEW and captured v2 snapshot
+PASS D-7 #38: missing legacy snapshot failed closed (MISSING_SNAPSHOT) and recovered after re-approval
+PASS D-8 #39: concurrent resubmit 1-win/1-reject (winner=DIRECT_EXECUTION), idempotent replay safe, unauthorized audit denied
+PASS D-9a #40: missing critical attachment blocked initial approval BEFORE engine (0 side effects); succeeded after restore
+PASS D-9b #41: post-approval missing triggered ATTACHMENT_MISSING:10, blocked re-approve while missing, recovered cleanly after restore
+PASS D-9c #42: READ_ERROR (directory at file_path) triggered ATTACHMENT_READ_ERROR:10 and blocked approve until restored
+PASS D-9d #43: legacy placeholder snapshot rejected (ATTACHMENT_CHANGED:10) and upgraded to VERIFIED snap #2
+PASS D-10 #44/#45: business override & unclassified field fail-closed verified
+PASS D-13 #46/#47/#48: upload field text params blocked across /add, /edit/2, /edit/3 (0/1/2 attachments, 0 side effects)
+PASS D-14a #49: missing attachment -> reject -> re-upload new file -> VERIFIED snap #2 -> subsequent supplement direct
+PASS D-14b #50: missing attachment -> reject -> resubmit without upload STILL blocked approval until restored
+PASS D-15 #51: it-COMMON excluded from Batch D gate; schema aligned (char(36) ascii_bin, 0 redundant idx); EXPLAIN uses ref on ix_qn_ans_app_id & ix_attachment_app_id
+PASS verify_rereview --mode enabled -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework-r2\rereview-results.json
+--- [D1-to-D15-enabled] exit=0 elapsed=48.48s ---
+
+=== [UI-prep-enabled] E:\Apps\Anaconda3\python.exe -X utf8 -c import sys
+sys.path.insert(0, 'local')
+import verify_rereview as vr
+for u in ('admin','reviewer','operator'):
+    vr.request(u, vr.APP+'listPending', data={'pageNum':1,'pageSize':1})
+vr.setup_test_fields()
+i = vr.submit_rich(2, perm='原权限', attachment=('ui-plan.txt', b'ui-test-payload'))
+vr.review(i, 'reviewer', 2)
+vr.review(i, 'operator', 6)
+print(i)
+ ===
+52
+--- [UI-prep-enabled] exit=0 elapsed=1.37s ---
+
+=== [UI-playwright-enabled] node local/verify_rereview_ui.js enabled 52 e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework-r2\ui-enabled.json ===
+PASS verify_rereview_ui: {"mode":"enabled","appId":52,"editHasRereviewBanner":true,"editHasSnapshotClause":true,"editHasUploadInput":true,"browserSubmitResponse":{"msg":"Processed successfully.","code":0,"data":52},"detailShowsUpdatedCriticalField":true,"browserTimelineRendersResubmitRemark":true,"xssCheck":{"triggered":false,"imgs":0,"literalRendered":true}}
+--- [UI-playwright-enabled] exit=0 elapsed=7.6s ---
+
+=== [UI-finalize-enabled] E:\Apps\Anaconda3\python.exe -X utf8 -c import sys; sys.path.insert(0, 'local'); import verify_rereview as vr; assert vr.current(52)['task']=='usertask2', vr.current(52); vr.review(52, 'reviewer', 2); vr.review(52, 'operator', 5); assert vr.current(52)['status']=='c'; print('FINALIZED', 52) ===
+FINALIZED 52
+--- [UI-finalize-enabled] exit=0 elapsed=1.03s ---
+
+=== [Stop-rereview-enabled] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Stop-rereview-enabled] exit=0 elapsed=7.71s ---
+
+=== [Start-recovery-rereview] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --recovery-test --rereview-enabled=true ===
+Local MySQL port: 25395
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [Start-recovery-rereview] exit=0 elapsed=29.25s ---
+
+=== [D12-recovery-and-mid-vanish] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_rereview.py --mode recovery --out e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework-r2\recovery-d-results.json ===
+#53 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+#53 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_APPLIED HISTORY_REPAIRED
+PASS D-12a #53: double lost reply repaired (HISTORY_REPAIRED), 1 completeTask each, 1 audit, 2 verified snapshots
+PASS D-12b #54: mid-recovery missing file deferred commit (RETRY_LOCAL_COMMIT, 0 fake snap), restored -> HISTORY_REPAIRED verified snap #1
+PASS verify_rereview --mode recovery -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d-rework-r2\recovery-d-results.json
+--- [D12-recovery-and-mid-vanish] exit=0 elapsed=22.05s ---
+
+=== [Independent-DB-EXPLAIN-and-DDL-Audit] ===
+
+=== [Audit-notifications-core] E:\Apps\Anaconda3\python.exe -X utf8 local/audit_notifications.py 1 60 ===
+Applications / completed / closed / invalid terminal fields 60 56 4 0
+Operations / matching receipts and finished tasks / pending or uncleared 259 259 0
+Historical tasks / distinct completed task receipts / active tasks 259 259 0
+Start receipts / distinct instances 60 60
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 421 421 3 0 0
+Completed / closed / completion cards / mismatches 56 4 56 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+--- [Audit-notifications-core] exit=0 elapsed=2.33s ---
+check non_terminal_apps = 0
+check orphan_instances = 0
+check duplicate_receipts = 0
+check uncleared_recovery = 0
+check live_tasks = 0
+check remaining_triggers = 0
+check extra_final_events = 0
+Verified all 40 bdap_approved_snapshot rows (excluding D-9d synthetic legacy snap #1) carry only VERIFIED attachments with 64-hex SHA-256
+=== EXPLAIN (500+ rows cloned schema) ===
+-- loadCurrentAnswers:
+1	SIMPLE	bdap_form_qn_ans	NULL	ref	ix_qn_ans_app_id	ix_qn_ans_app_id	5	const	1	100.00	NULL
+
+-- loadCurrentAttachments:
+1	SIMPLE	att	NULL	ref	ix_attachment_app_id	ix_attachment_app_id	5	const	1	100.00	Using where
+
+1	SIMPLE	ans	NULL	eq_ref	PRIMARY	PRIMARY	8	d_rework_r2_ddl_dryrun.att.form_qn_ans_id	1	100.00	NULL
+PASS disposable-schema DDL rollback (x2) & reinstall (x2): core_preserved=[60, 257, 361, 18], prior_D=[40, 29, 12], post_reinstall_D=[0, 0, 2], d_indexes_after_rb=0, d_indexes_after_reinstall=2, preserved_c_indexes=3/3
+
+=== [Stop-recovery-rereview] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Stop-recovery-rereview] exit=0 elapsed=7.81s ---
+
+=== [Final-stop] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [Final-stop] exit=0 elapsed=3.0s ---

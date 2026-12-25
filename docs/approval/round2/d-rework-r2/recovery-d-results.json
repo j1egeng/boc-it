@@ -1,0 +1,59 @@
+{
+  "D12_recovery": {
+    "D12a_double_lost_reply": {
+      "app_id": 53,
+      "audit": {
+        "enabled": true,
+        "latestSnapshot": {
+          "snapshot_no": 2,
+          "biz_id": 2,
+          "form_id": 1,
+          "form_version": 1,
+          "approved_by": 2,
+          "approved_task": "usertask2",
+          "approved_task_id": "5029",
+          "request_id": "e7ed6016-3310-4766-acfe-f8d23c4e9b53",
+          "snapshot_digest": "6d119fd407629dbc1607abaf2320947de107c9e926cfa1e5c5469c5ed2851e3e",
+          "created_at": "2026-12-25 13:13:00"
+        },
+        "snapshotCount": 2,
+        "resubmitHistory": [
+          {
+            "request_id": "27f0db5f-99d8-4f44-a1d2-1b2b24fc1983",
+            "app_id": 53,
+            "snapshot_no": 1,
+            "route_decision": "RE_REVIEW",
+            "engine_check": "2",
+            "reasons_json": "[\"CRITICAL_FIELD_CHANGED:1\"]",
+            "created_at": "2026-12-25 13:12:55"
+          }
+        ]
+      }
+    },
+    "D12b_mid_recovery_missing_file": {
+      "app_id": 54,
+      "events_while_missing": [
+        "ACCEPTED",
+        "RUNNING",
+        "HISTORY_NOT_APPLIED",
+        "RETRY_ENGINE",
+        "RUNNING",
+        "HISTORY_APPLIED",
+        "RETRY_LOCAL_COMMIT"
+      ],
+      "final_events": [
+        "ACCEPTED",
+        "RUNNING",
+        "HISTORY_NOT_APPLIED",
+        "RETRY_ENGINE",
+        "RUNNING",
+        "HISTORY_APPLIED",
+        "RETRY_LOCAL_COMMIT",
+        "RUNNING",
+        "HISTORY_APPLIED",
+        "HISTORY_REPAIRED"
+      ],
+      "sha256": "2d43d51a4705f0a183f4dda59c0189d6edd0b1056da62e088da5db321410d714"
+    }
+  }
+}

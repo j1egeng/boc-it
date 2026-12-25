@@ -1,0 +1,19 @@
+{
+  "mode": "enabled",
+  "appId": 52,
+  "editHasRereviewBanner": true,
+  "editHasSnapshotClause": true,
+  "editHasUploadInput": true,
+  "browserSubmitResponse": {
+    "msg": "Processed successfully.",
+    "code": 0,
+    "data": 52
+  },
+  "detailShowsUpdatedCriticalField": true,
+  "browserTimelineRendersResubmitRemark": true,
+  "xssCheck": {
+    "triggered": false,
+    "imgs": 0,
+    "literalRendered": true
+  }
+}

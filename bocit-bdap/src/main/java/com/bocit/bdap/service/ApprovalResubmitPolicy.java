@@ -130,6 +130,7 @@ public final class ApprovalResubmitPolicy {
 
     public static final class ApprovedSnapshot {
         public final int snapshotNo;
+        public final long formId;
         public final int formVersion;
         public final Map<String, String> answers;
         public final Map<String, List<AttachmentVersion>> attachments;
@@ -137,7 +138,14 @@ public final class ApprovalResubmitPolicy {
         public ApprovedSnapshot(int snapshotNo, int formVersion,
                                 Map<String, String> answers,
                                 Map<String, List<AttachmentVersion>> attachments) {
+            this(snapshotNo, 1L, formVersion, answers, attachments);
+        }
+
+        public ApprovedSnapshot(int snapshotNo, long formId, int formVersion,
+                                Map<String, String> answers,
+                                Map<String, List<AttachmentVersion>> attachments) {
             this.snapshotNo = snapshotNo;
+            this.formId = formId;
             this.formVersion = formVersion;
             this.answers = answers == null ? Collections.emptyMap() : answers;
             this.attachments = attachments == null ? Collections.emptyMap() : attachments;
@@ -181,7 +189,7 @@ public final class ApprovalResubmitPolicy {
     }
 
     /**
-     * Collect all unverifiable attachments belonging to critical (or unclassified) upload fields.
+     * Collect all unverifiable active attachments belonging to critical (or unclassified) upload fields.
      * Used before engine advancement on APPROVE and before capturing an approved snapshot.
      */
     public static List<String> findUnverifiableCriticalAttachments(
@@ -220,12 +228,28 @@ public final class ApprovalResubmitPolicy {
             Map<Long, FieldRule> rulesByQuestionId,
             Map<String, String> proposedAnswers,
             Map<String, List<AttachmentVersion>> proposedAttachments) {
+        long expectedFormId = latestSnapshot == null ? 1L : latestSnapshot.formId;
+        return evaluate(latestSnapshot, expectedFormId, currentFormVersion,
+                applicantQuestions, rulesByQuestionId, proposedAnswers, proposedAttachments);
+    }
+
+    public static ResubmitDecision evaluate(
+            ApprovedSnapshot latestSnapshot,
+            long currentFormId,
+            int currentFormVersion,
+            Map<Long, QuestionMeta> applicantQuestions,
+            Map<Long, FieldRule> rulesByQuestionId,
+            Map<String, String> proposedAnswers,
+            Map<String, List<AttachmentVersion>> proposedAttachments) {
         if (latestSnapshot == null) {
             // Legacy in-flight instance or missing baseline snapshot: fail closed into re-review.
             return ResubmitDecision.reReview(null, Collections.singletonList("MISSING_SNAPSHOT"));
         }
 
         List<String> reasons = new ArrayList<>();
+        if (currentFormId != latestSnapshot.formId) {
+            reasons.add("FORM_CHANGED:" + latestSnapshot.formId + "->" + currentFormId);
+        }
         if (currentFormVersion != latestSnapshot.formVersion) {
             reasons.add("FORM_VERSION_UPGRADED:" + latestSnapshot.formVersion + "->" + currentFormVersion);
         }
@@ -267,7 +291,7 @@ public final class ApprovalResubmitPolicy {
             }
         }
 
-        // 2. Compare attachment versions by form_qn_id (upload fields fail closed as CRITICAL unless explicitly SUPPLEMENT).
+        // 2. Compare active attachment versions by form_qn_id (upload fields fail closed as CRITICAL unless explicitly SUPPLEMENT).
         // Unverifiable attachments (MISSING / READ_ERROR / unverified snapshot baseline) ALWAYS force RE_REVIEW.
         TreeSet<Long> uploadIds = new TreeSet<>();
         for (String k : latestSnapshot.attachments.keySet()) {

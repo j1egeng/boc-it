@@ -53,11 +53,15 @@ public class ApprovalForms {
         for (BdapFormQn q : questions.listBdapFormQnByFormId(formId)) {
             if (!allowed.contains(q.getFormSecId())) continue;
             String key = q.getId().toString();
+            boolean upload = "upload".equals(q.getType());
+            if (upload) {
+                require(!cmd.answers.containsKey(key), "附件字段不能以文本形式提交");
+            }
             String text = cmd.answers.getOrDefault(key, "");
-            if ("Y".equals(q.getIsRequired()) && !(cmd.type == RESUBMIT && "upload".equals(q.getType())))
-                require(!text.trim().isEmpty() || cmd.files.containsKey(key), "请填写必填项");
+            if ("Y".equals(q.getIsRequired()) && !(cmd.type == RESUBMIT && upload))
+                require(upload ? cmd.files.containsKey(key) : !text.trim().isEmpty(), "请填写必填项");
             require(q.getLength() == null || q.getLength() <= 0 || text.length() <= q.getLength(), "表单内容过长");
-            if (cmd.files.containsKey(key)) require("upload".equals(q.getType()), "附件类型不符");
+            if (cmd.files.containsKey(key)) require(upload, "附件类型不符");
             supplied.remove(key);
         }
         require(!allowed.isEmpty() && supplied.isEmpty(), "表单字段不属于当前任务");
@@ -66,6 +70,15 @@ public class ApprovalForms {
     }
 
     void save(ApprovalCommand cmd, Integer appId, Long actor) throws IOException {
+        if (cmd.formId != null && !cmd.answers.isEmpty()) {
+            Set<Long> uploadIds = new HashSet<>();
+            for (BdapFormQn q : questions.listBdapFormQnByFormId(cmd.formId)) {
+                if ("upload".equals(q.getType())) uploadIds.add(q.getId());
+            }
+            for (String key : cmd.answers.keySet()) {
+                require(!uploadIds.contains(Long.valueOf(key)), "附件字段不能以文本形式提交");
+            }
+        }
         for (Map.Entry<String,String> field : cmd.answers.entrySet()) {
             Long id = Long.valueOf(field.getKey());
             BdapFormQnAns answer = cmd.type == RESUBMIT ? answers.selectBdapFormQnAnsByQnIdAppId(id, appId) : null;

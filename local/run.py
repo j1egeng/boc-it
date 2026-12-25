@@ -271,8 +271,13 @@ def start():
     deferred_opt = parse_option('--deferred-join=')
     if deferred_opt in ('true', 'false'):
         args.append('-Dbocit.query.deferred-join=' + deferred_opt)
-    rereview_opt = parse_option('--rereview-enabled=') or (os.environ.get('BOCIT_REREVIEW_ENABLED') or '').strip().lower() or None
-    if rereview_opt in ('true', 'false'):
+    rereview_opt = parse_option('--rereview-enabled=')
+    if rereview_opt is None:
+        env_val = (os.environ.get('BOCIT_REREVIEW_ENABLED') or '').strip().lower()
+        rereview_opt = env_val if env_val else None
+    if rereview_opt is not None:
+        if rereview_opt not in ('true', 'false'):
+            raise ValueError(f'Invalid --rereview-enabled value: {rereview_opt} (expected true or false)')
         args.append('-Dbocit.approval.rereview.enabled=' + rereview_opt)
     if '--recovery-test' in sys.argv:
         args.extend(['-Dbocit.workflow.port=18085','-Dbocit.workflow.timeout=1800'])
