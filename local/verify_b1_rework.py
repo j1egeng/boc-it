@@ -175,6 +175,26 @@ def run_per_request_sql_trace(rounds=3):
     return records
 
 
+def run_late_get_race(rounds=2):
+    """Exact B1-R3 real-request verification across 2 consecutive applications."""
+    b1.login_all()
+    results = []
+    with b1.relay():
+        for r in range(1, rounds + 1):
+            app_id = b1.submit(1)
+            row = b1.claim(app_id, 'reviewer')
+            item = dict(b1.snapshot(row), requestId=b1.operation())
+            b1.set_rule(item['requestId'], 'completeTask', {'mode': '503', 'once': True})
+            ui = run_node(['real-late-get', json.dumps(item)], timeout=90)
+            db_state = b1.db(f"SELECT state, attempts FROM bdap_recovery WHERE request_id='{item['requestId']}'")
+            comments = int(b1.db(f"SELECT COUNT(*) FROM bdap_comment WHERE app_id={app_id} AND action_event='check'"))
+            assert db_state.startswith('DONE\t') and comments == 1, (db_state, comments)
+            entry = {'round': r, 'app_id': app_id, 'ui': ui, 'db_state': db_state, 'check_comments': comments}
+            results.append(entry)
+            print(f"PASS B1-R3 real late-get round {r} #{app_id}: {db_state}, comments={comments}, afterReload={ui['afterReload']['tracked']}", flush=True)
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', default=str(OUT_DIR / 'b1-rework-results.json'))
@@ -185,8 +205,9 @@ def main():
     report = {}
 
     report['real_batch_21'] = run_real_batch_21()
-    report['ui_edge_suite'] = run_node(['edge-suite'], timeout=120)
-    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure)', flush=True)
+    report['real_late_get_race'] = run_late_get_race(rounds=2)
+    report['ui_edge_suite'] = run_node(['edge-suite'], timeout=150)
+    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure, B1-R4 quota lifecycle, B1-R3 out-of-order guards)', flush=True)
     report['per_request_sql_trace'] = run_per_request_sql_trace(rounds=3)
 
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

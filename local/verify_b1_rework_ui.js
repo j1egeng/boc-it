@@ -434,7 +434,249 @@ async function runEdgeSuite() {
         assert.equal(storageFail.exportLines, 25);
         report.storageFailureFallback = storageFail;
 
+        // 8. B1-R4: Degraded storage with pre-existing persisted record -> update, DONE deletion,
+        //    per-user isolation while degraded, recovery sync, reload, and empty-clear while degraded.
+        await loginAs(page2, "reviewer");
+        await openProcessing(page2);
+        const quotaLifecycle = await page2.evaluate(() => {
+            const a = crypto.randomUUID(), b = crypto.randomUUID();
+            const key = "bocit.approval.tracked.v2.u" + window.BOCIT_ACTOR_ID;
+            const snap = () => ({
+                tracked: approval.tracked().map(x => [x.appId, x.state]),
+                warning: Boolean(document.querySelector("#approval-storage-warning")),
+                exported: (document.querySelector("#approval-export-ids")?.value || "").trim().split("\n").filter(Boolean).map(s => s.split("\t")[0]),
+            });
+            const out = {};
+            sessionStorage.clear();
+            approval.renderBatchResult([{requestId: a, appId: 8001, state: "PENDING"}], {autoPoll: false});
+            out.before = snap();
+
+            const origSet = Storage.prototype.setItem;
+            Storage.prototype.setItem = function (k, v) {
+                if (k === key) throw new DOMException("quota", "QuotaExceededError");
+                return origSet.call(this, k, v);
+            };
+            try {
+                approval.renderBatchResult([{requestId: b, appId: 8002, state: "MANUAL"}], {autoPoll: false});
+                out.onQuotaAdd = snap();
+                approval.renderBatchResult([{requestId: b, appId: 8002, state: "UNKNOWN"}], {autoPoll: false});
+                out.onQuotaUpdate = snap();
+                approval.renderBatchResult([{requestId: a, appId: 8001, state: "DONE"}], {autoPoll: false});
+                out.afterDoneUnderQuota = snap();
+            } finally {
+                Storage.prototype.setItem = origSet;
+            }
+            approval.renderBatchResult([{requestId: b, appId: 8002, state: "MANUAL"}], {autoPoll: false});
+            out.afterStorageRecovered = snap();
+            out.ids = {a, b};
+            return out;
+        });
+        assert.deepEqual(quotaLifecycle.before.tracked, [[8001, "PENDING"]]);
+        assert.equal(quotaLifecycle.onQuotaAdd.warning, true);
+        assert.equal(quotaLifecycle.onQuotaAdd.tracked.length, 2);
+        assert.deepEqual(quotaLifecycle.onQuotaUpdate.tracked, [[8002, "UNKNOWN"], [8001, "PENDING"]]);
+        assert.equal(quotaLifecycle.afterDoneUnderQuota.warning, true);
+        assert.deepEqual(quotaLifecycle.afterDoneUnderQuota.tracked, [[8002, "UNKNOWN"]], "B1-R4: DONE must not be revived by stale persisted storage");
+        assert.deepEqual(quotaLifecycle.afterDoneUnderQuota.exported, ["#8002"]);
+        assert.equal(quotaLifecycle.afterStorageRecovered.warning, false);
+        assert.deepEqual(quotaLifecycle.afterStorageRecovered.tracked, [[8002, "MANUAL"]]);
+
+        await page2.reload();
+        await page2.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
+        const afterQuotaReload = await page2.evaluate(() => approval.tracked().map(x => [x.appId, x.state]));
+        assert.deepEqual(afterQuotaReload, [[8002, "MANUAL"]], "B1-R4: reload after recovery must not revive #8001");
+
+        // Also clear last remaining item (#8002 -> DONE) while setItem throws QuotaExceededError.
+        const afterClearUnderQuota = await page2.evaluate(bId => {
+            const key = "bocit.approval.tracked.v2.u" + window.BOCIT_ACTOR_ID;
+            const origSet = Storage.prototype.setItem;
+            Storage.prototype.setItem = function (k, v) {
+                if (k === key) throw new DOMException("quota", "QuotaExceededError");
+                return origSet.call(this, k, v);
+            };
+            try {
+                approval.renderBatchResult([{requestId: bId, appId: 8002, state: "DONE"}], {autoPoll: false});
+                return {tracked: approval.tracked().length, panel: document.querySelectorAll("#approval-tracked-panel").length};
+            } finally {
+                Storage.prototype.setItem = origSet;
+            }
+        }, quotaLifecycle.ids.b);
+        assert.equal(afterClearUnderQuota.tracked, 0);
+        assert.equal(afterClearUnderQuota.panel, 0);
+        await page2.reload();
+        await page2.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
+        assert.equal(await page2.evaluate(() => approval.tracked().length), 0);
+        quotaLifecycle.afterReload = afterQuotaReload;
+        quotaLifecycle.afterClearUnderQuota = afterClearUnderQuota;
+        report.quotaDegradedLifecycle = quotaLifecycle;
+
+        // 9. B1-R3b & B1-R3c: Out-of-order GET responses (late error after DONE, late RETRY after MANUAL,
+        //    and independence between two distinct requestIds in the same batch).
+        const page3 = await browser.newPage();
+        let reqAId = "", reqBId = "";
+        let releaseAFail, releaseBManual, gotAFail, gotBManual;
+        const holdAFail = new Promise(r => releaseAFail = r), readyAFail = new Promise(r => gotAFail = r);
+        const holdBManual = new Promise(r => releaseBManual = r), readyBManual = new Promise(r => gotBManual = r);
+        const aHits = {count: 0};
+        const bHits = {count: 0};
+        await page3.route("**/*", async route => {
+            const u = route.request().url();
+            if (!u.startsWith(base)) return route.abort();
+            if (reqAId && u.includes("/recovery/" + reqAId)) {
+                aHits.count++;
+                if (aHits.count === 1) {
+                    gotAFail();
+                    await holdAFail;
+                    return route.abort(); // Late network failure arriving AFTER manual DONE
+                }
+                return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: reqAId, app_id: 9001, state: "DONE"}})});
+            }
+            if (reqBId && u.includes("/recovery/" + reqBId)) {
+                bHits.count++;
+                if (bHits.count === 1) {
+                    gotBManual();
+                    await holdBManual;
+                    return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: reqBId, app_id: 9002, state: "RETRY"}})});
+                }
+                return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: reqBId, app_id: 9002, state: "MANUAL"}})});
+            }
+            return route.continue();
+        });
+        await loginAs(page3, "reviewer");
+        await openProcessing(page3);
+        const pairIds = await page3.evaluate(() => {
+            sessionStorage.clear();
+            const a = crypto.randomUUID(), b = crypto.randomUUID();
+            return {a, b};
+        });
+        reqAId = pairIds.a;
+        reqBId = pairIds.b;
+        await page3.evaluate(({a, b}) => {
+            approval.renderBatchResult([
+                {requestId: a, appId: 9001, state: "PENDING", message: "对账中"},
+                {requestId: b, appId: 9002, state: "PENDING", message: "对账中"},
+            ], {autoPoll: false});
+            // Fire slow first query for A and B (both held).
+            approval.queryBatchItem(a);
+            approval.queryBatchItem(b);
+        }, pairIds);
+        await Promise.all([readyAFail, readyBManual]);
+        // Fire newer manual queries: A -> DONE, B -> MANUAL.
+        await page3.evaluate(({a, b}) => {
+            approval.queryBatchItem(a);
+            approval.queryBatchItem(b);
+        }, pairIds);
+        await page3.waitForFunction(({a, b}) => {
+            const ra = document.querySelector(`#approval-batch-panel tr[data-request-id="${a}"]`);
+            const rb = document.querySelector(`#approval-batch-panel tr[data-request-id="${b}"]`);
+            return ra && ra.getAttribute("data-state") === "DONE" && rb && rb.getAttribute("data-state") === "MANUAL";
+        }, pairIds, {timeout: 10000});
+
+        // Now release delayed query #1 for A (network abort) and B (stale RETRY).
+        releaseAFail();
+        releaseBManual();
+        await page3.waitForTimeout(300);
+
+        const raceSnap = await page3.evaluate(({a, b}) => ({
+            aRow: document.querySelector(`#approval-batch-panel tr[data-request-id="${a}"]`)?.getAttribute("data-state"),
+            bRow: document.querySelector(`#approval-batch-panel tr[data-request-id="${b}"]`)?.getAttribute("data-state"),
+            tracked: approval.tracked().map(x => [x.appId, x.state]),
+        }), pairIds);
+        await page3.reload();
+        await page3.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
+        const raceReload = await page3.evaluate(() => approval.tracked().map(x => [x.appId, x.state]));
+        assert.equal(raceSnap.aRow, "DONE", "Late failed GET must not downgrade settled DONE batch row");
+        assert.equal(raceSnap.bRow, "MANUAL", "Late RETRY GET must not overwrite newer MANUAL batch row");
+        assert.deepEqual(raceSnap.tracked, [[9002, "MANUAL"]], "A must stay cleared while B stays MANUAL");
+        assert.deepEqual(raceReload, [[9002, "MANUAL"]], "Reload must keep only B as MANUAL");
+        report.outOfOrderQueryGuards = {raceSnap, raceReload, aHits: aHits.count, bHits: bHits.count};
+
         console.log(JSON.stringify(report, null, 2));
+    } finally {
+        await browser.close();
+    }
+}
+
+async function runRealLateGet(item) {
+    // Exact B1-R3 real-request reproduction: hold first real RETRY GET, wait for server DONE,
+    // click manual query (DONE), release delayed RETRY GET, verify no revival before & after reload.
+    const browser = await chromium.launch({channel: "chrome", headless: true});
+    try {
+        const p = await browser.newPage();
+        await loginAs(p, "reviewer");
+        const statusURL = base + "bdap/bdapApp/recovery/" + item.requestId;
+        const log = {appId: item.appId, requestId: item.requestId, posts: 0, getStates: []};
+        let releaseOld, gotOld;
+        const hold = new Promise(r => releaseOld = r);
+        const ready = new Promise(r => gotOld = r);
+        p.on("request", r => {
+            if (r.method() === "POST" && r.url().includes("/processAll")) log.posts++;
+        });
+        await p.route("**/*", async r => {
+            const url = r.request().url();
+            if (!url.startsWith(base)) return r.abort();
+            if (!url.startsWith(statusURL)) return r.continue();
+            const resp = await r.fetch();
+            const state = (await resp.json()).data.state;
+            log.getStates.push(state);
+            if (log.getStates.length === 1) {
+                gotOld();
+                await hold;
+            }
+            return r.fulfill({response: resp});
+        });
+
+        await openProcessing(p);
+        const snap = () => p.evaluate(() => ({
+            display: document.querySelector("#approval-batch-panel tbody tr")?.dataset.state || null,
+            tracked: approval.tracked().map(i => ({appId: i.appId, requestId: i.requestId, state: i.state})),
+        }));
+        const postResp = p.waitForResponse(r => r.url().includes("/processAll") && r.request().method() === "POST", {timeout: 20000});
+        await p.evaluate(x => {
+            sessionStorage.clear();
+            approval.submit("processAll", [x], () => {}, true);
+        }, item);
+        log.initial = (await (await postResp).json()).items[0].state;
+        assert.equal(log.initial, "PENDING");
+
+        await Promise.race([ready, p.waitForTimeout(10000).then(() => { throw new Error("No first auto-poll GET arrived"); })]);
+        assert(["RUNNING", "RETRY", "PENDING"].includes(log.getStates[0]), JSON.stringify(log));
+
+        // Wait for real background compensation to reach DONE on server.
+        for (let i = 0; i < 80; i++) {
+            const st = (await (await p.request.get(statusURL)).json()).data.state;
+            if (st === "DONE") break;
+            await p.waitForTimeout(150);
+        }
+
+        // Click manual query button -> resolves DONE immediately (not stuck behind held first GET!).
+        await p.locator("#approval-batch-panel .batch-item-query").click();
+        await p.waitForFunction(() => document.querySelector("#approval-batch-panel tbody tr")?.dataset.state === "DONE", null, {timeout: 10000});
+        log.afterManual = await snap();
+
+        // Release delayed first RETRY response and wait for it to settle + verify no extra poll fires.
+        const getCountBeforeRelease = log.getStates.length;
+        const delivered = p.waitForResponse(r => r.url().startsWith(statusURL), {timeout: 10000});
+        releaseOld();
+        await delivered;
+        await p.waitForTimeout(2000); // > 1500ms poll interval to confirm no poll timer was resurrected
+        log.afterDelayedGet = await snap();
+        log.extraGetsAfterRelease = log.getStates.length - getCountBeforeRelease;
+
+        await p.reload();
+        await p.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
+        log.afterReload = await snap();
+        log.server = (await (await p.request.get(statusURL)).json()).data.state;
+
+        console.log(JSON.stringify(log));
+        assert.equal(log.posts, 1);
+        assert.equal(log.server, "DONE");
+        assert.equal(log.afterManual.display, "DONE");
+        assert.deepEqual(log.afterManual.tracked, []);
+        assert.equal(log.afterDelayedGet.display, "DONE");
+        assert.deepEqual(log.afterDelayedGet.tracked, [], "B1-R3: delayed RETRY response must not revive DONE item");
+        assert.equal(log.extraGetsAfterRelease, 0, "B1-R3: delayed RETRY must not reschedule auto-polling");
+        assert.deepEqual(log.afterReload.tracked, [], "B1-R3: reload must not show already-confirmed DONE item");
     } finally {
         await browser.close();
     }
@@ -445,10 +687,12 @@ async function runEdgeSuite() {
         await runRealBatch21(JSON.parse(process.argv[3]));
     } else if (mode === "real-cleanup") {
         await runRealBatchCleanup(JSON.parse(process.argv[3]));
+    } else if (mode === "real-late-get") {
+        await runRealLateGet(JSON.parse(process.argv[3]));
     } else if (mode === "edge-suite") {
         await runEdgeSuite();
     } else {
-        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|edge-suite> [json]");
+        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|real-late-get|edge-suite> [json]");
     }
 })().catch(err => {
     console.error(err.stack || err.message);

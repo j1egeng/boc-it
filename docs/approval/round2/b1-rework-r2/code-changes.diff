@@ -1,0 +1,701 @@
+diff --git a/bocit-bdap/src/main/resources/static/js/approval.js b/bocit-bdap/src/main/resources/static/js/approval.js
+index c7d49a4..84ef22e 100644
+--- a/bocit-bdap/src/main/resources/static/js/approval.js
++++ b/bocit-bdap/src/main/resources/static/js/approval.js
+@@ -4,8 +4,17 @@ var approval = (function () {
+     var busy = false;
+     var base = ctx + "bdap/bdapApp/";
+     var legacyStorageKey = "bocit.approval.tracked.v1";
+-    var memoryTracked = null;
+-    var storageError = "";
++    // Per-user degraded storage map: storageKey -> {items: [...], error: "..."}.
++    // While present for a user, its in-memory list is authoritative over stale sessionStorage.
++    var degradedByKey = {};
++    // Per-(actor, requestId) monotonic query sequence to drop out-of-order stale responses.
++    var querySeq = {};
++    // Bounded LRU of terminal DONE (actor:requestId) keys so late responses never revive settled items.
++    var settledDoneMap = {};
++    var settledDoneOrder = [];
++    var maxSettledDoneCache = 500;
++    // Active auto-poll timer handles keyed by (actor:requestId) so DONE/MANUAL cancels pending polls.
++    var pollTimers = {};
+     var maxPollConcurrency = 4;
+     var defaultMaxPolls = 16;
+     var pollIntervalMs = 1500;
+@@ -36,6 +45,47 @@ var approval = (function () {
+         return "bocit.approval.tracked.v2." + actorScope();
+     }
+ 
++    function scopedRequestKey(requestId) {
++        return actorScope() + ":" + String(requestId);
++    }
++
++    function markSettledDone(requestId) {
++        if (!requestId) return;
++        var sk = scopedRequestKey(requestId);
++        cancelPolling(requestId);
++        if (settledDoneMap[sk]) return;
++        settledDoneMap[sk] = true;
++        settledDoneOrder.push(sk);
++        while (settledDoneOrder.length > maxSettledDoneCache) {
++            var oldest = settledDoneOrder.shift();
++            delete settledDoneMap[oldest];
++        }
++    }
++
++    function isSettledDone(requestId) {
++        if (!requestId) return false;
++        return Boolean(settledDoneMap[scopedRequestKey(requestId)]);
++    }
++
++    function schedulePollTimer(requestId, fn, delayMs) {
++        var sk = scopedRequestKey(requestId);
++        cancelPolling(requestId);
++        pollTimers[sk] = setTimeout(function () {
++            delete pollTimers[sk];
++            if (isSettledDone(requestId)) return;
++            fn();
++        }, delayMs);
++    }
++
++    function cancelPolling(requestId) {
++        if (!requestId) return;
++        var sk = scopedRequestKey(requestId);
++        if (pollTimers[sk]) {
++            clearTimeout(pollTimers[sk]);
++            delete pollTimers[sk];
++        }
++    }
++
+     function cleanupLegacyStorage() {
+         try {
+             if (window.sessionStorage && window.sessionStorage.getItem(legacyStorageKey) !== null) {
+@@ -88,6 +138,11 @@ var approval = (function () {
+         });
+     }
+ 
++    function currentStorageError() {
++        var degraded = degradedByKey[currentStorageKey()];
++        return degraded ? degraded.error : "";
++    }
++
+     function readStorageRaw() {
+         if (!window.sessionStorage) return null;
+         return window.sessionStorage.getItem(currentStorageKey());
+@@ -96,13 +151,14 @@ var approval = (function () {
+     function loadTracked() {
+         cleanupLegacyStorage();
+         var key = currentStorageKey();
++        // If persistence failed for this user, the in-memory list is strictly newer than sessionStorage.
++        // Never merge from stale persisted storage, or removed DONE entries would be revived.
++        if (degradedByKey[key]) {
++            return cloneTracked(degradedByKey[key].items);
++        }
+         try {
+             var raw = readStorageRaw();
+             if (raw === null) {
+-                if (storageError && memoryTracked && memoryTracked.key === key) {
+-                    return cloneTracked(memoryTracked.items);
+-                }
+-                memoryTracked = {key: key, items: []};
+                 return [];
+             }
+             var parsed = JSON.parse(raw);
+@@ -112,33 +168,20 @@ var approval = (function () {
+             for (var i = 0; i < parsed.length; i++) {
+                 var item = parsed[i];
+                 if (!item || !item.requestId || seen[item.requestId]) continue;
++                var reqId = String(item.requestId);
+                 var st = normalizeState(item.state);
+-                if (st === "DONE" || st === "REJECTED") continue;
+-                seen[item.requestId] = true;
++                if (st === "DONE" || st === "REJECTED" || isSettledDone(reqId)) continue;
++                seen[reqId] = true;
+                 normalized.push({
+-                    requestId: String(item.requestId),
++                    requestId: reqId,
+                     appId: normalizeAppId(item.appId),
+                     state: st,
+                     message: sanitizeMessage(item.message),
+                     updatedAt: item.updatedAt || ""
+                 });
+             }
+-            if (storageError && memoryTracked && memoryTracked.key === key) {
+-                // Keep any in-memory entries that failed to persist to sessionStorage.
+-                for (var j = 0; j < memoryTracked.items.length; j++) {
+-                    var mem = memoryTracked.items[j];
+-                    if (mem && mem.requestId && !seen[mem.requestId]) {
+-                        seen[mem.requestId] = true;
+-                        normalized.push(mem);
+-                    }
+-                }
+-            }
+-            memoryTracked = {key: key, items: cloneTracked(normalized)};
+             return normalized;
+         } catch (e) {
+-            if (memoryTracked && memoryTracked.key === key) {
+-                return cloneTracked(memoryTracked.items);
+-            }
+             return [];
+         }
+     }
+@@ -150,19 +193,18 @@ var approval = (function () {
+         for (var i = 0; i < list.length; i++) {
+             var item = list[i];
+             if (!item || !item.requestId || seen[item.requestId]) continue;
++            var reqId = String(item.requestId);
+             var st = normalizeState(item.state);
+-            if (st === "DONE" || st === "REJECTED") continue;
+-            seen[item.requestId] = true;
++            if (st === "DONE" || st === "REJECTED" || isSettledDone(reqId)) continue;
++            seen[reqId] = true;
+             filtered.push({
+-                requestId: String(item.requestId),
++                requestId: reqId,
+                 appId: normalizeAppId(item.appId),
+                 state: st,
+                 message: sanitizeMessage(item.message),
+                 updatedAt: item.updatedAt || new Date().toISOString()
+             });
+         }
+-        // Always keep full unfinished list in memory with zero silent truncation.
+-        memoryTracked = {key: key, items: cloneTracked(filtered)};
+         try {
+             if (!window.sessionStorage) {
+                 throw new Error("浏览器未启用 sessionStorage");
+@@ -172,11 +214,12 @@ var approval = (function () {
+             } else {
+                 window.sessionStorage.setItem(key, JSON.stringify(filtered));
+             }
+-            storageError = "";
++            delete degradedByKey[key];
+             return true;
+         } catch (e) {
+-            storageError = "浏览器本地存储写入失败（" + sanitizeMessage(e && (e.name || e.message) || "存储受限") +
++            var errMsg = "浏览器本地存储写入失败（" + sanitizeMessage(e && (e.name || e.message) || "存储受限") +
+                 "），当前页面已保留全部 " + filtered.length + " 条未完成操作号，请先复制留存，切勿直接刷新或重复提交。";
++            degradedByKey[key] = {items: cloneTracked(filtered), error: errMsg};
+             if ($.modal && $.modal.msgWarning) {
+                 $.modal.msgWarning("浏览器存储受限，请复制保存未完成操作号");
+             }
+@@ -199,7 +242,12 @@ var approval = (function () {
+             if (!entry || !entry.requestId) continue;
+             var reqId = String(entry.requestId);
+             var st = normalizeState(entry.state);
+-            if (st === "DONE" || st === "REJECTED") {
++            if (st === "DONE") {
++                markSettledDone(reqId);
++                if (byId[reqId]) delete byId[reqId];
++                continue;
++            }
++            if (st === "REJECTED" || isSettledDone(reqId)) {
+                 if (byId[reqId]) delete byId[reqId];
+                 continue;
+             }
+@@ -292,10 +340,25 @@ var approval = (function () {
+     }
+ 
+     function queryStatus(id, onResult) {
++        var sk = scopedRequestKey(id);
++        var mySeq = (querySeq[sk] || 0) + 1;
++        querySeq[sk] = mySeq;
++
+         return $.getJSON(base + "recovery/" + encodeURIComponent(id)).done(function (result) {
+             if (result && result.code === 0 && result.data) {
+                 var row = result.data;
+                 var st = row.state === "DONE" ? "DONE" : (row.state === "MANUAL" ? "MANUAL" : "PENDING");
++                // Terminal DONE always wins; non-DONE responses that are older than a newer query or
++                // arrive after DONE was already confirmed must be dropped so they never revive tracked items.
++                if (st !== "DONE" && (isSettledDone(id) || mySeq < querySeq[sk])) {
++                    if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : st, row: row});
++                    return;
++                }
++                if (st === "DONE") {
++                    markSettledDone(id);
++                } else if (st === "MANUAL") {
++                    cancelPolling(id);
++                }
+                 remember({
+                     requestId: id,
+                     appId: row.app_id,
+@@ -303,22 +366,31 @@ var approval = (function () {
+                     message: st === "DONE" ? "对账完成，操作已生效"
+                         : (st === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新")
+                 });
+-                if (onResult) onResult({ok: true, state: st, row: row});
++                if (onResult) onResult({ok: true, stale: false, state: st, row: row});
+             } else {
++                if (isSettledDone(id) || mySeq < querySeq[sk]) {
++                    if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : "UNKNOWN"});
++                    return;
++                }
+                 var msg = (result && result.msg) ? result.msg : "未找到操作状态，结果未知，请勿重复提交";
+                 remember({requestId: id, state: "UNKNOWN", message: msg});
+-                if (onResult) onResult({ok: false, state: "UNKNOWN", msg: msg});
++                if (onResult) onResult({ok: false, stale: false, state: "UNKNOWN", msg: msg});
+             }
+         }).fail(function () {
++            if (isSettledDone(id) || mySeq < querySeq[sk]) {
++                if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : "UNKNOWN"});
++                return;
++            }
+             var msg = "查询进度中断，结果未知，请稍后按原号查询，切勿重复提交";
+             remember({requestId: id, state: "UNKNOWN", message: msg});
+-            if (onResult) onResult({ok: false, state: "UNKNOWN", msg: msg});
++            if (onResult) onResult({ok: false, stale: false, state: "UNKNOWN", msg: msg});
+         });
+     }
+ 
+     function renderTrackedPanel() {
+         var list = loadTracked();
+-        if (!list.length && !storageError) {
++        var err = currentStorageError();
++        if (!list.length && !err) {
+             $("#approval-tracked-panel").remove();
+             return;
+         }
+@@ -334,9 +406,9 @@ var approval = (function () {
+                 "</tr>";
+         }).join("");
+ 
+-        var storageWarnHtml = storageError
++        var storageWarnHtml = err
+             ? '<div id="approval-storage-warning" class="alert alert-danger" style="margin:6px 0;padding:6px 10px;">' +
+-              '<strong>存储降级提示：</strong>' + escapeHtml(storageError) +
++              '<strong>存储降级提示：</strong>' + escapeHtml(err) +
+               ' <button type="button" class="btn btn-xs btn-default" onclick="approval.copyTrackedIds()">复制全部未完成操作号</button>' +
+               '<textarea id="approval-export-ids" readonly="readonly" rows="4" class="form-control" style="margin-top:6px;font-family:monospace;font-size:12px;">' +
+               escapeHtml(exportTrackedText(list)) + "</textarea></div>"
+@@ -359,7 +431,9 @@ var approval = (function () {
+ 
+     function checkTracked(id) {
+         queryStatus(id, function (res) {
++            if (res.stale) return;
+             if (res.ok && res.state === "DONE") {
++                updateBatchRow(id, "DONE", "对账完成，操作已生效");
+                 if ($.modal && $.modal.msgSuccess) $.modal.msgSuccess("操作号 " + id + " 已生效");
+                 if ($.table && $("#bootstrap-table").length) $.table.refresh();
+             } else if (!res.ok) {
+@@ -374,10 +448,23 @@ var approval = (function () {
+     }
+ 
+     function follow(id, done, remaining, meta) {
++        if (isSettledDone(id)) {
++            busy = false;
++            $.modal.closeLoading();
++            return;
++        }
+         // Only poll the accepted command. Never replay a form with a new request ID.
+         remember({requestId: id, appId: meta && meta.appId, state: "PENDING", message: "正在核对工作流结果"});
+-        setTimeout(function () {
++        schedulePollTimer(id, function () {
+             queryStatus(id, function (res) {
++                if (res.stale) {
++                    if (isSettledDone(id)) {
++                        busy = false;
++                        $.modal.closeLoading();
++                        done({code: 0, data: (res.row && res.row.app_id) || (meta && meta.appId), msg: "对账完成，操作已生效"});
++                    }
++                    return;
++                }
+                 if (res.ok && res.state === "DONE") {
+                     busy = false;
+                     $.modal.closeLoading();
+@@ -422,6 +509,10 @@ var approval = (function () {
+     function updateBatchRow(id, state, msg) {
+         var row = $('#approval-batch-panel tr[data-request-id="' + id + '"]');
+         if (!row.length) return;
++        // Never downgrade a settled DONE batch row to an earlier non-DONE state.
++        if (state !== "DONE" && (row.attr("data-state") === "DONE" || isSettledDone(id))) {
++            return;
++        }
+         row.attr("data-state", state);
+         row.find(".batch-item-state").html(badge(state));
+         row.find(".batch-item-msg").text(msg || "");
+@@ -437,6 +528,7 @@ var approval = (function () {
+ 
+     function queryBatchItem(id) {
+         queryStatus(id, function (res) {
++            if (res.stale) return;
+             if (res.ok) {
+                 var msg = res.state === "DONE" ? "对账完成，操作已生效"
+                     : (res.state === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新");
+@@ -459,10 +551,21 @@ var approval = (function () {
+ 
+         function pump() {
+             while (inFlight < maxPollConcurrency && queue.length > 0) {
++                var nextTask = queue.shift();
++                if (isSettledDone(nextTask.requestId)) {
++                    continue;
++                }
+                 (function (task) {
+                     inFlight++;
+                     queryStatus(task.requestId, function (res) {
+                         inFlight--;
++                        if (res.stale || isSettledDone(task.requestId)) {
++                            if (isSettledDone(task.requestId)) {
++                                updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
++                            }
++                            pump();
++                            return;
++                        }
+                         if (res.ok && res.state === "DONE") {
+                             updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
+                             if ($.table && $("#bootstrap-table").length) $.table.refresh();
+@@ -472,7 +575,7 @@ var approval = (function () {
+                             updateBatchRow(task.requestId, "UNKNOWN", res.msg || "查询进度中断，结果未知，请手动点击查原号进度");
+                         } else if (task.remaining > 1) {
+                             task.remaining--;
+-                            setTimeout(function () {
++                            schedulePollTimer(task.requestId, function () {
+                                 queue.push(task);
+                                 pump();
+                             }, pollIntervalMs);
+@@ -483,10 +586,11 @@ var approval = (function () {
+                         }
+                         pump();
+                     });
+-                })(queue.shift());
++                })(nextTask);
+             }
+         }
+ 
++        // Schedule initial poll via a batch timer, skipping any item already settled before first tick.
+         setTimeout(pump, pollIntervalMs);
+     }
+ 
+@@ -495,6 +599,9 @@ var approval = (function () {
+         var toTrack = [];
+         var rowsHtml = items.map(function (it) {
+             var st = normalizeState(it.state);
++            if (st !== "DONE" && it.requestId && isSettledDone(it.requestId)) {
++                st = "DONE";
++            }
+             var canQuery = st === "PENDING" || st === "MANUAL" || st === "UNKNOWN";
+             var defaultMsg = st === "DONE" ? "已生效" : (it.message || "");
+             if (it.requestId) {
+@@ -530,7 +637,9 @@ var approval = (function () {
+         mountPanel("approval-batch-panel", html);
+ 
+         if (opts.autoPoll !== false) {
+-            var pendingItems = items.filter(function (it) { return it.state === "PENDING" && it.requestId; });
++            var pendingItems = items.filter(function (it) {
++                return it.state === "PENDING" && it.requestId && !isSettledDone(it.requestId);
++            });
+             startBatchPolling(pendingItems, opts.maxPolls || defaultMaxPolls);
+         }
+     }
+diff --git a/local/verify_b1_rework.py b/local/verify_b1_rework.py
+index 3b74b3a..982cfb0 100644
+--- a/local/verify_b1_rework.py
++++ b/local/verify_b1_rework.py
+@@ -175,6 +175,26 @@ def run_per_request_sql_trace(rounds=3):
+     return records
+ 
+ 
++def run_late_get_race(rounds=2):
++    """Exact B1-R3 real-request verification across 2 consecutive applications."""
++    b1.login_all()
++    results = []
++    with b1.relay():
++        for r in range(1, rounds + 1):
++            app_id = b1.submit(1)
++            row = b1.claim(app_id, 'reviewer')
++            item = dict(b1.snapshot(row), requestId=b1.operation())
++            b1.set_rule(item['requestId'], 'completeTask', {'mode': '503', 'once': True})
++            ui = run_node(['real-late-get', json.dumps(item)], timeout=90)
++            db_state = b1.db(f"SELECT state, attempts FROM bdap_recovery WHERE request_id='{item['requestId']}'")
++            comments = int(b1.db(f"SELECT COUNT(*) FROM bdap_comment WHERE app_id={app_id} AND action_event='check'"))
++            assert db_state.startswith('DONE\t') and comments == 1, (db_state, comments)
++            entry = {'round': r, 'app_id': app_id, 'ui': ui, 'db_state': db_state, 'check_comments': comments}
++            results.append(entry)
++            print(f"PASS B1-R3 real late-get round {r} #{app_id}: {db_state}, comments={comments}, afterReload={ui['afterReload']['tracked']}", flush=True)
++    return results
++
++
+ def main():
+     parser = argparse.ArgumentParser()
+     parser.add_argument('--out', default=str(OUT_DIR / 'b1-rework-results.json'))
+@@ -185,8 +205,9 @@ def main():
+     report = {}
+ 
+     report['real_batch_21'] = run_real_batch_21()
+-    report['ui_edge_suite'] = run_node(['edge-suite'], timeout=120)
+-    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure)', flush=True)
++    report['real_late_get_race'] = run_late_get_race(rounds=2)
++    report['ui_edge_suite'] = run_node(['edge-suite'], timeout=150)
++    print('PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure, B1-R4 quota lifecycle, B1-R3 out-of-order guards)', flush=True)
+     report['per_request_sql_trace'] = run_per_request_sql_trace(rounds=3)
+ 
+     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+diff --git a/local/verify_b1_rework_ui.js b/local/verify_b1_rework_ui.js
+index a044252..3b031c1 100644
+--- a/local/verify_b1_rework_ui.js
++++ b/local/verify_b1_rework_ui.js
+@@ -434,21 +434,265 @@ async function runEdgeSuite() {
+         assert.equal(storageFail.exportLines, 25);
+         report.storageFailureFallback = storageFail;
+ 
++        // 8. B1-R4: Degraded storage with pre-existing persisted record -> update, DONE deletion,
++        //    per-user isolation while degraded, recovery sync, reload, and empty-clear while degraded.
++        await loginAs(page2, "reviewer");
++        await openProcessing(page2);
++        const quotaLifecycle = await page2.evaluate(() => {
++            const a = crypto.randomUUID(), b = crypto.randomUUID();
++            const key = "bocit.approval.tracked.v2.u" + window.BOCIT_ACTOR_ID;
++            const snap = () => ({
++                tracked: approval.tracked().map(x => [x.appId, x.state]),
++                warning: Boolean(document.querySelector("#approval-storage-warning")),
++                exported: (document.querySelector("#approval-export-ids")?.value || "").trim().split("\n").filter(Boolean).map(s => s.split("\t")[0]),
++            });
++            const out = {};
++            sessionStorage.clear();
++            approval.renderBatchResult([{requestId: a, appId: 8001, state: "PENDING"}], {autoPoll: false});
++            out.before = snap();
++
++            const origSet = Storage.prototype.setItem;
++            Storage.prototype.setItem = function (k, v) {
++                if (k === key) throw new DOMException("quota", "QuotaExceededError");
++                return origSet.call(this, k, v);
++            };
++            try {
++                approval.renderBatchResult([{requestId: b, appId: 8002, state: "MANUAL"}], {autoPoll: false});
++                out.onQuotaAdd = snap();
++                approval.renderBatchResult([{requestId: b, appId: 8002, state: "UNKNOWN"}], {autoPoll: false});
++                out.onQuotaUpdate = snap();
++                approval.renderBatchResult([{requestId: a, appId: 8001, state: "DONE"}], {autoPoll: false});
++                out.afterDoneUnderQuota = snap();
++            } finally {
++                Storage.prototype.setItem = origSet;
++            }
++            approval.renderBatchResult([{requestId: b, appId: 8002, state: "MANUAL"}], {autoPoll: false});
++            out.afterStorageRecovered = snap();
++            out.ids = {a, b};
++            return out;
++        });
++        assert.deepEqual(quotaLifecycle.before.tracked, [[8001, "PENDING"]]);
++        assert.equal(quotaLifecycle.onQuotaAdd.warning, true);
++        assert.equal(quotaLifecycle.onQuotaAdd.tracked.length, 2);
++        assert.deepEqual(quotaLifecycle.onQuotaUpdate.tracked, [[8002, "UNKNOWN"], [8001, "PENDING"]]);
++        assert.equal(quotaLifecycle.afterDoneUnderQuota.warning, true);
++        assert.deepEqual(quotaLifecycle.afterDoneUnderQuota.tracked, [[8002, "UNKNOWN"]], "B1-R4: DONE must not be revived by stale persisted storage");
++        assert.deepEqual(quotaLifecycle.afterDoneUnderQuota.exported, ["#8002"]);
++        assert.equal(quotaLifecycle.afterStorageRecovered.warning, false);
++        assert.deepEqual(quotaLifecycle.afterStorageRecovered.tracked, [[8002, "MANUAL"]]);
++
++        await page2.reload();
++        await page2.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
++        const afterQuotaReload = await page2.evaluate(() => approval.tracked().map(x => [x.appId, x.state]));
++        assert.deepEqual(afterQuotaReload, [[8002, "MANUAL"]], "B1-R4: reload after recovery must not revive #8001");
++
++        // Also clear last remaining item (#8002 -> DONE) while setItem throws QuotaExceededError.
++        const afterClearUnderQuota = await page2.evaluate(bId => {
++            const key = "bocit.approval.tracked.v2.u" + window.BOCIT_ACTOR_ID;
++            const origSet = Storage.prototype.setItem;
++            Storage.prototype.setItem = function (k, v) {
++                if (k === key) throw new DOMException("quota", "QuotaExceededError");
++                return origSet.call(this, k, v);
++            };
++            try {
++                approval.renderBatchResult([{requestId: bId, appId: 8002, state: "DONE"}], {autoPoll: false});
++                return {tracked: approval.tracked().length, panel: document.querySelectorAll("#approval-tracked-panel").length};
++            } finally {
++                Storage.prototype.setItem = origSet;
++            }
++        }, quotaLifecycle.ids.b);
++        assert.equal(afterClearUnderQuota.tracked, 0);
++        assert.equal(afterClearUnderQuota.panel, 0);
++        await page2.reload();
++        await page2.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
++        assert.equal(await page2.evaluate(() => approval.tracked().length), 0);
++        quotaLifecycle.afterReload = afterQuotaReload;
++        quotaLifecycle.afterClearUnderQuota = afterClearUnderQuota;
++        report.quotaDegradedLifecycle = quotaLifecycle;
++
++        // 9. B1-R3b & B1-R3c: Out-of-order GET responses (late error after DONE, late RETRY after MANUAL,
++        //    and independence between two distinct requestIds in the same batch).
++        const page3 = await browser.newPage();
++        let reqAId = "", reqBId = "";
++        let releaseAFail, releaseBManual, gotAFail, gotBManual;
++        const holdAFail = new Promise(r => releaseAFail = r), readyAFail = new Promise(r => gotAFail = r);
++        const holdBManual = new Promise(r => releaseBManual = r), readyBManual = new Promise(r => gotBManual = r);
++        const aHits = {count: 0};
++        const bHits = {count: 0};
++        await page3.route("**/*", async route => {
++            const u = route.request().url();
++            if (!u.startsWith(base)) return route.abort();
++            if (reqAId && u.includes("/recovery/" + reqAId)) {
++                aHits.count++;
++                if (aHits.count === 1) {
++                    gotAFail();
++                    await holdAFail;
++                    return route.abort(); // Late network failure arriving AFTER manual DONE
++                }
++                return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: reqAId, app_id: 9001, state: "DONE"}})});
++            }
++            if (reqBId && u.includes("/recovery/" + reqBId)) {
++                bHits.count++;
++                if (bHits.count === 1) {
++                    gotBManual();
++                    await holdBManual;
++                    return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: reqBId, app_id: 9002, state: "RETRY"}})});
++                }
++                return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({code: 0, data: {request_id: reqBId, app_id: 9002, state: "MANUAL"}})});
++            }
++            return route.continue();
++        });
++        await loginAs(page3, "reviewer");
++        await openProcessing(page3);
++        const pairIds = await page3.evaluate(() => {
++            sessionStorage.clear();
++            const a = crypto.randomUUID(), b = crypto.randomUUID();
++            return {a, b};
++        });
++        reqAId = pairIds.a;
++        reqBId = pairIds.b;
++        await page3.evaluate(({a, b}) => {
++            approval.renderBatchResult([
++                {requestId: a, appId: 9001, state: "PENDING", message: "对账中"},
++                {requestId: b, appId: 9002, state: "PENDING", message: "对账中"},
++            ], {autoPoll: false});
++            // Fire slow first query for A and B (both held).
++            approval.queryBatchItem(a);
++            approval.queryBatchItem(b);
++        }, pairIds);
++        await Promise.all([readyAFail, readyBManual]);
++        // Fire newer manual queries: A -> DONE, B -> MANUAL.
++        await page3.evaluate(({a, b}) => {
++            approval.queryBatchItem(a);
++            approval.queryBatchItem(b);
++        }, pairIds);
++        await page3.waitForFunction(({a, b}) => {
++            const ra = document.querySelector(`#approval-batch-panel tr[data-request-id="${a}"]`);
++            const rb = document.querySelector(`#approval-batch-panel tr[data-request-id="${b}"]`);
++            return ra && ra.getAttribute("data-state") === "DONE" && rb && rb.getAttribute("data-state") === "MANUAL";
++        }, pairIds, {timeout: 10000});
++
++        // Now release delayed query #1 for A (network abort) and B (stale RETRY).
++        releaseAFail();
++        releaseBManual();
++        await page3.waitForTimeout(300);
++
++        const raceSnap = await page3.evaluate(({a, b}) => ({
++            aRow: document.querySelector(`#approval-batch-panel tr[data-request-id="${a}"]`)?.getAttribute("data-state"),
++            bRow: document.querySelector(`#approval-batch-panel tr[data-request-id="${b}"]`)?.getAttribute("data-state"),
++            tracked: approval.tracked().map(x => [x.appId, x.state]),
++        }), pairIds);
++        await page3.reload();
++        await page3.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
++        const raceReload = await page3.evaluate(() => approval.tracked().map(x => [x.appId, x.state]));
++        assert.equal(raceSnap.aRow, "DONE", "Late failed GET must not downgrade settled DONE batch row");
++        assert.equal(raceSnap.bRow, "MANUAL", "Late RETRY GET must not overwrite newer MANUAL batch row");
++        assert.deepEqual(raceSnap.tracked, [[9002, "MANUAL"]], "A must stay cleared while B stays MANUAL");
++        assert.deepEqual(raceReload, [[9002, "MANUAL"]], "Reload must keep only B as MANUAL");
++        report.outOfOrderQueryGuards = {raceSnap, raceReload, aHits: aHits.count, bHits: bHits.count};
++
+         console.log(JSON.stringify(report, null, 2));
+     } finally {
+         await browser.close();
+     }
+ }
+ 
++async function runRealLateGet(item) {
++    // Exact B1-R3 real-request reproduction: hold first real RETRY GET, wait for server DONE,
++    // click manual query (DONE), release delayed RETRY GET, verify no revival before & after reload.
++    const browser = await chromium.launch({channel: "chrome", headless: true});
++    try {
++        const p = await browser.newPage();
++        await loginAs(p, "reviewer");
++        const statusURL = base + "bdap/bdapApp/recovery/" + item.requestId;
++        const log = {appId: item.appId, requestId: item.requestId, posts: 0, getStates: []};
++        let releaseOld, gotOld;
++        const hold = new Promise(r => releaseOld = r);
++        const ready = new Promise(r => gotOld = r);
++        p.on("request", r => {
++            if (r.method() === "POST" && r.url().includes("/processAll")) log.posts++;
++        });
++        await p.route("**/*", async r => {
++            const url = r.request().url();
++            if (!url.startsWith(base)) return r.abort();
++            if (!url.startsWith(statusURL)) return r.continue();
++            const resp = await r.fetch();
++            const state = (await resp.json()).data.state;
++            log.getStates.push(state);
++            if (log.getStates.length === 1) {
++                gotOld();
++                await hold;
++            }
++            return r.fulfill({response: resp});
++        });
++
++        await openProcessing(p);
++        const snap = () => p.evaluate(() => ({
++            display: document.querySelector("#approval-batch-panel tbody tr")?.dataset.state || null,
++            tracked: approval.tracked().map(i => ({appId: i.appId, requestId: i.requestId, state: i.state})),
++        }));
++        const postResp = p.waitForResponse(r => r.url().includes("/processAll") && r.request().method() === "POST", {timeout: 20000});
++        await p.evaluate(x => {
++            sessionStorage.clear();
++            approval.submit("processAll", [x], () => {}, true);
++        }, item);
++        log.initial = (await (await postResp).json()).items[0].state;
++        assert.equal(log.initial, "PENDING");
++
++        await Promise.race([ready, p.waitForTimeout(10000).then(() => { throw new Error("No first auto-poll GET arrived"); })]);
++        assert(["RUNNING", "RETRY", "PENDING"].includes(log.getStates[0]), JSON.stringify(log));
++
++        // Wait for real background compensation to reach DONE on server.
++        for (let i = 0; i < 80; i++) {
++            const st = (await (await p.request.get(statusURL)).json()).data.state;
++            if (st === "DONE") break;
++            await p.waitForTimeout(150);
++        }
++
++        // Click manual query button -> resolves DONE immediately (not stuck behind held first GET!).
++        await p.locator("#approval-batch-panel .batch-item-query").click();
++        await p.waitForFunction(() => document.querySelector("#approval-batch-panel tbody tr")?.dataset.state === "DONE", null, {timeout: 10000});
++        log.afterManual = await snap();
++
++        // Release delayed first RETRY response and wait for it to settle + verify no extra poll fires.
++        const getCountBeforeRelease = log.getStates.length;
++        const delivered = p.waitForResponse(r => r.url().startsWith(statusURL), {timeout: 10000});
++        releaseOld();
++        await delivered;
++        await p.waitForTimeout(2000); // > 1500ms poll interval to confirm no poll timer was resurrected
++        log.afterDelayedGet = await snap();
++        log.extraGetsAfterRelease = log.getStates.length - getCountBeforeRelease;
++
++        await p.reload();
++        await p.waitForFunction(() => typeof window.approval === "object", null, {timeout: 15000});
++        log.afterReload = await snap();
++        log.server = (await (await p.request.get(statusURL)).json()).data.state;
++
++        console.log(JSON.stringify(log));
++        assert.equal(log.posts, 1);
++        assert.equal(log.server, "DONE");
++        assert.equal(log.afterManual.display, "DONE");
++        assert.deepEqual(log.afterManual.tracked, []);
++        assert.equal(log.afterDelayedGet.display, "DONE");
++        assert.deepEqual(log.afterDelayedGet.tracked, [], "B1-R3: delayed RETRY response must not revive DONE item");
++        assert.equal(log.extraGetsAfterRelease, 0, "B1-R3: delayed RETRY must not reschedule auto-polling");
++        assert.deepEqual(log.afterReload.tracked, [], "B1-R3: reload must not show already-confirmed DONE item");
++    } finally {
++        await browser.close();
++    }
++}
++
+ (async () => {
+     if (mode === "real-batch") {
+         await runRealBatch21(JSON.parse(process.argv[3]));
+     } else if (mode === "real-cleanup") {
+         await runRealBatchCleanup(JSON.parse(process.argv[3]));
++    } else if (mode === "real-late-get") {
++        await runRealLateGet(JSON.parse(process.argv[3]));
+     } else if (mode === "edge-suite") {
+         await runEdgeSuite();
+     } else {
+-        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|edge-suite> [json]");
++        throw new Error("Usage: node verify_b1_rework_ui.js <real-batch|real-cleanup|real-late-get|edge-suite> [json]");
+     }
+ })().catch(err => {
+     console.error(err.stack || err.message);

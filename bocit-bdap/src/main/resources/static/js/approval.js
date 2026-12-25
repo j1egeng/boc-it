@@ -4,8 +4,17 @@ var approval = (function () {
     var busy = false;
     var base = ctx + "bdap/bdapApp/";
     var legacyStorageKey = "bocit.approval.tracked.v1";
-    var memoryTracked = null;
-    var storageError = "";
+    // Per-user degraded storage map: storageKey -> {items: [...], error: "..."}.
+    // While present for a user, its in-memory list is authoritative over stale sessionStorage.
+    var degradedByKey = {};
+    // Per-(actor, requestId) monotonic query sequence to drop out-of-order stale responses.
+    var querySeq = {};
+    // Bounded LRU of terminal DONE (actor:requestId) keys so late responses never revive settled items.
+    var settledDoneMap = {};
+    var settledDoneOrder = [];
+    var maxSettledDoneCache = 500;
+    // Active auto-poll timer handles keyed by (actor:requestId) so DONE/MANUAL cancels pending polls.
+    var pollTimers = {};
     var maxPollConcurrency = 4;
     var defaultMaxPolls = 16;
     var pollIntervalMs = 1500;
@@ -34,6 +43,47 @@ var approval = (function () {
 
     function currentStorageKey() {
         return "bocit.approval.tracked.v2." + actorScope();
+    }
+
+    function scopedRequestKey(requestId) {
+        return actorScope() + ":" + String(requestId);
+    }
+
+    function markSettledDone(requestId) {
+        if (!requestId) return;
+        var sk = scopedRequestKey(requestId);
+        cancelPolling(requestId);
+        if (settledDoneMap[sk]) return;
+        settledDoneMap[sk] = true;
+        settledDoneOrder.push(sk);
+        while (settledDoneOrder.length > maxSettledDoneCache) {
+            var oldest = settledDoneOrder.shift();
+            delete settledDoneMap[oldest];
+        }
+    }
+
+    function isSettledDone(requestId) {
+        if (!requestId) return false;
+        return Boolean(settledDoneMap[scopedRequestKey(requestId)]);
+    }
+
+    function schedulePollTimer(requestId, fn, delayMs) {
+        var sk = scopedRequestKey(requestId);
+        cancelPolling(requestId);
+        pollTimers[sk] = setTimeout(function () {
+            delete pollTimers[sk];
+            if (isSettledDone(requestId)) return;
+            fn();
+        }, delayMs);
+    }
+
+    function cancelPolling(requestId) {
+        if (!requestId) return;
+        var sk = scopedRequestKey(requestId);
+        if (pollTimers[sk]) {
+            clearTimeout(pollTimers[sk]);
+            delete pollTimers[sk];
+        }
     }
 
     function cleanupLegacyStorage() {
@@ -88,6 +138,11 @@ var approval = (function () {
         });
     }
 
+    function currentStorageError() {
+        var degraded = degradedByKey[currentStorageKey()];
+        return degraded ? degraded.error : "";
+    }
+
     function readStorageRaw() {
         if (!window.sessionStorage) return null;
         return window.sessionStorage.getItem(currentStorageKey());
@@ -96,13 +151,14 @@ var approval = (function () {
     function loadTracked() {
         cleanupLegacyStorage();
         var key = currentStorageKey();
+        // If persistence failed for this user, the in-memory list is strictly newer than sessionStorage.
+        // Never merge from stale persisted storage, or removed DONE entries would be revived.
+        if (degradedByKey[key]) {
+            return cloneTracked(degradedByKey[key].items);
+        }
         try {
             var raw = readStorageRaw();
             if (raw === null) {
-                if (storageError && memoryTracked && memoryTracked.key === key) {
-                    return cloneTracked(memoryTracked.items);
-                }
-                memoryTracked = {key: key, items: []};
                 return [];
             }
             var parsed = JSON.parse(raw);
@@ -112,33 +168,20 @@ var approval = (function () {
             for (var i = 0; i < parsed.length; i++) {
                 var item = parsed[i];
                 if (!item || !item.requestId || seen[item.requestId]) continue;
+                var reqId = String(item.requestId);
                 var st = normalizeState(item.state);
-                if (st === "DONE" || st === "REJECTED") continue;
-                seen[item.requestId] = true;
+                if (st === "DONE" || st === "REJECTED" || isSettledDone(reqId)) continue;
+                seen[reqId] = true;
                 normalized.push({
-                    requestId: String(item.requestId),
+                    requestId: reqId,
                     appId: normalizeAppId(item.appId),
                     state: st,
                     message: sanitizeMessage(item.message),
                     updatedAt: item.updatedAt || ""
                 });
             }
-            if (storageError && memoryTracked && memoryTracked.key === key) {
-                // Keep any in-memory entries that failed to persist to sessionStorage.
-                for (var j = 0; j < memoryTracked.items.length; j++) {
-                    var mem = memoryTracked.items[j];
-                    if (mem && mem.requestId && !seen[mem.requestId]) {
-                        seen[mem.requestId] = true;
-                        normalized.push(mem);
-                    }
-                }
-            }
-            memoryTracked = {key: key, items: cloneTracked(normalized)};
             return normalized;
         } catch (e) {
-            if (memoryTracked && memoryTracked.key === key) {
-                return cloneTracked(memoryTracked.items);
-            }
             return [];
         }
     }
@@ -150,19 +193,18 @@ var approval = (function () {
         for (var i = 0; i < list.length; i++) {
             var item = list[i];
             if (!item || !item.requestId || seen[item.requestId]) continue;
+            var reqId = String(item.requestId);
             var st = normalizeState(item.state);
-            if (st === "DONE" || st === "REJECTED") continue;
-            seen[item.requestId] = true;
+            if (st === "DONE" || st === "REJECTED" || isSettledDone(reqId)) continue;
+            seen[reqId] = true;
             filtered.push({
-                requestId: String(item.requestId),
+                requestId: reqId,
                 appId: normalizeAppId(item.appId),
                 state: st,
                 message: sanitizeMessage(item.message),
                 updatedAt: item.updatedAt || new Date().toISOString()
             });
         }
-        // Always keep full unfinished list in memory with zero silent truncation.
-        memoryTracked = {key: key, items: cloneTracked(filtered)};
         try {
             if (!window.sessionStorage) {
                 throw new Error("浏览器未启用 sessionStorage");
@@ -172,11 +214,12 @@ var approval = (function () {
             } else {
                 window.sessionStorage.setItem(key, JSON.stringify(filtered));
             }
-            storageError = "";
+            delete degradedByKey[key];
             return true;
         } catch (e) {
-            storageError = "浏览器本地存储写入失败（" + sanitizeMessage(e && (e.name || e.message) || "存储受限") +
+            var errMsg = "浏览器本地存储写入失败（" + sanitizeMessage(e && (e.name || e.message) || "存储受限") +
                 "），当前页面已保留全部 " + filtered.length + " 条未完成操作号，请先复制留存，切勿直接刷新或重复提交。";
+            degradedByKey[key] = {items: cloneTracked(filtered), error: errMsg};
             if ($.modal && $.modal.msgWarning) {
                 $.modal.msgWarning("浏览器存储受限，请复制保存未完成操作号");
             }
@@ -199,7 +242,12 @@ var approval = (function () {
             if (!entry || !entry.requestId) continue;
             var reqId = String(entry.requestId);
             var st = normalizeState(entry.state);
-            if (st === "DONE" || st === "REJECTED") {
+            if (st === "DONE") {
+                markSettledDone(reqId);
+                if (byId[reqId]) delete byId[reqId];
+                continue;
+            }
+            if (st === "REJECTED" || isSettledDone(reqId)) {
                 if (byId[reqId]) delete byId[reqId];
                 continue;
             }
@@ -292,10 +340,25 @@ var approval = (function () {
     }
 
     function queryStatus(id, onResult) {
+        var sk = scopedRequestKey(id);
+        var mySeq = (querySeq[sk] || 0) + 1;
+        querySeq[sk] = mySeq;
+
         return $.getJSON(base + "recovery/" + encodeURIComponent(id)).done(function (result) {
             if (result && result.code === 0 && result.data) {
                 var row = result.data;
                 var st = row.state === "DONE" ? "DONE" : (row.state === "MANUAL" ? "MANUAL" : "PENDING");
+                // Terminal DONE always wins; non-DONE responses that are older than a newer query or
+                // arrive after DONE was already confirmed must be dropped so they never revive tracked items.
+                if (st !== "DONE" && (isSettledDone(id) || mySeq < querySeq[sk])) {
+                    if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : st, row: row});
+                    return;
+                }
+                if (st === "DONE") {
+                    markSettledDone(id);
+                } else if (st === "MANUAL") {
+                    cancelPolling(id);
+                }
                 remember({
                     requestId: id,
                     appId: row.app_id,
@@ -303,22 +366,31 @@ var approval = (function () {
                     message: st === "DONE" ? "对账完成，操作已生效"
                         : (st === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新")
                 });
-                if (onResult) onResult({ok: true, state: st, row: row});
+                if (onResult) onResult({ok: true, stale: false, state: st, row: row});
             } else {
+                if (isSettledDone(id) || mySeq < querySeq[sk]) {
+                    if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : "UNKNOWN"});
+                    return;
+                }
                 var msg = (result && result.msg) ? result.msg : "未找到操作状态，结果未知，请勿重复提交";
                 remember({requestId: id, state: "UNKNOWN", message: msg});
-                if (onResult) onResult({ok: false, state: "UNKNOWN", msg: msg});
+                if (onResult) onResult({ok: false, stale: false, state: "UNKNOWN", msg: msg});
             }
         }).fail(function () {
+            if (isSettledDone(id) || mySeq < querySeq[sk]) {
+                if (onResult) onResult({ok: true, stale: true, state: isSettledDone(id) ? "DONE" : "UNKNOWN"});
+                return;
+            }
             var msg = "查询进度中断，结果未知，请稍后按原号查询，切勿重复提交";
             remember({requestId: id, state: "UNKNOWN", message: msg});
-            if (onResult) onResult({ok: false, state: "UNKNOWN", msg: msg});
+            if (onResult) onResult({ok: false, stale: false, state: "UNKNOWN", msg: msg});
         });
     }
 
     function renderTrackedPanel() {
         var list = loadTracked();
-        if (!list.length && !storageError) {
+        var err = currentStorageError();
+        if (!list.length && !err) {
             $("#approval-tracked-panel").remove();
             return;
         }
@@ -334,9 +406,9 @@ var approval = (function () {
                 "</tr>";
         }).join("");
 
-        var storageWarnHtml = storageError
+        var storageWarnHtml = err
             ? '<div id="approval-storage-warning" class="alert alert-danger" style="margin:6px 0;padding:6px 10px;">' +
-              '<strong>存储降级提示：</strong>' + escapeHtml(storageError) +
+              '<strong>存储降级提示：</strong>' + escapeHtml(err) +
               ' <button type="button" class="btn btn-xs btn-default" onclick="approval.copyTrackedIds()">复制全部未完成操作号</button>' +
               '<textarea id="approval-export-ids" readonly="readonly" rows="4" class="form-control" style="margin-top:6px;font-family:monospace;font-size:12px;">' +
               escapeHtml(exportTrackedText(list)) + "</textarea></div>"
@@ -359,7 +431,9 @@ var approval = (function () {
 
     function checkTracked(id) {
         queryStatus(id, function (res) {
+            if (res.stale) return;
             if (res.ok && res.state === "DONE") {
+                updateBatchRow(id, "DONE", "对账完成，操作已生效");
                 if ($.modal && $.modal.msgSuccess) $.modal.msgSuccess("操作号 " + id + " 已生效");
                 if ($.table && $("#bootstrap-table").length) $.table.refresh();
             } else if (!res.ok) {
@@ -374,10 +448,23 @@ var approval = (function () {
     }
 
     function follow(id, done, remaining, meta) {
+        if (isSettledDone(id)) {
+            busy = false;
+            $.modal.closeLoading();
+            return;
+        }
         // Only poll the accepted command. Never replay a form with a new request ID.
         remember({requestId: id, appId: meta && meta.appId, state: "PENDING", message: "正在核对工作流结果"});
-        setTimeout(function () {
+        schedulePollTimer(id, function () {
             queryStatus(id, function (res) {
+                if (res.stale) {
+                    if (isSettledDone(id)) {
+                        busy = false;
+                        $.modal.closeLoading();
+                        done({code: 0, data: (res.row && res.row.app_id) || (meta && meta.appId), msg: "对账完成，操作已生效"});
+                    }
+                    return;
+                }
                 if (res.ok && res.state === "DONE") {
                     busy = false;
                     $.modal.closeLoading();
@@ -422,6 +509,10 @@ var approval = (function () {
     function updateBatchRow(id, state, msg) {
         var row = $('#approval-batch-panel tr[data-request-id="' + id + '"]');
         if (!row.length) return;
+        // Never downgrade a settled DONE batch row to an earlier non-DONE state.
+        if (state !== "DONE" && (row.attr("data-state") === "DONE" || isSettledDone(id))) {
+            return;
+        }
         row.attr("data-state", state);
         row.find(".batch-item-state").html(badge(state));
         row.find(".batch-item-msg").text(msg || "");
@@ -437,6 +528,7 @@ var approval = (function () {
 
     function queryBatchItem(id) {
         queryStatus(id, function (res) {
+            if (res.stale) return;
             if (res.ok) {
                 var msg = res.state === "DONE" ? "对账完成，操作已生效"
                     : (res.state === "MANUAL" ? "需管理员人工核对" : "仍在对账中，请稍后刷新");
@@ -459,10 +551,21 @@ var approval = (function () {
 
         function pump() {
             while (inFlight < maxPollConcurrency && queue.length > 0) {
+                var nextTask = queue.shift();
+                if (isSettledDone(nextTask.requestId)) {
+                    continue;
+                }
                 (function (task) {
                     inFlight++;
                     queryStatus(task.requestId, function (res) {
                         inFlight--;
+                        if (res.stale || isSettledDone(task.requestId)) {
+                            if (isSettledDone(task.requestId)) {
+                                updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
+                            }
+                            pump();
+                            return;
+                        }
                         if (res.ok && res.state === "DONE") {
                             updateBatchRow(task.requestId, "DONE", "对账完成，操作已生效");
                             if ($.table && $("#bootstrap-table").length) $.table.refresh();
@@ -472,7 +575,7 @@ var approval = (function () {
                             updateBatchRow(task.requestId, "UNKNOWN", res.msg || "查询进度中断，结果未知，请手动点击查原号进度");
                         } else if (task.remaining > 1) {
                             task.remaining--;
-                            setTimeout(function () {
+                            schedulePollTimer(task.requestId, function () {
                                 queue.push(task);
                                 pump();
                             }, pollIntervalMs);
@@ -483,10 +586,11 @@ var approval = (function () {
                         }
                         pump();
                     });
-                })(queue.shift());
+                })(nextTask);
             }
         }
 
+        // Schedule initial poll via a batch timer, skipping any item already settled before first tick.
         setTimeout(pump, pollIntervalMs);
     }
 
@@ -495,6 +599,9 @@ var approval = (function () {
         var toTrack = [];
         var rowsHtml = items.map(function (it) {
             var st = normalizeState(it.state);
+            if (st !== "DONE" && it.requestId && isSettledDone(it.requestId)) {
+                st = "DONE";
+            }
             var canQuery = st === "PENDING" || st === "MANUAL" || st === "UNKNOWN";
             var defaultMsg = st === "DONE" ? "已生效" : (it.message || "");
             if (it.requestId) {
@@ -530,7 +637,9 @@ var approval = (function () {
         mountPanel("approval-batch-panel", html);
 
         if (opts.autoPoll !== false) {
-            var pendingItems = items.filter(function (it) { return it.state === "PENDING" && it.requestId; });
+            var pendingItems = items.filter(function (it) {
+                return it.state === "PENDING" && it.requestId && !isSettledDone(it.requestId);
+            });
             startBatchPolling(pendingItems, opts.maxPolls || defaultMaxPolls);
         }
     }

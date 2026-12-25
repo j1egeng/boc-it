@@ -1,0 +1,120 @@
+=== verify_archive ===
+before valid 664 / 1326 P50 361.05 P95 468.38 RPS 43.8 errors 0
+after valid 3310 / 3310 P50 162.38 P95 230.28 RPS 109.96 errors 0
+PASS 8156 samples, 30 summary rows including both mixed totals
+PASS archive links, restart case, concurrency and audit records
+[exit_code=0]
+=== bocit-bdap unit tests ===
+[INFO] Running com.bocit.bdap.service.ApprovalStateTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.661 s -- in com.bocit.bdap.service.ApprovalStateTest
+[INFO] Running com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.657 s -- in com.bocit.bdap.service.DuplicateFastStatusTest
+[INFO] Running com.bocit.bdap.service.impl.DeferredJoinQueryTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.086 s -- in com.bocit.bdap.service.impl.DeferredJoinQueryTest
+[INFO] Running com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.092 s -- in com.bocit.bdap.service.OwnershipShortTransactionTest
+[INFO] Running com.bocit.bdap.service.RecoveryWorkerBoundedTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.066 s -- in com.bocit.bdap.service.RecoveryWorkerBoundedTest
+[INFO] Results:
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  9.920 s
+[exit_code=0]
+=== boc-core-workflow unit tests ===
+[INFO] Running local.workflow.WorkflowTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.937 s - in local.workflow.WorkflowTest
+[INFO] Results:
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  10.376 s
+[exit_code=0]
+=== start isolated --build --b1-test ===
+[INFO] BUILD SUCCESS
+[INFO] Total time:  25.168 s
+[INFO] Running local.workflow.WorkflowTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.771 s - in local.workflow.WorkflowTest
+[INFO] Results:
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  11.565 s
+Local MySQL port: 22263
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+[exit_code=0]
+=== independent repro: late-get.py (run #1) ===
+{"app":1,"posts":1,"getStates":["RETRY","DONE"],"initial":"PENDING","afterManual":{"display":"DONE","tracked":[]},"afterDelayedGet":{"display":"DONE","tracked":[]},"afterReload":{"tracked":[]},"server":"DONE"}
+DB state DONE	2
+check comments 1
+[exit_code=0]
+=== independent repro: late-get.py (run #2) ===
+{"app":2,"posts":1,"getStates":["RETRY","DONE"],"initial":"PENDING","afterManual":{"display":"DONE","tracked":[]},"afterDelayedGet":{"display":"DONE","tracked":[]},"afterReload":{"tracked":[]},"server":"DONE"}
+DB state DONE	2
+check comments 1
+[exit_code=0]
+=== independent repro: quota.js ===
+{"before":{"tracked":[[8001,"PENDING"]],"warning":false,"exported":["#8001"]},"onQuota":{"tracked":[[8002,"MANUAL"],[8001,"PENDING"]],"warning":true,"exported":["#8002","#8001"]},"afterDone":{"tracked":[[8002,"MANUAL"]],"warning":true,"exported":["#8002"]},"restored":{"tracked":[[8002,"MANUAL"]],"warning":false,"exported":["#8002"]}}
+[exit_code=0]
+=== verify_b1_rework ===
+Real 21-item batch appIds: 3..23 (21 apps)
+PASS real 21-item PENDING batch reload & DONE cleanup: {"postCount": 1, "actorId": 2, "submitted": 21, "pendingReturned": 21, "trackedBeforeReload": 21, "trackedAfterReload": 21, "panelRowsAfterReload": 21, "missingBeforeReload": 0, "missingAfterReload": 0, "exactSetMatch": true}
+PASS B1-R3 real late-get round 1 #24: DONE	2, comments=1, afterReload=[]
+PASS B1-R3 real late-get round 2 #25: DONE	2, comments=1, afterReload=[]
+PASS ui_edge_suite (boundaries 20/21/50/100, multi-batch 120, 4 network drops, poll limit, user isolation, storage failure, B1-R4 quota lifecycle, B1-R3 out-of-order guards)
+Trace round 1 #26: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+Trace round 2 #27: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+Trace round 3 #28: 4 duplicates -> 4 bdap_recovery SELECTs (1.0/req exact)
+PASS verify_b1_rework -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\b1-rework-r2\b1-rework-results.json
+[exit_code=0]
+=== verify_b1 (10x4 duplicate latency + permission/fingerprint + concurrency) ===
+Action history: ['0', '2']
+B1 round 1/10 #29: first=2169.85ms, dups=[8.7, 8.5, 8.1, 9.5]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 2/10 #30: first=2140.62ms, dups=[9.2, 8.1, 8.9, 9.8]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 3/10 #31: first=2185.24ms, dups=[8.3, 7.9, 7.5, 8.9]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 4/10 #32: first=2165.55ms, dups=[8.7, 8.1, 8.5, 9.5]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 5/10 #33: first=2268.9ms, dups=[9.7, 10.4, 9.8, 11.4]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 6/10 #34: first=2191.44ms, dups=[10.3, 8.4, 9.5, 11.2]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 7/10 #35: first=2161.18ms, dups=[9.1, 9.5, 8.6, 10.7]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 8/10 #36: first=2184.54ms, dups=[8.6, 8.2, 7.8, 9.1]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 9/10 #37: first=2152.54ms, dups=[8.0, 7.1, 7.6, 8.5]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+Action history: ['0', '2']
+B1 round 10/10 #38: first=2163.84ms, dups=[8.3, 7.3, 7.8, 33.1]ms, states={'PENDING': 4}, sql/dup=1.0, engine_calls=1
+PASS B1 benchmark (b1_fast_duplicate): first_p50=2167.7ms, dup_p50=8.66ms, dup_p95=11.15ms, dup_max=33.11ms, mean_sql/dup=1.0, max_sql/dup=1.0
+#39 2 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1-2/4 #39: RETRY duplicates preserved quota (attempts=1,retries=1), DONE replay 0 SQL
+#40 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1-3 #40: MANUAL duplicate returned immediately (27.8ms), visibility enforced
+PASS B1-5 #41: impersonation & tampered opinion rejected immediately during RUNNING
+PASS B1-7 #42,#43,#44: mixed batch returned PENDING/DONE/REJECTED fast (184.1ms)
+Saved raw B1 evidence to e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\b1-rework-r2\b1-benchmark.json
+PASS verify_b1
+[exit_code=0]
+=== verify_b1 --ui (4-state mixed batch browser UI) ===
+PASS browser batch UI: processAll POSTs=1, pending GET reads=2, manual GET reads=1, tracked reload preserved MANUAL requestId
+#48 5 attempts: ACCEPTED RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED RETRY_ENGINE RUNNING HISTORY_NOT_APPLIED MANUAL_ENGINE ADMIN_REQUEUE RUNNING HISTORY_NOT_APPLIED DELIVERED
+PASS B1 batch UI #45,#46,#47,#48: all 4 states verified in Chrome & finalized
+Saved raw B1 evidence to e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\b1-rework-r2\b1-batch-ui.json
+PASS verify_b1
+[exit_code=0]
+=== audit_notifications 1..44 ===
+Applications / completed / closed / invalid terminal fields 44 44 0 0
+Operations / matching receipts and finished tasks / pending or uncleared 88 88 0
+Historical tasks / distinct completed task receipts / active tasks 88 88 0
+Start receipts / distinct instances 44 44
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 176 176 0 0 0
+Completed / closed / completion cards / mismatches 44 0 44 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+[exit_code=0]
+=== stop isolated --b1-test ===
+BOC IT local demo stopped.
+[exit_code=0]

@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-12-25T09:36:02",
+  "baseline": false,
+  "batch_ui": {
+    "app_ids": [
+      45,
+      46,
+      47,
+      48
+    ],
+    "stdout": "PASS browser batch UI: processAll POSTs=1, pending GET reads=2, manual GET reads=1, tracked reload preserved MANUAL requestId"
+  }
+}

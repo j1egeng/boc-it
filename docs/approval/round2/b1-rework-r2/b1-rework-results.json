@@ -1,0 +1,332 @@
+{
+  "real_batch_21": {
+    "app_ids": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "ui_reload": {
+      "postCount": 1,
+      "actorId": 2,
+      "submitted": 21,
+      "pendingReturned": 21,
+      "trackedBeforeReload": 21,
+      "trackedAfterReload": 21,
+      "panelRowsAfterReload": 21,
+      "missingBeforeReload": 0,
+      "missingAfterReload": 0,
+      "exactSetMatch": true
+    },
+    "db_state_at_reload": "RETRY\t21",
+    "db_state_final": "DONE\t21",
+    "check_comments": 21,
+    "completed_apps": 21,
+    "ui_cleanup": {
+      "cleanedChecked": 21,
+      "afterQuery": 0,
+      "afterReload": 0,
+      "panelCount": 0,
+      "mutationPosts": 0
+    }
+  },
+  "real_late_get_race": [
+    {
+      "round": 1,
+      "app_id": 24,
+      "ui": {
+        "appId": 24,
+        "requestId": "aba194bd-327d-4476-bb13-6ba76c570767",
+        "posts": 1,
+        "getStates": [
+          "RETRY",
+          "DONE"
+        ],
+        "initial": "PENDING",
+        "afterManual": {
+          "display": "DONE",
+          "tracked": []
+        },
+        "afterDelayedGet": {
+          "display": "DONE",
+          "tracked": []
+        },
+        "extraGetsAfterRelease": 0,
+        "afterReload": {
+          "display": null,
+          "tracked": []
+        },
+        "server": "DONE"
+      },
+      "db_state": "DONE\t2",
+      "check_comments": 1
+    },
+    {
+      "round": 2,
+      "app_id": 25,
+      "ui": {
+        "appId": 25,
+        "requestId": "0d25ef33-e659-4dd0-a551-565418de389f",
+        "posts": 1,
+        "getStates": [
+          "RETRY",
+          "DONE"
+        ],
+        "initial": "PENDING",
+        "afterManual": {
+          "display": "DONE",
+          "tracked": []
+        },
+        "afterDelayedGet": {
+          "display": "DONE",
+          "tracked": []
+        },
+        "extraGetsAfterRelease": 0,
+        "afterReload": {
+          "display": null,
+          "tracked": []
+        },
+        "server": "DONE"
+      },
+      "db_state": "DONE\t2",
+      "check_comments": 1
+    }
+  ],
+  "ui_edge_suite": {
+    "boundaries": [
+      {
+        "input": 20,
+        "before": 20,
+        "afterReload": 20,
+        "missing": 0
+      },
+      {
+        "input": 21,
+        "before": 21,
+        "afterReload": 21,
+        "missing": 0
+      },
+      {
+        "input": 50,
+        "before": 50,
+        "afterReload": 50,
+        "missing": 0
+      },
+      {
+        "input": 100,
+        "before": 100,
+        "afterReload": 100,
+        "missing": 0
+      }
+    ],
+    "multiBatchAccumulation": {
+      "batch1": 65,
+      "batch2": 55,
+      "expected": 120,
+      "afterReload": 120,
+      "missing": 0
+    },
+    "networkDrops": {
+      "jsonBatch": {
+        "sent": 5,
+        "afterReload": 5,
+        "allUnknown": true,
+        "posts": 1
+      },
+      "formData": {
+        "afterReload": 1,
+        "state": "UNKNOWN",
+        "sensitiveLeaked": false,
+        "posts": 1
+      },
+      "serializedForm": {
+        "afterReload": 1,
+        "appId": 77,
+        "state": "UNKNOWN",
+        "sensitiveLeaked": false,
+        "posts": 1
+      },
+      "plainObject": {
+        "afterReload": 1,
+        "appId": 88,
+        "state": "UNKNOWN",
+        "posts": 1
+      }
+    },
+    "queryTransitions": {
+      "afterAbort": "UNKNOWN",
+      "afterNotFound": "UNKNOWN",
+      "afterDoneReloadCount": 0,
+      "posts": 0
+    },
+    "pollLimit": {
+      "maxPolls": 3,
+      "actualPolls": 3,
+      "finalState": "PENDING",
+      "msg": "仍在对账（已达自动轮询上限），请手动点击查原号进度",
+      "posts": 0
+    },
+    "userIsolation": {
+      "reviewerActorId": 2,
+      "reviewer2ActorId": 43,
+      "reviewer2SawReviewerItems": 0,
+      "reviewerRestoredOwnItems": 3,
+      "crossUserLeak": 0
+    },
+    "storageFailureFallback": {
+      "inMemoryCount": 25,
+      "warningVisible": true,
+      "missingInExport": 0,
+      "exportLines": 25
+    },
+    "quotaDegradedLifecycle": {
+      "before": {
+        "tracked": [
+          [
+            8001,
+            "PENDING"
+          ]
+        ],
+        "warning": false,
+        "exported": [
+          "#8001"
+        ]
+      },
+      "onQuotaAdd": {
+        "tracked": [
+          [
+            8002,
+            "MANUAL"
+          ],
+          [
+            8001,
+            "PENDING"
+          ]
+        ],
+        "warning": true,
+        "exported": [
+          "#8002",
+          "#8001"
+        ]
+      },
+      "onQuotaUpdate": {
+        "tracked": [
+          [
+            8002,
+            "UNKNOWN"
+          ],
+          [
+            8001,
+            "PENDING"
+          ]
+        ],
+        "warning": true,
+        "exported": [
+          "#8002",
+          "#8001"
+        ]
+      },
+      "afterDoneUnderQuota": {
+        "tracked": [
+          [
+            8002,
+            "UNKNOWN"
+          ]
+        ],
+        "warning": true,
+        "exported": [
+          "#8002"
+        ]
+      },
+      "afterStorageRecovered": {
+        "tracked": [
+          [
+            8002,
+            "MANUAL"
+          ]
+        ],
+        "warning": false,
+        "exported": [
+          "#8002"
+        ]
+      },
+      "ids": {
+        "a": "0ed58542-c091-49cd-8267-9a7225243eae",
+        "b": "46afae40-e6b6-4ef9-9cec-feeb582d440e"
+      },
+      "afterReload": [
+        [
+          8002,
+          "MANUAL"
+        ]
+      ],
+      "afterClearUnderQuota": {
+        "tracked": 0,
+        "panel": 0
+      }
+    },
+    "outOfOrderQueryGuards": {
+      "raceSnap": {
+        "aRow": "DONE",
+        "bRow": "MANUAL",
+        "tracked": [
+          [
+            9002,
+            "MANUAL"
+          ]
+        ]
+      },
+      "raceReload": [
+        [
+          9002,
+          "MANUAL"
+        ]
+      ],
+      "aHits": 2,
+      "bHits": 2
+    }
+  },
+  "per_request_sql_trace": [
+    {
+      "round": 1,
+      "app_id": 26,
+      "request_id": "48c145f5-f217-44a4-aa61-51cda458a380",
+      "duplicate_requests": 4,
+      "duplicate_window_recovery_selects": 4,
+      "selects_per_duplicate": 1.0
+    },
+    {
+      "round": 2,
+      "app_id": 27,
+      "request_id": "653477fe-5309-44dc-b7ce-1145b99ad3dd",
+      "duplicate_requests": 4,
+      "duplicate_window_recovery_selects": 4,
+      "selects_per_duplicate": 1.0
+    },
+    {
+      "round": 3,
+      "app_id": 28,
+      "request_id": "09a3485d-8f0e-4902-bb01-c61b6c215c84",
+      "duplicate_requests": 4,
+      "duplicate_window_recovery_selects": 4,
+      "selects_per_duplicate": 1.0
+    }
+  ]
+}
