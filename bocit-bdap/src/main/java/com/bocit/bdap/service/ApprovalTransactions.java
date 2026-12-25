@@ -32,6 +32,7 @@ public class ApprovalTransactions {
 
     private final RecoveryStore recovery;
     private final ApprovalInbox inbox;
+    private final ApprovalSnapshotService snapshots;
 
     /** Non-locking lookup of a committed operation result, used outside write transactions. */
     @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
@@ -140,6 +141,8 @@ public class ApprovalTransactions {
 
         BdapApp app;
         AppActionType action;
+        String engineCheck;
+        ApprovalResubmitPolicy.ResubmitDecision resubmitDecision = null;
         if (cmd.type == CREATE) {
             BdapBusiness biz = businesses.selectBdapBusinessById(cmd.bizId);
             require(biz != null && "ITD".equals(user.getDept().getDeptName()), "业务或申请部门不匹配");
@@ -150,6 +153,7 @@ public class ApprovalTransactions {
             app.setRefNo(references.getRefNo());
             action = SUBMIT_INDEX;
             forms.validate(cmd, app, biz.getFormId(), action);
+            engineCheck = ApprovalWorkflow.decision(app, action);
         } else {
             require(s.appId != null && s.version != null && s.taskId != null && !s.taskId.isEmpty(), STALE);
             recovery.lockAvailable(s.appId);
@@ -183,10 +187,23 @@ public class ApprovalTransactions {
                 default:
                     throw new BusinessException("未知操作");
             }
+            BdapBusiness biz = cmd.type == CLOSE ? null : businesses.selectBdapBusinessById(app.getBizId());
             if (cmd.type != CLOSE)
-                forms.validate(cmd, app, businesses.selectBdapBusinessById(app.getBizId()).getFormId(), action);
+                forms.validate(cmd, app, biz.getFormId(), action);
+            if (cmd.type == RESUBMIT && state == ApprovalState.RETURNED) {
+                resubmitDecision = snapshots.evaluateReturnResubmit(app, biz, cmd);
+                engineCheck = resubmitDecision.engineCheck;
+            } else {
+                engineCheck = ApprovalWorkflow.decision(app, action);
+            }
         }
-        recovery.enqueue(ApprovalIntent.capture(cmd, action, app, user, digest, ApprovalWorkflow.decision(app, action)));
+        ApprovalIntent intent = ApprovalIntent.capture(cmd, action, app, user, digest, engineCheck);
+        if (resubmitDecision != null) {
+            intent.resubmitRoute = resubmitDecision.routeDecision;
+            intent.baselineSnapshotNo = resubmitDecision.baselineSnapshotNo;
+            intent.resubmitReasons = resubmitDecision.reasons;
+        }
+        recovery.enqueue(intent);
         return PreparedOperation.accepted();
     }
 
@@ -235,12 +252,24 @@ public class ApprovalTransactions {
             String event = cmd.type == CREATE ? AppConstants.MAKE : cmd.type == RESUBMIT ? AppConstants.RESUBMIT
                     : intent.action == RETURN_INDEX ? AppConstants.OPERATE : AppConstants.CHECK;
             boolean applicant = cmd.type == CREATE || cmd.type == RESUBMIT;
+            String remarks = applicant ? null : String.join("\n", cmd.answers.values());
+            if (cmd.type == RESUBMIT && ApprovalResubmitPolicy.ROUTE_RE_REVIEW.equals(intent.resubmitRoute)) {
+                remarks = "补充材料涉及关键变更，已自动转回复审：" +
+                        (intent.resubmitReasons == null ? "" : String.join(", ", intent.resubmitReasons));
+            }
             comment(app, intent.actorId, applicant ? intent.actorName : app.getAssignee(), intent.request.getDepartment(),
-                    event, intent.action, applicant ? null : String.join("\n", cmd.answers.values()));
+                    event, intent.action, remarks);
+            if (cmd.type == RESUBMIT && intent.resubmitRoute != null) {
+                snapshots.recordResubmitAudit(id, app.getId(), intent.baselineSnapshotNo,
+                        intent.resubmitRoute, intent.request.getCheck(), intent.resubmitReasons);
+            }
         }
         if (cmd.type != CREATE) {
             workflow.project(app, intent.action, receipt);
             require(apps.saveTask(app) == 1, STALE);
+            if (intent.action == APPROVE_INDEX && "opwttask".equals(receipt.getTask())) {
+                snapshots.captureApprovedSnapshot(app, intent.actorId, intent.sourceNode, receipt.getSourceTaskId(), id);
+            }
         }
         inbox.refresh(app);
         require(apps.finishOperation(id, app.getId()) == 1, "操作结果保存失败");

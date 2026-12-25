@@ -6,6 +6,7 @@ import com.bocit.bdap.entity.dto.WorkflowInfoDto;
 import com.bocit.system.domain.SysUser;
 
 import java.util.Date;
+import java.util.List;
 import java.util.stream.Collectors;
 
 /** Serializable, validated input. Never persist the Shiro session or the full user record. */
@@ -16,6 +17,9 @@ public class ApprovalIntent {
     public String actorName, refNo, sourceNode, sourceRole;
     public Date acceptedAt;
     public WorkflowInfoDto request;
+    public String resubmitRoute;
+    public Integer baselineSnapshotNo;
+    public List<String> resubmitReasons;
 
     static ApprovalIntent capture(ApprovalCommand cmd, AppActionType action, BdapApp app,
                                   SysUser user, String fingerprint, String check) {

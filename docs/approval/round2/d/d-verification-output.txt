@@ -1,0 +1,58 @@
+Batch D Isolated Verification (BOCIT_DATA_DIR=E:\bocit_d1_1798165790)
+
+=== [D-start-build] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --build ===
+... (12 verbose Maven lines omitted) ...
+[INFO] Reactor Build Order:
+... (326 verbose Maven lines omitted) ...
+[INFO] BUILD SUCCESS
+... (15373 verbose Maven lines omitted) ...
+[INFO] BUILD SUCCESS
+... (4 verbose Maven lines omitted) ...
+Local MySQL port: 26450
+Installing the local demo database...
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [D-start-build] exit=0 elapsed=96.2s ---
+
+=== [D-verify-rereview] E:\Apps\Anaconda3\python.exe -X utf8 local/verify_rereview.py --out e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d\rereview-results.json ===
+Action history: ['0', '2', '6', '3', '5']
+PASS D-1 #1: ordinary supplement routed directly to opwttask (same instance, snapshot unchanged)
+PASS D-2 #2: critical permission/window change forced RE_REVIEW; reject preserved snap #1; re-approve wrote snap #2
+PASS D-3 #3: clearing critical field #11 forced RE_REVIEW (['CRITICAL_FIELD_CLEARED:11'])
+PASS D-4 #4: same-name attachment content replacement triggered RE_REVIEW; unchanged attachment went DIRECT_EXECUTION
+PASS D-5 #5: multi-level it-OPERATION-PLUS repeated returns & snapshot #1 -> #2 progression verified
+PASS D-6 #6: form version upgrade 1->2 failed closed into RE_REVIEW and captured v2 snapshot
+PASS D-7 #7: missing legacy snapshot failed closed (MISSING_SNAPSHOT) and recovered after re-approval
+PASS D-8 #8: concurrent resubmit 1-win/1-reject (winner=DIRECT_EXECUTION), idempotent replay safe, unauthorized audit denied
+PASS verify_rereview all 8 scenarios -> e:\study flies\秋招复习\项目\boc-it\docs\approval\round2\d\rereview-results.json
+--- [D-verify-rereview] exit=0 elapsed=17.5s ---
+
+=== [D-audit-notifications] E:\Apps\Anaconda3\python.exe -X utf8 local/audit_notifications.py 1 8 ===
+Applications / completed / closed / invalid terminal fields 8 8 0 0
+Operations / matching receipts and finished tasks / pending or uncleared 58 58 0
+Historical tasks / distinct completed task receipts / active tasks 58 58 0
+Start receipts / distinct instances 8 8
+Applications with inconsistent comment counts 0
+PASS local cross-service audit
+Cards / distinct deliveries / reminders / remaining actionable / failed 88 88 0 0 0
+Completed / closed / completion cards / mismatches 8 0 8 0
+Early or post-retirement alerts or untraceable tasks 0
+PASS notification audit
+--- [D-audit-notifications] exit=0 elapsed=2.64s ---
+Counts before rollback (app, comment, att, snap, audit, rules): 8	58	3	13	12	12
+PASS rollback-rereview.sql dry-run (x2 idempotent): remaining_d_tables=0, core_counts_preserved=8	58	3
+
+=== [D-stop-after-rollback] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [D-stop-after-rollback] exit=0 elapsed=8.05s ---
+
+=== [D-restart-reinstall] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py ===
+Local MySQL port: 26450
+Index policy: c3
+Ready: http://127.0.0.1:8082/it/login
+--- [D-restart-reinstall] exit=0 elapsed=33.96s ---
+PASS restart reinstall check: restored_d_tables=3
+
+=== [D-final-stop] E:\Apps\Anaconda3\python.exe -X utf8 local/run.py --stop ===
+BOC IT local demo stopped.
+--- [D-final-stop] exit=0 elapsed=7.98s ---

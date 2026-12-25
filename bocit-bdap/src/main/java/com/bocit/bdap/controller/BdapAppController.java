@@ -82,6 +82,9 @@ public class BdapAppController extends BaseController {
     private ApprovalBatchService batches;
 
     @Autowired
+    private ApprovalSnapshotService snapshots;
+
+    @Autowired
     private ISysRoleService roleService;
 
     @Autowired
@@ -417,6 +420,13 @@ public class BdapAppController extends BaseController {
         ApprovalCommand cmd = new ApprovalCommand(RESUBMIT, snapshot);
         cmd.action = action;
         return saveApplication(cmd, formId, request);
+    }
+
+    @GetMapping("/rereview-audit/{appId}")
+    @ResponseBody
+    public AjaxResult rereviewAudit(@PathVariable("appId") Integer appId) {
+        access.readable(appId);
+        return AjaxResult.success(snapshots.auditView(appId));
     }
 
     @PostMapping("/remove")

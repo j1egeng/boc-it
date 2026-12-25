@@ -21,6 +21,9 @@
   <div class="wrapper wrapper-content animated fadeInRight ibox-content">
     <div class="alert alert-warning alert-dismissible show" role="alert">
       <strong>审核备注：</strong> <span th:text=${comment.remarks}>附件不完整，请重新提交。</span>
+      <div th:if="${appStatus == 'rt'}" style="margin-top:6px;font-size:12px;">
+        <strong>复审提示：</strong>仅补充普通说明将直接返回执行；若修改关键字段或新增/替换附件，系统将自动转回审批复审。
+      </div>
       <button type="button" class="close" data-dismiss="alert" aria-label="Close">
         <span aria-hidden="true">&times;</span>
       </button>
